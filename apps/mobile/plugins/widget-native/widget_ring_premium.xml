@@ -1,21 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 4×4 premium ring. Ring stage: centres an exact-square frame (sized per launcher cell on Android 12+) so the centre text box IS the ring on tall ColorOS cells. Six-hour footer below. -->
+<!-- 4×4 dial: the home dial as a widget (owner, 29.11.2026). The mark on top; an exact-square frame (sized per launcher cell on Android 12+) holds the dial art, and its centre the gold dates, the blue "… Kalan", the countdown, orange "Kerahet Vakti" and the grey district, each sized to the inner rim by WidgetTypeScale.dial. Six prayers below in the dial colours. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
  android:id="@+id/widget_ring_premium_root" android:layout_width="match_parent" android:layout_height="match_parent"
  android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="10dp">
- <LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:gravity="center_vertical"
+ <LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:gravity="center"
   android:orientation="horizontal">
  <ImageView android:layout_width="48dp" android:layout_height="42dp" android:src="@drawable/widget_brand_mark_dark"
   android:scaleType="fitCenter" android:contentDescription="Camideyiz.biz"/>
- <LinearLayout android:id="@+id/widget_ring_premium_dates" android:layout_width="0dp" android:layout_height="match_parent"
-  android:layout_weight="1.7" android:layout_marginStart="8dp" android:orientation="vertical" android:gravity="center">
- <TextView android:id="@+id/widget_ring_premium_hijri" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="" android:textSize="12sp" android:textColor="#F4D392" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <TextView android:id="@+id/widget_ring_premium_civil" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="" android:textSize="12sp" android:textColor="#F4D392" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- </LinearLayout>
- <TextView android:id="@+id/widget_ring_premium_city" android:layout_width="0dp" android:layout_height="wrap_content"
-  android:layout_weight="1" android:layout_marginStart="6dp" android:text="Konum" android:textSize="12sp"
-  android:textColor="#AFC5D4" android:gravity="end|center_vertical" android:maxLines="1"
-  android:ellipsize="end" android:includeFontPadding="false"/>
  </LinearLayout>
  <LinearLayout android:id="@+id/widget_ring_premium_stage" android:layout_width="match_parent"
   android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="2dp" android:layout_marginBottom="4dp"
@@ -27,32 +18,41 @@
    android:contentDescription="Vakit aralıklarını gösteren premium zaman çemberi"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
    android:orientation="horizontal" android:baselineAligned="false">
-  <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.27" android:text=""/>
-  <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.46"
+  <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.25" android:text=""/>
+  <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.5"
    android:orientation="vertical">
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.36" android:text=""/>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp"
-   android:layout_weight="0.15" android:text="KALAN SÜRE" android:textSize="9sp" android:textColor="#3CC8F5" android:textStyle="bold"
-   android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="7sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp"/>
-  <Chronometer android:id="@+id/widget_ring_premium_countdown" android:layout_width="match_parent" android:layout_height="0dp"
-   android:layout_weight="0.42" android:text="--:--" android:textSize="31sp" android:textColor="#3CC8F5" android:textStyle="bold"
-   android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp" android:autoSizeMaxTextSize="52sp" android:autoSizeStepGranularity="1sp"/>
-  <TextView android:id="@+id/widget_ring_premium_next" android:layout_width="match_parent" android:layout_height="0dp"
-   android:layout_weight="0.25" android:text="Takvim" android:textSize="15sp" android:textColor="#F1F7F8" android:textStyle="bold"
-   android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="26sp" android:autoSizeStepGranularity="1sp"/>
-  <TextView android:id="@+id/widget_ring_premium_time" android:layout_width="match_parent" android:layout_height="0dp"
-   android:layout_weight="0.18" android:text="Saat --:--" android:textSize="11sp" android:textColor="#F1F7F8" android:textStyle="bold"
-   android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="15sp" android:autoSizeStepGranularity="1sp"/>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.36" android:text=""/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.2875" android:text=""/>
+  <LinearLayout android:id="@+id/widget_ring_premium_dates" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="0.1" android:orientation="vertical">
+  <TextView android:id="@+id/widget_ring_premium_hijri" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="1" android:text="" android:textSize="10sp" android:textColor="#F4D392" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:id="@+id/widget_ring_premium_civil" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="1" android:text="" android:textSize="10sp" android:textColor="#F4D392" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
   </LinearLayout>
-  <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.27" android:text=""/>
+  <TextView android:id="@+id/widget_ring_premium_next" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="0.07" android:text="Takvim" android:textSize="13sp" android:textColor="#3CC8F5" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <Chronometer android:id="@+id/widget_ring_premium_countdown" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="0.14" android:text="--:--" android:textSize="30sp" android:textColor="#3CC8F5" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp" android:autoSizeMaxTextSize="52sp" android:autoSizeStepGranularity="1sp"/>
+  <TextView android:id="@+id/widget_ring_premium_kerahet" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="0.05" android:text="Kerahet Vakti" android:textSize="10sp" android:textColor="#F2A54A" android:textStyle="bold" android:visibility="gone"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:id="@+id/widget_ring_premium_city" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="0.065" android:text="Konum" android:textSize="10sp" android:textColor="#AFC5D4"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.2875" android:text=""/>
+  </LinearLayout>
+  <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.25" android:text=""/>
   </LinearLayout>
  </FrameLayout>
  </LinearLayout>
  <LinearLayout android:layout_width="match_parent" android:layout_height="50dp"
-  android:background="@drawable/widget_chip_dark" android:paddingStart="3dp" android:paddingEnd="3dp"
+  android:paddingStart="3dp" android:paddingEnd="3dp"
   android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
- <LinearLayout android:id="@+id/widget_ring_premium_cell_0" android:layout_width="0dp" android:layout_weight="1"
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_0" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="1.5dp" android:layout_marginEnd="1.5dp"
   android:layout_height="match_parent" android:gravity="center" android:orientation="vertical"
   android:paddingTop="4dp" android:paddingBottom="4dp" android:paddingStart="1dp" android:paddingEnd="1dp"
   android:background="@drawable/widget_row_clear">
@@ -64,7 +64,7 @@
    android:textSize="10sp" android:textStyle="bold" android:gravity="center_horizontal|top" android:maxLines="1"
    android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="17sp" android:autoSizeStepGranularity="1sp"/>
  </LinearLayout>
- <LinearLayout android:id="@+id/widget_ring_premium_cell_1" android:layout_width="0dp" android:layout_weight="1"
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_1" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="1.5dp" android:layout_marginEnd="1.5dp"
   android:layout_height="match_parent" android:gravity="center" android:orientation="vertical"
   android:paddingTop="4dp" android:paddingBottom="4dp" android:paddingStart="1dp" android:paddingEnd="1dp"
   android:background="@drawable/widget_row_clear">
@@ -76,7 +76,7 @@
    android:textSize="10sp" android:textStyle="bold" android:gravity="center_horizontal|top" android:maxLines="1"
    android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="17sp" android:autoSizeStepGranularity="1sp"/>
  </LinearLayout>
- <LinearLayout android:id="@+id/widget_ring_premium_cell_2" android:layout_width="0dp" android:layout_weight="1"
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_2" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="1.5dp" android:layout_marginEnd="1.5dp"
   android:layout_height="match_parent" android:gravity="center" android:orientation="vertical"
   android:paddingTop="4dp" android:paddingBottom="4dp" android:paddingStart="1dp" android:paddingEnd="1dp"
   android:background="@drawable/widget_row_clear">
@@ -88,7 +88,7 @@
    android:textSize="10sp" android:textStyle="bold" android:gravity="center_horizontal|top" android:maxLines="1"
    android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="17sp" android:autoSizeStepGranularity="1sp"/>
  </LinearLayout>
- <LinearLayout android:id="@+id/widget_ring_premium_cell_3" android:layout_width="0dp" android:layout_weight="1"
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_3" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="1.5dp" android:layout_marginEnd="1.5dp"
   android:layout_height="match_parent" android:gravity="center" android:orientation="vertical"
   android:paddingTop="4dp" android:paddingBottom="4dp" android:paddingStart="1dp" android:paddingEnd="1dp"
   android:background="@drawable/widget_row_clear">
@@ -100,7 +100,7 @@
    android:textSize="10sp" android:textStyle="bold" android:gravity="center_horizontal|top" android:maxLines="1"
    android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="17sp" android:autoSizeStepGranularity="1sp"/>
  </LinearLayout>
- <LinearLayout android:id="@+id/widget_ring_premium_cell_4" android:layout_width="0dp" android:layout_weight="1"
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_4" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="1.5dp" android:layout_marginEnd="1.5dp"
   android:layout_height="match_parent" android:gravity="center" android:orientation="vertical"
   android:paddingTop="4dp" android:paddingBottom="4dp" android:paddingStart="1dp" android:paddingEnd="1dp"
   android:background="@drawable/widget_row_clear">
@@ -112,7 +112,7 @@
    android:textSize="10sp" android:textStyle="bold" android:gravity="center_horizontal|top" android:maxLines="1"
    android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="17sp" android:autoSizeStepGranularity="1sp"/>
  </LinearLayout>
- <LinearLayout android:id="@+id/widget_ring_premium_cell_5" android:layout_width="0dp" android:layout_weight="1"
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_5" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="1.5dp" android:layout_marginEnd="1.5dp"
   android:layout_height="match_parent" android:gravity="center" android:orientation="vertical"
   android:paddingTop="4dp" android:paddingBottom="4dp" android:paddingStart="1dp" android:paddingEnd="1dp"
   android:background="@drawable/widget_row_clear">

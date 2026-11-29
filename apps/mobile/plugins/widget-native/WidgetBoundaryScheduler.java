@@ -481,7 +481,7 @@ public final class WidgetBoundaryScheduler {
     String turn="|t"+(System.currentTimeMillis()/RING_TICK_MS);
     String[] data={city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
         next+"|"+kerahat,city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
-        date+"|"+next+"|"+day+turn,city+"|"+date+"|"+next+"|"+day+turn,next,
+        date+"|"+next+"|"+day+turn,city+"|"+date+"|"+next+"|"+day+turn+"|"+kerahat,next,
         date+"|"+next+"|"+day+turn,dated+"|"+kerahat,dated+"|"+city+"|"+kerahat};
     String[] result=new String[NAMES.length];
     for(int i=0;i<NAMES.length;i++){
@@ -873,17 +873,28 @@ public final class WidgetBoundaryScheduler {
         RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
             R.layout.widget_ring_premium_light,R.layout.widget_ring_premium,
             R.layout.widget_ring_premium_auto));
-        squareRingFrame(card,R.id.widget_ring_premium_frame,size,
+        float side=squareRingFrame(card,R.id.widget_ring_premium_frame,size,
             PREMIUM_CHROME_X,PREMIUM_CHROME_Y);
         card.setImageViewBitmap(R.id.widget_ring_premium_art,prepared[1]);
-        card.setTextViewText(R.id.widget_ring_premium_next,ready?next:"Takvim");
-        card.setTextViewText(R.id.widget_ring_premium_time,ready?"Saat "+time:"--:--");
-        card.setTextViewText(R.id.widget_ring_premium_city,ready?city:"Takvim bekleniyor");
-        dateHeader(card,context,size,dates,R.id.widget_ring_premium_dates,
-            R.id.widget_ring_premium_hijri,R.id.widget_ring_premium_civil,
-            WidgetTypeScale.PREMIUM_PAD,48f,42f);
-        // All six verified daily hours move to a dedicated quiet footer,
-        // never floating over the ring or colliding with the live counter.
+        // The home dial's centre: gold dates, blue "… Kalan", the countdown,
+        // orange "Kerahet Vakti" while it lasts, the grey district.
+        String title=ready?remainingTitle(next):"Takvim";
+        String place=ready?city:"Takvim bekleniyor";
+        WidgetTypeScale.DialType type=WidgetTypeScale.dial(context,side,dates[0],dates[1],title,place);
+        boolean dated=!(dates[0].isEmpty()&&dates[1].isEmpty());
+        card.setViewVisibility(R.id.widget_ring_premium_dates,dated?View.VISIBLE:View.INVISIBLE);
+        card.setTextViewText(R.id.widget_ring_premium_hijri,dates[0]);
+        card.setTextViewText(R.id.widget_ring_premium_civil,dates[1]);
+        card.setTextViewTextSize(R.id.widget_ring_premium_hijri,TypedValue.COMPLEX_UNIT_PX,type.date);
+        card.setTextViewTextSize(R.id.widget_ring_premium_civil,TypedValue.COMPLEX_UNIT_PX,type.date);
+        card.setTextViewText(R.id.widget_ring_premium_next,title);
+        card.setTextViewTextSize(R.id.widget_ring_premium_next,TypedValue.COMPLEX_UNIT_PX,type.title);
+        card.setViewVisibility(R.id.widget_ring_premium_kerahet,kerahat?View.VISIBLE:View.GONE);
+        card.setTextViewTextSize(R.id.widget_ring_premium_kerahet,TypedValue.COMPLEX_UNIT_PX,type.kerahet);
+        card.setTextViewText(R.id.widget_ring_premium_city,place);
+        card.setTextViewTextSize(R.id.widget_ring_premium_city,TypedValue.COMPLEX_UNIT_PX,type.city);
+        // Six prayers in the dial's colours: each cell outlined in its own
+        // colour, the current prayer filled with it (prayerBadgeInk text).
         int[] hourLabels={R.id.widget_ring_premium_label_0,R.id.widget_ring_premium_label_1,
           R.id.widget_ring_premium_label_2,R.id.widget_ring_premium_label_3,
           R.id.widget_ring_premium_label_4,R.id.widget_ring_premium_label_5};
@@ -893,29 +904,23 @@ public final class WidgetBoundaryScheduler {
         int[] hourCells={R.id.widget_ring_premium_cell_0,R.id.widget_ring_premium_cell_1,
           R.id.widget_ring_premium_cell_2,R.id.widget_ring_premium_cell_3,
           R.id.widget_ring_premium_cell_4,R.id.widget_ring_premium_cell_5};
-        // Same day/night palette as the six-prayer strip; the premium ring now
-        // follows the selected app/system theme like every other widget.
         int mainLight=Color.parseColor("#152C3D"),mainDark=Color.parseColor("#F2F7FB");
-        int activeLight=Color.parseColor("#91652D"),activeDark=Color.parseColor("#E5C88C");
-        int activeCell=look.pick(R.drawable.widget_strip_selected_light,
-            R.drawable.widget_strip_selected_dark,R.drawable.widget_strip_selected_auto);
+        int current=ready?currentIndex(times,nextInCurrentDay,next):-1;
         // The six names: one size, fitted to this card.
         float labelSize=WidgetTypeScale.premium(context,size,stripNames(times));
         for(int label:hourLabels)
           card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,labelSize);
         for(int i=0;i<6;i++){
           JSONObject value=i<times.length()?times.getJSONObject(i):null;
-          String prayer=value==null?"—":value.optString("label","—");
-          boolean highlighted=ready &&
-              (nextInCurrentDay?prayer.equals(next):i==5);
+          String prayer=value==null?DEFAULT_LABELS[i]:value.optString("label",DEFAULT_LABELS[i]);
+          boolean on=i==current;
+          int fill=Color.parseColor(PRAYER_FILL_INK[i]);
           card.setTextViewText(hourLabels[i],prayer);
           card.setTextViewText(hourClocks[i],value==null?"--:--":value.optString("time","--:--"));
-          ink(card,look,hourLabels[i],highlighted?activeLight:mainLight,
-              highlighted?activeDark:mainDark); // names white (owner, 29.11.2026)
-          ink(card,look,hourClocks[i],highlighted?activeLight:mainLight,
-              highlighted?activeDark:mainDark);
-          card.setInt(hourCells[i],"setBackgroundResource",
-              highlighted?activeCell:R.drawable.widget_row_clear);
+          ink(card,look,hourLabels[i],on?fill:mainLight,on?fill:mainDark);
+          ink(card,look,hourClocks[i],on?fill:mainLight,on?fill:mainDark);
+          card.setInt(hourCells[i],"setBackgroundResource",on?ACTIVE_CELLS[i]
+              :look.pick(CELL_LINES[i][0],CELL_LINES[i][1],CELL_LINES[i][2]));
         }
         setCountdown(card,R.id.widget_ring_premium_countdown,nextAt,now);
         card.setOnClickPendingIntent(R.id.widget_ring_premium_root,launchAction(context,41024));
@@ -1098,14 +1103,19 @@ public final class WidgetBoundaryScheduler {
   }
 
   /** Sizes the ring frame to the largest square inside its stage. */
-  private static void squareRingFrame(RemoteViews card,int frameId,SizeF size,
+  /** Sizes the square frame and returns its side (dp), or a nominal side
+   * when the launcher reports none. */
+  private static float squareRingFrame(RemoteViews card,int frameId,SizeF size,
       float chromeX,float chromeY){
-    if(size==null||Build.VERSION.SDK_INT<Build.VERSION_CODES.S)return;
+    if(size==null)return NOMINAL_RING_SIDE;
     float side=Math.min(size.getWidth()-chromeX,size.getHeight()-chromeY)-RING_SAFETY_DP;
-    if(side<48f)return; // too small to matter: keep the weighted fallback
+    if(side<48f||Build.VERSION.SDK_INT<Build.VERSION_CODES.S)
+      return Math.max(48f,side); // weighted fallback: the ring still fits this square
     card.setViewLayoutWidth(frameId,side,TypedValue.COMPLEX_UNIT_DIP);
     card.setViewLayoutHeight(frameId,side,TypedValue.COMPLEX_UNIT_DIP);
+    return side;
   }
+  private static final float NOMINAL_RING_SIDE=180f;
 
   // Size buckets (dp): logo + six prayers; + remaining time; + dates.
   private static final float[] ROW_WIDTHS={150f,330f,395f};
@@ -1208,6 +1218,17 @@ public final class WidgetBoundaryScheduler {
         pad,mark,height,dates[0],dates[1]);
     card.setTextViewTextSize(hijri,TypedValue.COMPLEX_UNIT_PX,px);
     card.setTextViewTextSize(civil,TypedValue.COMPLEX_UNIT_PX,px);
+  }
+
+  /** Index of the prayer whose time it is now: the one before the next
+   * prayer; after Yatsı (next İmsak is tomorrow) it is Yatsı. */
+  private static int currentIndex(JSONArray times,boolean nextInCurrentDay,String next){
+    if(!nextInCurrentDay)return 5;
+    for(int i=0;i<6&&i<times.length();i++){
+      JSONObject value=times.optJSONObject(i);
+      if(value!=null&&next.equals(value.optString("label","")))return (i+5)%6;
+    }
+    return 5;
   }
 
   /** The six names a strip or premium footer shows (defaults before data). */

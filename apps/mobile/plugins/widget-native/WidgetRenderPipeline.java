@@ -88,7 +88,7 @@ final class WidgetRenderPipeline {
               (dirty[8]&&installed[8].length>0))
             frames[0]=PrayerRingBitmapRenderer.render(times,now,PrayerRingBitmapRenderer.SMALL);
           if(dirty[6]&&installed[6].length>0)
-            frames[1]=PrayerRingBitmapRenderer.render(times,now,PrayerRingBitmapRenderer.LARGE);
+            frames[1]=PrayerRingBitmapRenderer.renderDial(app,times,now,PrayerRingBitmapRenderer.LARGE);
         }catch(Exception failure){
           WidgetBoundaryScheduler.renderFailed(app,generation,failure);
           complete(completed);

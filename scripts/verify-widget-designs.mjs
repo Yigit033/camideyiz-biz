@@ -177,8 +177,27 @@ assert.match(scheduler,/nextInCurrentDay\?label\.equals\(next\):i==5/,
 assert.match(scheduler,/BRAND_VERSION=6;/);
 assert.match(pipe,/dirty\[8\]&&installed\[8\]\.length>0/);
 assert.match(pipe,/PrayerRingBitmapRenderer\.render\(times,now,PrayerRingBitmapRenderer\.SMALL\)/);
-assert.match(pipe,/PrayerRingBitmapRenderer\.render\(times,now,PrayerRingBitmapRenderer\.LARGE\)/);
+assert.match(pipe,/PrayerRingBitmapRenderer\.renderDial\(app,times,now,PrayerRingBitmapRenderer\.LARGE\)/);
 const ring=read(p+'PrayerRingBitmapRenderer.java');
+// Widget Design 12 — owner (29.11.2026): the 4×4 is the home dial. Its art
+// keeps core's dial geometry (band 106.5…171.5, badges at a quarter of the
+// band, icons at three quarters) and the badge inks of prayerBadgeInk,
+// the same inks the filled widget cells use.
+{
+  const core=read('packages/core/src/prayerWheelPresentation.ts');
+  const band=core.match(/DIAL_BAND=\{inner:([\d.]+),outer:([\d.]+)\}/)??
+    core.match(/inner:\s*([\d.]+),\s*outer:\s*([\d.]+)/);
+  assert.ok(band,'core DIAL_BAND not found');
+  const [inner,outer]=[Number(band[1]),Number(band[2])];
+  assert.match(ring,new RegExp('DIAL_BADGE_RADIUS='+inner+'f\\+\\.25f\\*'+(outer-inner)+'f'),'badges at a quarter of the band');
+  assert.match(ring,new RegExp('DIAL_ICON_RADIUS='+inner+'f\\+\\.75f\\*'+(outer-inner)+'f'),'icons at three quarters');
+  assert.match(ring,/Math\.max\(22f,Math\.min\(29f,\(chord-1f\)\/1\.408f\)\),bw=h\*1\.32f,gap=h\*\.1f/,
+    'badge size follows core prayerDialBadge');
+  const badgeInk=[...ring.match(/BADGE_INK=\{([^}]*)\}/)[1].matchAll(/0xFF([0-9A-F]{6})/g)].map(m=>'#'+m[1]);
+  const fillInk=[...scheduler.match(/PRAYER_FILL_INK=\{([^}]*)\}/)[1].matchAll(/"(#[0-9A-F]{6})"/g)].map(m=>m[1]);
+  assert.deepEqual(badgeInk,fillInk,'dial badges and filled cells share the badge inks');
+  assert.match(ring,/context\.getDrawable\(ICONS\[i\]\)/,'dial icons are the widget prayer icons');
+}
 // Home-dial look: prayer colours, gold rim + hour ticks, "now" pointer at 12.
 const geo=name=>Number(ring.match(new RegExp('static final float '+name+'=([.0-9]+)f'))[1]);
 const [R,B,M]=[geo('RADIUS'),geo('BAND'),geo('MARKER')];
@@ -378,9 +397,10 @@ for(const kind of variants){
     }
   }
 }
-// 34 boxes per theme: 1×1 2, 2×2 chip 1, daily footer 1, strip 6+1, mini
-// chip 1, premium 6+1, slim chip 1, row 6+1, column 6+1.
-assert.ok(boxes>=68,'box audit lost coverage ('+boxes+' boxes)');
+// 33 boxes per theme: 1×1 2, 2×2 chip 1, daily footer 1, strip 6+1, mini
+// chip 1, premium 6 (outlined prayer cells, no tray), slim chip 1, row 6+1,
+// column 6+1.
+assert.ok(boxes>=66,'box audit lost coverage ('+boxes+' boxes)');
 // Ring frames: the scheduler sizes each square from the chrome around the
 // stage, so these constants must follow the layouts (a taller chip with a
 // stale constant pushes the ring stroke under the chip).
@@ -598,6 +618,8 @@ for(const suffix of ['','_light']){
   near(dp(chip,'layout_height'),k('PREMIUM_CHIP'),'premium footer chip');
   near(pad(chip,'Start'),k('PREMIUM_CHIP_PAD'),'premium chip padding');
   near(pad(ringCell,'Start'),k('PREMIUM_CELL_PAD_X'),'premium cell padding');
+  near(dp(ringCell,'layout_marginStart'),k('PREMIUM_CELL_GAP'),'premium cell gap (start)');
+  near(dp(ringCell,'layout_marginEnd'),k('PREMIUM_CELL_GAP'),'premium cell gap (end)');
   near(pad(ringCell,'Top'),k('PREMIUM_CELL_PAD_Y'),'premium cell padding (top)');
   near(dp(ringClock,'layout_marginTop'),k('PREMIUM_TIME_GAP'),'premium clock gap');
   near(weight(ringNames[0])/(weight(ringNames[0])+weight(ringClock)),0.8/1.8,'premium name share');
@@ -650,8 +672,7 @@ for(const suffix of ['','_light']){
   });
   for(const [file,prefix,cityId] of [['widget_prayer_day','widget_day','widget_day_city'],
       ['widget_prayer_focus','widget_focus','widget_focus_city'],
-      ['widget_prayer_strip','widget_strip','widget_strip_city'],
-      ['widget_ring_premium','widget_ring_premium','widget_ring_premium_city']]){
+      ['widget_prayer_strip','widget_strip','widget_strip_city']]){
     const root=tree(read(p+file+suffix+'.xml'));
     const block=byId(root,prefix+'_dates'),city=byId(root,cityId),header=block.parent;
     const [mark]=header.children;
@@ -719,7 +740,49 @@ for(const pattern of [
 for(const provider of ['PrayerDayWidgetProvider','PrayerFocusWidgetProvider'])
   assert.match(read(p+provider+'.java'),/onAppWidgetOptionsChanged/,provider+' refits on resize');
 assert.match(scale,/return fit\(context,flex\*HEADER_DATES\/\(HEADER_DATES\+HEADER_CITY\),height\/2f,8f,14f,true,dates\);/);
-assert.equal(headerDates,16,'four date headers in both themes');
+assert.equal(headerDates,12,'three date headers in both themes');
+// The 4×4 dial carries its dates in the centre (owner, 29.11.2026): the mark
+// alone on top; gold dates, blue title and countdown, orange kerahet and the
+// grey district stacked inside the inner rim, each fitted by
+// WidgetTypeScale.dial to the rim's chord at that line.
+const DIAL_LIGHT={...LIGHT,'#3CC8F5':'#0C76B4','#F2A54A':'#A64B0B'};
+for(const suffix of ['','_light']){
+  const ink=hex=>suffix?DIAL_LIGHT[hex]:hex;
+  const root=tree(read(p+'widget_ring_premium'+suffix+'.xml'));
+  const [header]=root.children;
+  assert.deepEqual(header.children.map(n=>n.tag),['ImageView'],'4×4 header: the mark alone');
+  const block=byId(root,'widget_ring_premium_dates'),column=block.parent;
+  assert.deepEqual(column.children.map(n=>attr(n,'id')??'spacer'),['spacer',
+    '@+id/widget_ring_premium_dates','@+id/widget_ring_premium_next',
+    '@+id/widget_ring_premium_countdown','@+id/widget_ring_premium_kerahet',
+    '@+id/widget_ring_premium_city','spacer'],'4×4 centre order');
+  const weights=column.children.map(weight);
+  [['DIAL_SPACER',0],['DIAL_DATES',1],['DIAL_TITLE',2],['DIAL_COUNTDOWN',3],
+    ['DIAL_KERAHET',4],['DIAL_CITY',5],['DIAL_SPACER',6]].forEach(([key,i])=>
+    near(weights[i],k(key),'4×4 centre weight '+key));
+  near(weights.reduce((a,b)=>a+b,0),1,'4×4 centre fills the frame');
+  const sides=column.parent.children.map(weight);
+  near(sides[0],k('DIAL_SIDE'),'4×4 centre margin');near(sides[1],k('DIAL_COLUMN'),'4×4 centre column');
+  const [hijri,civil]=block.children;
+  for(const [node,hex,bold] of [[hijri,'#F4D392',true],[civil,'#F4D392',true],
+      [byId(root,'widget_ring_premium_next'),'#3CC8F5',true],
+      [byId(root,'widget_ring_premium_kerahet'),'#F2A54A',true],
+      [byId(root,'widget_ring_premium_city'),'#AFC5D4',false]]){
+    assert.equal(attr(node,'textColor'),ink(hex),'4×4 centre ink '+attr(node,'id'));
+    assert.equal(attr(node,'textStyle'),bold?'bold':undefined,'4×4 centre weight '+attr(node,'id'));
+    assert.equal(attr(node,'autoSizeTextType'),undefined,'4×4 centre takes the fitted size');
+    fittedViews++;
+  }
+  assert.equal(attr(byId(root,'widget_ring_premium_kerahet'),'visibility'),'gone');
+}
+for(const pattern of [
+  /WidgetTypeScale\.DialType type=WidgetTypeScale\.dial\(context,side,dates\[0\],dates\[1\],title,place\);/,
+  /card\.setViewVisibility\(R\.id\.widget_ring_premium_kerahet,kerahat\?View\.VISIBLE:View\.GONE\);/,
+  /String title=ready\?remainingTitle\(next\):"Takvim";/,
+  /:look\.pick\(CELL_LINES\[i\]\[0\],CELL_LINES\[i\]\[1\],CELL_LINES\[i\]\[2\]\)\);\s*\}\s*setCountdown\(card,R\.id\.widget_ring_premium_countdown/,
+])assert.match(scheduler,pattern);
+assert.match(scheduler,/city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+turn\+"\|"\+kerahat,next,/,
+  '4×4 repaints when kerahet starts or ends');
 // Widget Design 11.3 — owner (29.11.2026): the listed prayers wear the dial's
 // colours (outline and icon in the prayer colour, the current one filled
 // with text in its own tint), and kerahet turns the countdown box or chip

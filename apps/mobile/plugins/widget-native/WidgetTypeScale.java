@@ -68,6 +68,7 @@ final class WidgetTypeScale{
   // chip with 3dp side padding, cells padding 1dp sideways and 4dp vertically.
   static final float PREMIUM_PAD=10f,PREMIUM_CHIP=50f,PREMIUM_CHIP_PAD=3f;
   static final float PREMIUM_CELL_PAD_X=1f,PREMIUM_CELL_PAD_Y=4f,PREMIUM_TIME_GAP=3f;
+  static final float PREMIUM_CELL_GAP=1.5f;
   static final float NOMINAL_PREMIUM_WIDTH=300f;
 
   /** Strip: one size for the six prayer names (regular face). */
@@ -84,9 +85,47 @@ final class WidgetTypeScale{
   /** Premium ring footer: one size for the six prayer names (regular face). */
   static float premium(Context context,SizeF size,String... names){
     float width=size==null?NOMINAL_PREMIUM_WIDTH:size.getWidth();
-    float cell=(width-2*PREMIUM_PAD-2*PREMIUM_CHIP_PAD)/6f;
+    float cell=(width-2*PREMIUM_PAD-2*PREMIUM_CHIP_PAD)/6f-2*PREMIUM_CELL_GAP;
     return fit(context,cell-2*PREMIUM_CELL_PAD_X,
         (PREMIUM_CHIP-2*PREMIUM_CELL_PAD_Y-PREMIUM_TIME_GAP)*NAME_SHARE,8f,13f,false,names);
+  }
+
+  // Premium dial centre (widget_ring_premium.xml), as fractions of the
+  // square frame: a .25 / .5 / .25 column, .2875 spacers above and below,
+  // then dates .1 (two lines), title .07, countdown .14, kerahet .05 and
+  // district .065. The inner gold rim sits at 106/360 of the frame; each
+  // line gets the chord of a .275 circle at its outer edge, so no text
+  // touches the rim (owner, 29.11.2026: the home dial as a widget).
+  static final float DIAL_SIDE=.25f,DIAL_COLUMN=.5f,DIAL_SPACER=.2875f;
+  static final float DIAL_DATES=.1f,DIAL_TITLE=.07f,DIAL_COUNTDOWN=.14f;
+  static final float DIAL_KERAHET=.05f,DIAL_CITY=.065f,DIAL_SAFE=.275f;
+  /** Centre text sizes (px) of the dial at one frame side (dp). */
+  static final class DialType{
+    final float date,title,kerahet,city;
+    DialType(float date,float title,float kerahet,float city){
+      this.date=date;this.title=title;this.kerahet=kerahet;this.city=city;
+    }
+  }
+  /** Width (dp) of the safe circle's chord at {@code edge} from the centre. */
+  private static float chord(float side,float edge){
+    float r=DIAL_SAFE,y=Math.min(Math.abs(edge),r);
+    return Math.min(DIAL_COLUMN,2f*(float)Math.sqrt(r*r-y*y))*side;
+  }
+  static DialType dial(Context context,float side,String hijri,String civil,
+      String title,String city){
+    float top=-.5f+DIAL_SPACER,line=DIAL_DATES/2f;
+    // Two date lines at one size: each fits its own chord, the smaller wins.
+    float date=Math.min(
+        fit(context,chord(side,top),side*line,7f,15f,true,hijri),
+        fit(context,chord(side,top+line),side*line,7f,15f,true,civil));
+    float titleTop=top+DIAL_DATES;
+    float heading=fit(context,chord(side,titleTop),side*DIAL_TITLE,8f,20f,true,title);
+    float below=titleTop+DIAL_TITLE+DIAL_COUNTDOWN;
+    float kerahet=fit(context,chord(side,below+DIAL_KERAHET),side*DIAL_KERAHET,7f,15f,true,
+        "Kerahet Vakti");
+    float district=fit(context,chord(side,below+DIAL_KERAHET+DIAL_CITY),side*DIAL_CITY,7f,15f,
+        false,city);
+    return new DialType(date,heading,kerahet,district);
   }
 
   // Date headers (daily, focus, strip, premium ring): the mark, 8dp, the two
