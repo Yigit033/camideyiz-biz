@@ -482,7 +482,7 @@ public final class WidgetBoundaryScheduler {
     String[] data={city+"|"+next,city+"|"+date+"|"+next+"|"+day,
         next+"|"+kerahat,city+"|"+next,city+"|"+date+"|"+next+"|"+day,
         date+"|"+next+"|"+day+turn,city+"|"+date+"|"+next+"|"+day+turn,next,
-        date+"|"+next+"|"+day+turn,dated,dated};
+        date+"|"+next+"|"+day+turn,dated,dated+"|"+city+"|"+kerahat};
     String[] result=new String[NAMES.length];
     for(int i=0;i<NAMES.length;i++){
       int[] copy=ids[i].clone();
@@ -807,7 +807,6 @@ public final class WidgetBoundaryScheduler {
           R.id.widget_strip_time_2,R.id.widget_strip_time_3,
           R.id.widget_strip_time_4,R.id.widget_strip_time_5};
         int ordinaryLight=Color.parseColor("#1B415B"),ordinaryDark=Color.parseColor("#F2F7FB");
-        int subduedLight=Color.parseColor("#365C78"),subduedDark=Color.parseColor("#B2C6D6");
         int selectedLight=Color.parseColor("#152821"),selectedDark=Color.parseColor("#E5C88C");
         int selectedCell=look.pick(R.drawable.widget_strip_selected_light,
             R.drawable.widget_strip_selected_dark,R.drawable.widget_strip_selected_auto);
@@ -820,8 +819,8 @@ public final class WidgetBoundaryScheduler {
           boolean selected=ready && (nextInCurrentDay?label.equals(next):i==5);
           card.setTextViewText(labels[i],label);
           card.setTextViewText(clocks[i],hour);
-          ink(card,look,labels[i],selected?selectedLight:subduedLight,
-              selected?selectedDark:subduedDark);
+          ink(card,look,labels[i],selected?selectedLight:ordinaryLight,
+              selected?selectedDark:ordinaryDark); // names white (owner, 29.11.2026)
           ink(card,look,clocks[i],selected?selectedLight:ordinaryLight,
               selected?selectedDark:ordinaryDark);
           card.setInt(cells[i],"setBackgroundResource",
@@ -895,7 +894,6 @@ public final class WidgetBoundaryScheduler {
         // Same day/night palette as the six-prayer strip; the premium ring now
         // follows the selected app/system theme like every other widget.
         int mainLight=Color.parseColor("#152C3D"),mainDark=Color.parseColor("#F2F7FB");
-        int secondaryLight=Color.parseColor("#586F7D"),secondaryDark=Color.parseColor("#B2C6D6");
         int activeLight=Color.parseColor("#91652D"),activeDark=Color.parseColor("#E5C88C");
         int activeCell=look.pick(R.drawable.widget_strip_selected_light,
             R.drawable.widget_strip_selected_dark,R.drawable.widget_strip_selected_auto);
@@ -910,8 +908,8 @@ public final class WidgetBoundaryScheduler {
               (nextInCurrentDay?prayer.equals(next):i==5);
           card.setTextViewText(hourLabels[i],prayer);
           card.setTextViewText(hourClocks[i],value==null?"--:--":value.optString("time","--:--"));
-          ink(card,look,hourLabels[i],highlighted?activeLight:secondaryLight,
-              highlighted?activeDark:secondaryDark);
+          ink(card,look,hourLabels[i],highlighted?activeLight:mainLight,
+              highlighted?activeDark:mainDark); // names white (owner, 29.11.2026)
           ink(card,look,hourClocks[i],highlighted?activeLight:mainLight,
               highlighted?activeDark:mainDark);
           card.setInt(hourCells[i],"setBackgroundResource",
@@ -1124,9 +1122,11 @@ public final class WidgetBoundaryScheduler {
   private static final int[] ROW_TIMES={R.id.widget_row_time_0,R.id.widget_row_time_1,
     R.id.widget_row_time_2,R.id.widget_row_time_3,R.id.widget_row_time_4,R.id.widget_row_time_5};
   private static final int[] ROW_DATE_LINES={R.id.widget_row_hijri,R.id.widget_row_date};
-  private static final int[] COL_NUMERALS={R.id.widget_col_hijri_day,R.id.widget_col_day};
-  private static final int[] COL_CAPTIONS={R.id.widget_col_hijri_month,R.id.widget_col_month,
+  private static final int[] COL_DATE_LINES={R.id.widget_col_hijri_day,R.id.widget_col_hijri_month,
+    R.id.widget_col_hijri_year,R.id.widget_col_day,R.id.widget_col_month,R.id.widget_col_year,
     R.id.widget_col_weekday};
+  private static final int[] COL_BOX_TEXTS={R.id.widget_col_next,R.id.widget_col_kalan,
+    R.id.widget_col_kerahet};
   private static final int[] COL_CELLS={R.id.widget_col_cell_0,R.id.widget_col_cell_1,
     R.id.widget_col_cell_2,R.id.widget_col_cell_3,R.id.widget_col_cell_4,R.id.widget_col_cell_5};
   private static final int[] COL_ICONS={R.id.widget_col_icon_0,R.id.widget_col_icon_1,
@@ -1150,6 +1150,9 @@ public final class WidgetBoundaryScheduler {
     /** "17" "Cemaziyelahir" and "26" "Kasım" "Perşembe": widgets show the
      * day and month (no years, as on a calendar leaf). */
     final String title,hijriDay,hijriMonth,day,month,weekday;
+    /** Column: the district, the years and the kerahet state. */
+    final String city,hijriYear,year;
+    final boolean kerahat;
     /** Whole dates for the 6×1 calendar band: "17 Cemaziyelahir 1448" and
      * "26 Kasım 2026 Perşembe". */
     final String hijriFull,civilFull;
@@ -1169,9 +1172,11 @@ public final class WidgetBoundaryScheduler {
       current=!ready?-1:!nextInCurrentDay?5:nextIndex<0?-1:(nextIndex+5)%6;
       title=remainingTitle(ready?next:"");
       String[] hijri=hijriParts(ready?props.optString("hijriDate",""):"");
-      hijriDay=hijri[0];hijriMonth=hijri[1];
+      hijriDay=hijri[0];hijriMonth=hijri[1];hijriYear=hijri[2];
       String[] civil=gregorian(props.optString("dateISO",""));
-      day=civil[0];month=civil[1];weekday=civil[2];
+      day=civil[0];month=civil[1];weekday=civil[2];year=civil[3];
+      city=props.optString("city","").trim();
+      kerahat=ready&&props.optBoolean("kerahat",false);
       String[] lines=dateLines(props,ready);
       hijriFull=lines[0];civilFull=lines[1];
     }
@@ -1217,19 +1222,21 @@ public final class WidgetBoundaryScheduler {
     return first.isEmpty()?second:second.isEmpty()?first:first+" "+second;
   }
 
-  /** "17 Cemaziyelahir 1448" → {"17","Cemaziyelahir"}; anything else stays
-   * whole as the month line. */
+  /** "17 Cemaziyelahir 1448" → {"17","Cemaziyelahir","1448"}; anything else
+   * stays whole as the month line. */
   static String[] hijriParts(String hijri){
     String text=hijri.trim();
     String[] words=text.split("\\s+");
-    if(words.length<2||!words[0].matches("\\d{1,2}"))return new String[]{"",text};
-    int end=words[words.length-1].matches("\\d{3,4}")?words.length-1:words.length;
+    if(words.length<2||!words[0].matches("\\d{1,2}"))return new String[]{"",text,""};
+    boolean hasYear=words[words.length-1].matches("\\d{3,4}");
+    int end=hasYear?words.length-1:words.length;
     StringBuilder month=new StringBuilder();
     for(int i=1;i<end;i++){
       if(month.length()>0)month.append(' ');
       month.append(words[i]);
     }
-    return month.length()==0?new String[]{"",text}:new String[]{words[0],month.toString()};
+    return month.length()==0?new String[]{"",text,""}
+        :new String[]{words[0],month.toString(),hasYear?words[words.length-1]:""};
   }
 
   private static String remainingTitle(String next){
@@ -1331,31 +1338,55 @@ public final class WidgetBoundaryScheduler {
     RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
         R.layout.widget_prayer_column_light,R.layout.widget_prayer_column,
         R.layout.widget_prayer_column_auto));
-    boolean remaining=bucket>=1&&data.ready;
-    card.setViewVisibility(R.id.widget_col_logo,bucket==2?View.GONE:View.VISIBLE);
-    card.setViewVisibility(R.id.widget_col_brand,bucket==2?View.VISIBLE:View.GONE);
+    // Owner's sketch (29.11.2026): the district under the mark at every
+    // height, the dates from 1×4, the countdown box whenever a calendar is
+    // ready, a little more air from 1×5.
+    boolean dates=bucket>=1&&!(data.hijriDay.isEmpty()&&data.day.isEmpty());
+    boolean remaining=data.ready;
+    boolean tall=bucket==2&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S;
+    float gap=tall?WidgetTypeScale.COL_GAP_TALL:WidgetTypeScale.COL_GAP;
+    card.setViewVisibility(R.id.widget_col_dates,dates?View.VISIBLE:View.GONE);
     card.setViewVisibility(R.id.widget_col_remaining,remaining?View.VISIBLE:View.GONE);
-    if(bucket==2){
-      // Calendar leaf: the day numerals share one size, the captions another.
-      WidgetTypeScale.ColumnType type=WidgetTypeScale.column(context,size,remaining,
-          new String[]{data.hijriDay,data.day},data.hijriMonth,data.month,data.weekday);
-      card.setTextViewText(R.id.widget_col_hijri_day,data.hijriDay);
-      card.setTextViewText(R.id.widget_col_hijri_month,data.hijriMonth);
-      card.setViewVisibility(R.id.widget_col_hijri_day,
-          data.hijriDay.isEmpty()?View.GONE:View.VISIBLE);
-      card.setViewVisibility(R.id.widget_col_hijri_month,
-          data.hijriMonth.isEmpty()?View.GONE:View.VISIBLE);
-      card.setTextViewText(R.id.widget_col_day,data.day);
-      card.setTextViewText(R.id.widget_col_month,data.month);
-      card.setTextViewText(R.id.widget_col_weekday,data.weekday);
-      for(int numeral:COL_NUMERALS)
-        card.setTextViewTextSize(numeral,TypedValue.COMPLEX_UNIT_PX,type.numeral);
-      for(int caption:COL_CAPTIONS)
-        card.setTextViewTextSize(caption,TypedValue.COMPLEX_UNIT_PX,type.caption);
+    card.setTextViewText(R.id.widget_col_city,data.city);
+    String[] dateLines={data.hijriDay,data.hijriMonth,data.hijriYear,
+        data.day,data.month,data.year,data.weekday};
+    for(int i=0;i<COL_DATE_LINES.length;i++){
+      card.setTextViewText(COL_DATE_LINES[i],dateLines[i]);
+      card.setViewVisibility(COL_DATE_LINES[i],dateLines[i].isEmpty()?View.GONE:View.VISIBLE);
+    }
+    String nextName=data.title.endsWith(" Kalan")
+        ?data.title.substring(0,data.title.length()-" Kalan".length()):"";
+    WidgetTypeScale.ColumnType type=WidgetTypeScale.column(context,size,dates,remaining,gap,
+        data.city,dateLines,data.labels,data.clocks,nextName,"Kalan","Kerahet");
+    card.setTextViewTextSize(R.id.widget_col_city,TypedValue.COMPLEX_UNIT_PX,type.city);
+    if(dates)for(int line:COL_DATE_LINES)
+      card.setTextViewTextSize(line,TypedValue.COMPLEX_UNIT_PX,type.date);
+    for(int label:COL_LABELS)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,type.label);
+    for(int clock:COL_TIMES)card.setTextViewTextSize(clock,TypedValue.COMPLEX_UNIT_PX,type.time);
+    for(int text:COL_BOX_TEXTS)card.setTextViewTextSize(text,TypedValue.COMPLEX_UNIT_PX,type.box);
+    if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
+      // Icons as tall as the names; more air between the boxes from 1×5.
+      for(int icon:COL_ICONS){
+        card.setViewLayoutWidth(icon,type.icon,TypedValue.COMPLEX_UNIT_PX);
+        card.setViewLayoutHeight(icon,type.icon,TypedValue.COMPLEX_UNIT_PX);
+      }
+      for(int cell:COL_CELLS)
+        card.setViewLayoutMargin(cell,RemoteViews.MARGIN_TOP,gap,TypedValue.COMPLEX_UNIT_DIP);
+      card.setViewLayoutMargin(R.id.widget_col_remaining,RemoteViews.MARGIN_TOP,gap,
+          TypedValue.COMPLEX_UNIT_DIP);
     }
     paintCells(card,look,data,COL_CELLS,COL_ICONS,COL_LABELS,COL_TIMES);
-    card.setTextViewText(R.id.widget_col_next,data.title.endsWith(" Kalan")
-        ?data.title.substring(0,data.title.length()-" Kalan".length()):"");
+    // Countdown box: "İmsağa" / "Kalan" in blue, or during kerahet an orange
+    // outline with "Kalan" / countdown / "Kerahet".
+    card.setTextViewText(R.id.widget_col_next,nextName);
+    card.setViewVisibility(R.id.widget_col_next,
+        data.kerahat||nextName.isEmpty()?View.GONE:View.VISIBLE);
+    card.setViewVisibility(R.id.widget_col_kerahet,data.kerahat?View.VISIBLE:View.GONE);
+    card.setInt(R.id.widget_col_remaining,"setBackgroundResource",data.kerahat
+        ?look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
+            R.drawable.widget_box_kerahet_auto)
+        :look.pick(R.drawable.widget_box_light,R.drawable.widget_box_dark,
+            R.drawable.widget_box_auto));
     setCountdown(card,R.id.widget_col_countdown,data.nextAt,data.now);
     card.setOnClickPendingIntent(R.id.widget_col_root,launchAction(context,41028));
     return card;

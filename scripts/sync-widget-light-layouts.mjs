@@ -26,6 +26,7 @@ export const INKS={
   '#3CC8F5':'#0C76B4', // logo-cyan countdown → deep azure of the light mark
   '#8FDCF8':'#0C76B4', // Hijri / Gregorian dates
   '#F0C97F':'#A88A5C', // prayer icon gold
+  '#F2A54A':'#A64B0B', // kerahet orange text (the app's kerahet label)
 };
 const DRAWABLES=[
   [/@drawable\/widget_bg"/g,'@drawable/widget_bg_light"'],

@@ -40,13 +40,20 @@ final class WidgetTypeScale{
   static final float ROW_RULE=8f,ROW_CALENDAR=0.28f,ROW_DIVIDER=1f;
   static final float ROW_BAND_MIN_HEIGHT=64f;
 
-  // Six-prayer column (widget_prayer_column.xml).
-  static final float COL_PAD=6f,COL_GAP=4f;
-  static final float COL_LOGO=1.5f,COL_BRAND=3.0f,COL_REMAINING=1.8f;
-  /** Calendar leaf: mark (weight 1), rule (5dp), two day numerals (.38 each)
-   * and three captions (.22 each). */
-  static final float COL_RULE=5f,COL_MARK=1f,COL_NUMERAL=0.38f,COL_CAPTION=0.22f;
-  static final float COL_BRAND_PAD=2f;
+  // Six-prayer column (widget_prayer_column.xml): 6dp padding; the mark
+  // (weight 1.1), a fading rule (1dp + 3/3dp), the district (.42), from 1×4
+  // the dates (2.4: seven lines and two 7dp rules), six prayer boxes (1 each)
+  // and the countdown box (1.1), each box 4dp below the last (6dp from 1×5).
+  static final float COL_PAD=6f,COL_GAP=4f,COL_GAP_TALL=6f,COL_RULE=7f;
+  static final float COL_LOGO=1.1f,COL_CITY=0.42f,COL_DATES=2.4f,COL_REMAINING=1.1f;
+  static final int COL_DATE_LINES=7;
+  /** Prayer box: 5dp side padding; the name after an icon as tall as the
+   * name, 3dp apart; name and clock take these shares of the box height and
+   * three equal spacers the rest (above, between, below). */
+  static final float COL_CELL_PAD=5f,COL_ICON_GAP=3f,COL_NAME_SHARE=0.3f,COL_TIME_SHARE=0.42f;
+  /** Countdown box: 3dp padding inside a 2dp outline; three text lines of
+   * .25 and the countdown .5. */
+  static final float COL_BOX_PAD=3f,COL_BOX_STROKE=2f,COL_BOX_LINE=0.25f;
 
   // Six-prayer strip (widget_prayer_strip.xml): header 36dp, rule 1dp with
   // 4/2dp margins, cells (weight 1, 5dp bottom margin) and a 40dp footer
@@ -117,8 +124,10 @@ final class WidgetTypeScale{
   }
   /** Text sizes (px) for one column card at one launcher size. */
   static final class ColumnType{
-    final float numeral,caption;
-    ColumnType(float numeral,float caption){this.numeral=numeral;this.caption=caption;}
+    final float city,date,label,icon,time,box;
+    ColumnType(float city,float date,float label,float icon,float time,float box){
+      this.city=city;this.date=date;this.label=label;this.icon=icon;this.time=time;this.box=box;
+    }
   }
 
   /**
@@ -142,19 +151,30 @@ final class WidgetTypeScale{
     return new RowType(caption);
   }
 
-  /** Column (1×6): both day numerals share one size, the three captions
-   * (Hijri month, Gregorian month, weekday) another. */
-  static ColumnType column(Context context,SizeF size,boolean remaining,
-      String[] numerals,String... captions){
-    float width=size.getWidth()-2*COL_PAD-2*COL_BRAND_PAD;
-    float height=size.getHeight()-2*COL_PAD;
-    float weights=COL_BRAND+6f+(remaining?COL_REMAINING:0f);
-    float flex=height-COL_GAP*(6+(remaining?1:0));
-    float brand=flex*COL_BRAND/weights-COL_RULE;
-    float unit=brand/(COL_MARK+2*COL_NUMERAL+3*COL_CAPTION);
-    return new ColumnType(
-        fit(context,width,unit*COL_NUMERAL,9f,26f,true,numerals),
-        fit(context,width,unit*COL_CAPTION,6f,13f,true,captions));
+  /**
+   * Column: the district; the seven date lines (one size); the six names (one
+   * size, after an icon as tall as the name, fitted so "Akşam" fills its
+   * room); the six clocks (one size); the countdown box's texts (one size).
+   */
+  static ColumnType column(Context context,SizeF size,boolean dates,boolean remaining,
+      float gap,String city,String[] dateLines,String[] labels,String[] clocks,
+      String... boxTexts){
+    float density=context.getResources().getDisplayMetrics().density;
+    float width=size.getWidth()-2*COL_PAD,height=size.getHeight()-2*COL_PAD;
+    float weights=COL_LOGO+COL_CITY+(dates?COL_DATES:0f)+6f+(remaining?COL_REMAINING:0f);
+    float unit=Math.max(0f,height-COL_RULE-gap*(6+(remaining?1:0)))/weights;
+    float cityPx=fit(context,width,unit*COL_CITY,7f,13f,true,city);
+    float datePx=dates?fit(context,width,(unit*COL_DATES-2*COL_RULE)/COL_DATE_LINES,
+        6f,12f,true,dateLines):0f;
+    float inner=width-2*COL_CELL_PAD;
+    float timePx=fit(context,inner,unit*COL_TIME_SHARE,8f,20f,true,clocks);
+    // The icon is as tall as the name: settle both in two passes.
+    float labelPx=fit(context,inner-COL_ICON_GAP-12f,unit*COL_NAME_SHARE,7f,16f,true,labels);
+    for(int pass=0;pass<2;pass++)
+      labelPx=fit(context,inner-COL_ICON_GAP-labelPx/density,unit*COL_NAME_SHARE,7f,16f,true,labels);
+    float boxInner=width-2*(COL_BOX_PAD+COL_BOX_STROKE);
+    float boxPx=fit(context,boxInner,unit*COL_REMAINING*COL_BOX_LINE-2f,6f,13f,true,boxTexts);
+    return new ColumnType(cityPx,datePx,labelPx,labelPx,timePx,boxPx);
   }
 
   /**

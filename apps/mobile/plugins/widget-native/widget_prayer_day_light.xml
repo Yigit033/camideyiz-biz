@@ -10,7 +10,7 @@
  <LinearLayout android:id="@+id/widget_day_dates" android:layout_width="0dp" android:layout_height="match_parent"
   android:layout_weight="1.7" android:layout_marginStart="8dp" android:orientation="vertical" android:gravity="center">
  <TextView android:id="@+id/widget_day_hijri" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="" android:textSize="11sp" android:textColor="#91652D" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <TextView android:id="@+id/widget_day_civil" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="" android:textSize="11sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+ <TextView android:id="@+id/widget_day_civil" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="" android:textSize="11sp" android:textColor="#91652D" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
  </LinearLayout>
  <TextView android:id="@+id/widget_day_city" android:layout_width="0dp" android:layout_height="wrap_content"
   android:layout_weight="1" android:layout_marginStart="6dp" android:text="Konum" android:textSize="11sp"

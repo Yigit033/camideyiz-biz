@@ -283,7 +283,7 @@ for(const suffix of ['','_light']){
   for(const name of ['widget_prayer_row','widget_prayer_column']){
     const xml=read(p+name+suffix+'.xml');
     const short=name==='widget_prayer_row'?'row':'col';
-    const hidden=short==='row'?['rule','calendar']:['brand'];
+    const hidden=short==='row'?['rule','calendar']:['dates'];
     for(const id of ['logo','remaining',...hidden])element(xml,'widget_'+short+'_'+id);
     for(const id of hidden)
       assert.match(element(xml,'widget_'+short+'_'+id),/android:visibility="gone"/);
@@ -346,6 +346,9 @@ for(const kind of variants){
       if(attr(box,'id')==='@+id/widget_compact_remaining_row')
         assert.ok(pad(box,'Top')===4&&pad(box,'Bottom')===0,'1×1 optical inset: '+file);
       else assert.equal(pad(box,'Top'),pad(box,'Bottom'),'box insets must be symmetric (top/bottom): '+file);
+      // Owner (29.11.2026): the column's prayer boxes start icon and clock
+      // on one line (checked in Widget Design 11 below), not centred.
+      if(/^@\+id\/widget_col_cell_\d$/.test(attr(box,'id')??''))continue;
       for(const text of walk(box)){
         if(!/^(TextView|Chronometer)$/.test(text.tag))continue;
         const label=file+' '+(attr(text,'id')??attr(text,'text'));
@@ -477,7 +480,8 @@ for(const suffix of ['','_light']){
   assert.equal(attr(stroke,'background'),ink('#F4D392'),'a short gold stroke parts the two dates');
   const lines=[hijriLine,dateLine];
   assert.deepEqual(lines.map(n=>attr(n,'id')),['@+id/widget_row_hijri','@+id/widget_row_date']);
-  leaf(lines,['#F4D392','#F1F7F8'],'row date');
+  // Owner (29.11.2026): every date in the widgets' gold.
+  leaf(lines,['#F4D392','#F4D392'],'row date');
   alike(lines,'row dates',['textColor']);
   lines.forEach(n=>assert.equal(weight(n),1,'each date takes half of the band'));
   for(const theme of ['dark','light']){
@@ -490,19 +494,48 @@ for(const suffix of ['','_light']){
   const names=[0,1,2,3,4,5].map(i=>byId(row,'widget_row_label_'+i));
   names.forEach(n=>{assert.equal(attr(n,'autoSizeTextType'),undefined,'row names take the fitted size');fittedViews++;});
   alike(names,'row names');
-  // 1×6 column calendar leaf: mark, rule, 17 / Cemaziyelahir / 26 / Kasım / Perşembe.
+  // Column (owner's sketch, 29.11.2026): mark, fading rule, district (grey);
+  // from 1×4 the dates in gold: 18 / Cemaziyelahir / 1448, rule, 27 / Kasım /
+  // 2026, rule, Cuma; six boxes; a countdown box as tall as a box.
   const col=tree(read(p+'widget_prayer_column'+suffix+'.xml'));
-  const leafNode=byId(col,'widget_col_brand');
-  const [cmark,crule,...rows]=leafNode.children;
-  assert.equal(cmark.tag,'ImageView');
-  assert.equal(attr(crule,'background'),ink('#F4D392'),'gold rule over the column leaf');
-  assert.deepEqual(rows.map(n=>attr(n,'id')),['@+id/widget_col_hijri_day','@+id/widget_col_hijri_month',
-    '@+id/widget_col_day','@+id/widget_col_month','@+id/widget_col_weekday']);
-  const numerals=[rows[0],rows[2]],captions=[rows[1],rows[3],rows[4]];
-  leaf(numerals,['#F4D392','#F1F7F8'],'column day numeral');
-  leaf(captions,['#F4D392','#F1F7F8','#AFC5D4'],'column caption');
-  alike(numerals,'column numerals',['textColor']);
-  alike(captions,'column captions',['textColor']);
+  const [cmark,crule,ccity,cdates]=col.children;
+  assert.equal(attr(cmark,'id'),'@+id/widget_col_logo');
+  assert.equal(attr(crule,'background'),'@drawable/widget_rule_'+(suffix?'light':'dark'));
+  assert.equal(attr(ccity,'id'),'@+id/widget_col_city');
+  assert.equal(attr(ccity,'textColor'),suffix?'#607481':'#AFC5D4','district in grey');
+  assert.equal(attr(cdates,'id'),'@+id/widget_col_dates');
+  const dateRows=cdates.children.filter(n=>attr(n,'id'));
+  assert.deepEqual(dateRows.map(n=>attr(n,'id')),['widget_col_hijri_day','widget_col_hijri_month',
+    'widget_col_hijri_year','widget_col_day','widget_col_month','widget_col_year','widget_col_weekday']
+    .map(id=>'@+id/'+id));
+  leaf(dateRows,Array(7).fill('#F4D392'),'column date');
+  alike(dateRows,'column dates');
+  assert.equal(cdates.children.filter(n=>attr(n,'background')==='@drawable/widget_rule_'+(suffix?'light':'dark')).length,2,
+    'two fading rules part Hijri, Gregorian and weekday');
+  // Boxes: icon and clock start on one line, the name after the icon, and
+  // three equal spacers make the room above, between and below equal.
+  for(let i=0;i<6;i++){
+    const box=byId(col,'widget_col_cell_'+i);
+    const spacers=box.children.filter(n=>!attr(n,'id')&&n.tag==='TextView');
+    assert.equal(spacers.length,3,'three equal spacers in box '+i);
+    spacers.forEach(n=>assert.equal(weight(n),1));
+    const nameRow=box.children.find(n=>n.tag==='LinearLayout');
+    assert.equal(attr(nameRow,'gravity'),'start|center_vertical','icon starts the box');
+    const clock=byId(col,'widget_col_time_'+i),name=byId(col,'widget_col_label_'+i);
+    assert.equal(attr(clock,'gravity'),'start','the clock starts where the icon starts');
+    for(const t of [clock,name]){
+      assert.equal(attr(t,'layout_height'),'wrap_content');
+      assert.equal(attr(t,'autoSizeTextType'),undefined,'fitted by the scheduler');
+      fittedViews++;
+    }
+  }
+  const cbox=byId(col,'widget_col_remaining');
+  const boxTexts=['widget_col_next','widget_col_kalan','widget_col_kerahet'].map(id=>byId(col,id));
+  boxTexts.forEach(n=>{assert.equal(attr(n,'autoSizeTextType'),undefined);fittedViews++;});
+  assert.equal(attr(boxTexts[0],'textColor'),suffix?'#0C76B4':'#3CC8F5');
+  assert.equal(attr(boxTexts[2],'textColor'),suffix?'#A64B0B':'#F2A54A','"Kerahet" in orange');
+  assert.equal(attr(boxTexts[2],'visibility'),'gone');
+  assert.ok(weight(cbox)<=1.2,'the countdown box is about as tall as a prayer box');
   // Strip and premium footers: six names, one fitted size.
   const strip=tree(read(p+'widget_prayer_strip'+suffix+'.xml'));
   const stripNames=[0,1,2,3,4,5].map(i=>byId(strip,'widget_strip_label_'+i));
@@ -530,17 +563,20 @@ for(const suffix of ['','_light']){
   near(dp(stroke,'layout_width'),k('ROW_DIVIDER'),'row date divider');
   const ccell=byId(col,'widget_col_cell_0'),cremaining=byId(col,'widget_col_remaining');
   near(pad(col,'Start'),k('COL_PAD'),'column padding');
-  near(weight(byId(col,'widget_col_logo')),k('COL_LOGO'),'column logo weight');
-  near(weight(leafNode),k('COL_BRAND'),'column leaf weight');
-  near(weight(cremaining),k('COL_REMAINING'),'column remaining weight');
-  near(dp(ccell,'layout_marginTop'),k('COL_GAP'),'column cell gap');
-  near(dp(cremaining,'layout_marginTop'),k('COL_GAP'),'column remaining gap');
-  near(pad(leafNode,'Start'),k('COL_BRAND_PAD'),'column leaf side padding');
-  near(pad(leafNode,'End'),k('COL_BRAND_PAD'),'column leaf side padding (end)');
+  near(weight(cmark),k('COL_LOGO'),'column logo weight');
   near(ruleDp(crule),k('COL_RULE'),'column rule');
-  near(weight(cmark),k('COL_MARK'),'column mark weight');
-  numerals.forEach(n=>near(weight(n),k('COL_NUMERAL'),'column numeral weight'));
-  captions.forEach(n=>near(weight(n),k('COL_CAPTION'),'column caption weight'));
+  near(weight(ccity),k('COL_CITY'),'column district weight');
+  near(weight(cdates),k('COL_DATES'),'column dates weight');
+  near(dateRows.length,k('COL_DATE_LINES'),'column date lines');
+  cdates.children.filter(n=>!attr(n,'id')).forEach(n=>near(ruleDp(n),k('COL_RULE'),'column date rule'));
+  near(weight(ccell),1,'column box weight');
+  near(weight(cremaining),k('COL_REMAINING'),'column countdown box weight');
+  near(dp(ccell,'layout_marginTop'),k('COL_GAP'),'column box gap');
+  near(dp(cremaining,'layout_marginTop'),k('COL_GAP'),'column countdown gap');
+  near(pad(ccell,'Start'),k('COL_CELL_PAD'),'column box padding');
+  near(dp(byId(col,'widget_col_label_0'),'layout_marginStart'),k('COL_ICON_GAP'),'column icon gap');
+  near(pad(cremaining,'Start'),k('COL_BOX_PAD'),'column countdown box padding');
+  boxTexts.forEach(n=>near(weight(n),k('COL_BOX_LINE'),'column countdown box line'));
   const [header,stripRule,cells]=strip.children;
   const stripCell=byId(strip,'widget_strip_cell_0'),stripTime=byId(strip,'widget_strip_time_0');
   const footer=byId(strip,'widget_strip_remaining_row');
@@ -570,18 +606,22 @@ for(const suffix of ['','_light']){
 for(const pattern of [
   /for\(int label:ROW_LABELS\)\s*card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,type\.caption\)/,
   /for\(int line:ROW_DATE_LINES\)\s*card\.setTextViewTextSize\(line,TypedValue\.COMPLEX_UNIT_PX,type\.caption\)/,
-  /for\(int numeral:COL_NUMERALS\)\s*card\.setTextViewTextSize\(numeral,TypedValue\.COMPLEX_UNIT_PX,type\.numeral\)/,
-  /for\(int caption:COL_CAPTIONS\)\s*card\.setTextViewTextSize\(caption,TypedValue\.COMPLEX_UNIT_PX,type\.caption\)/,
+  /if\(dates\)for\(int line:COL_DATE_LINES\)\s*card\.setTextViewTextSize\(line,TypedValue\.COMPLEX_UNIT_PX,type\.date\)/,
+  /for\(int label:COL_LABELS\)card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,type\.label\)/,
+  /for\(int clock:COL_TIMES\)card\.setTextViewTextSize\(clock,TypedValue\.COMPLEX_UNIT_PX,type\.time\)/,
+  /for\(int text:COL_BOX_TEXTS\)card\.setTextViewTextSize\(text,TypedValue\.COMPLEX_UNIT_PX,type\.box\)/,
+  /card\.setViewVisibility\(R\.id\.widget_col_kerahet,data\.kerahat\?View\.VISIBLE:View\.GONE\)/,
+  /R\.drawable\.widget_box_kerahet_light,R\.drawable\.widget_box_kerahet_dark,\s*R\.drawable\.widget_box_kerahet_auto/,
+  /dated\+"\|"\+city\+"\|"\+kerahat\}/,
   /float labelSize=WidgetTypeScale\.strip\(context,size,stripNames\(times\)\);\s*for\(int label:labels\)card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,labelSize\)/,
   /float labelSize=WidgetTypeScale\.premium\(context,size,stripNames\(times\)\);\s*for\(int label:hourLabels\)\s*card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,labelSize\)/,
   /ROW_DATE_LINES=\{R\.id\.widget_row_hijri,R\.id\.widget_row_date\}/,
-  /COL_NUMERALS=\{R\.id\.widget_col_hijri_day,R\.id\.widget_col_day\}/,
-  /COL_CAPTIONS=\{R\.id\.widget_col_hijri_month,R\.id\.widget_col_month,\s*R\.id\.widget_col_weekday\}/,
+  /COL_BOX_TEXTS=\{R\.id\.widget_col_next,R\.id\.widget_col_kalan,\s*R\.id\.widget_col_kerahet\}/,
   /WidgetTypeScale\.row\(context,size,band,remaining,\s*data\.labels,data\.hijriFull,data\.civilFull\)/,
   /!\(data\.hijriFull\.isEmpty\(\)&&data\.civilFull\.isEmpty\(\)\)/,
   /setViewVisibility\(R\.id\.widget_row_rule,band\?View\.VISIBLE:View\.GONE\)/,
   /setViewVisibility\(R\.id\.widget_row_calendar,band\?View\.VISIBLE:View\.GONE\)/,
-  /WidgetTypeScale\.column\(context,size,remaining,\s*new String\[\]\{data\.hijriDay,data\.day\},data\.hijriMonth,data\.month,data\.weekday\)/,
+  /WidgetTypeScale\.column\(context,size,dates,remaining,gap,\s*data\.city,dateLines,data\.labels,data\.clocks,nextName,"Kalan","Kerahet"\)/,
 ])assert.match(scheduler,pattern);
 // One measured size for the whole group: the widest member decides.
 assert.match(scale,/widest=Math\.max\(widest,paint\.measureText\(text\)\)/);
@@ -624,7 +664,7 @@ for(const suffix of ['','_light']){
     near(dp(city,'layout_marginStart'),k('HEADER_GAP_CITY'),file+' district gap');
     const lines=block.children;
     assert.deepEqual(lines.map(n=>attr(n,'id')),['@+id/'+prefix+'_hijri','@+id/'+prefix+'_civil']);
-    leaf(lines,['#F4D392','#F1F7F8'],file+' header date');
+    leaf(lines,['#F4D392','#F4D392'],file+' header date');
     alike(lines,file+' header dates',['textColor']);
     lines.forEach(n=>assert.equal(weight(n),1,file+': each date line takes half the header'));
     assert.ok(scheduler.includes('dateHeader(card,context,size,dates,R.id.'+prefix+'_dates,'),
