@@ -170,12 +170,30 @@ public final class WidgetBoundaryScheduler {
     }
     long remaining=nextAt-now;
     if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.N){
-      card.setChronometer(viewId,SystemClock.elapsedRealtime()+remaining,null,true);
+      card.setChronometer(viewId,SystemClock.elapsedRealtime()+remaining,
+          PAD_FORMATS[padBand(nextAt,now)],true);
       card.setChronometerCountDown(viewId,true);
     }else{
       card.setChronometer(viewId,SystemClock.elapsedRealtime(),null,false);
       card.setTextViewText(viewId,((remaining+59_999)/60_000)+" dk");
     }
+  }
+
+  /**
+   * Countdowns read HH:MM:SS from one hour (owner, 29.11.2026: "09:14:33")
+   * and MM:SS below it ("10:35"). The launcher's Chronometer prints H:MM:SS,
+   * so between 1 h and 10 h a zero leads, and the widgets repaint at the
+   * 10 h and 1 h crossings (refresh). Only with exact alarms: a late repaint
+   * would show "059:59", so without them the plain format stays.
+   */
+  private static final long HOUR_MS=3_600_000L;
+  private static final String[] PAD_FORMATS={null,"0%s",null};
+  private static volatile boolean padCountdown=false;
+  private static int padBand(long nextAt,long now){
+    // The alarm may fire within the boundary lead: count from its end.
+    long remaining=nextAt-now-BOUNDARY_LEAD_MS;
+    if(!padCountdown||nextAt<=0||remaining>=10*HOUR_MS)return 0;
+    return remaining>=HOUR_MS?1:2;
   }
 
   private static JSONObject parseAndValidate(String raw, long now) throws JSONException {
@@ -365,6 +383,13 @@ public final class WidgetBoundaryScheduler {
         }
       }
       if(selection==null)selection=emptyProps(now);
+      AlarmManager alarms=(AlarmManager)app.getSystemService(Context.ALARM_SERVICE);
+      padCountdown=alarms!=null&&exactAlarmAllowed(alarms);
+      long counted=selection.optBoolean("ready",false)?selection.optLong("nextAt",0):0;
+      if(padCountdown&&counted>0&&nextBoundary>0){
+        for(long crossing:new long[]{counted-10*HOUR_MS,counted-HOUR_MS})
+          if(crossing>now+BOUNDARY_LEAD_MS&&crossing<nextBoundary)nextBoundary=crossing;
+      }
       selection.put("updatedAt",now);
       selection.put("updatedClock",clock(now));
       selection.put("nativeAppliedAt",now);
@@ -473,7 +498,8 @@ public final class WidgetBoundaryScheduler {
     // "auto" stays constant across system day/night switches: the launcher
     // re-resolves resources itself, so no redundant repaint is queued.
     String locale=prefs(context).getInt("activeCityId",0)+"|"+
-        themeKey(context)+"|"+props.optBoolean("ready",false)+"|";
+        themeKey(context)+"|"+props.optBoolean("ready",false)+"|p"+
+        padBand(props.optLong("nextAt",0),System.currentTimeMillis())+"|";
     String kerahat=String.valueOf(props.optBoolean("kerahat",false));
     String dated=date+"|"+props.optString("hijriDate","")+"|"+next+"|"+day;
     // Rings are drawn turned to the current time: a new 5-minute turn makes
@@ -749,7 +775,7 @@ public final class WidgetBoundaryScheduler {
           R.layout.widget_compact_prayer_light,R.layout.widget_compact_prayer,
           R.layout.widget_compact_prayer_auto));
       // One line, one autosize pass: "İmsak 06:24" never splits or clips.
-      card.setTextViewText(R.id.widget_compact_name,ready?next+"  "+time:"Takvim");
+      card.setTextViewText(R.id.widget_compact_name,ready?next+" "+time:"Takvim");
       setCountdown(card,R.id.widget_compact_countdown,nextAt,now);
       card.setViewVisibility(R.id.widget_compact_remaining_row,
           ready?View.VISIBLE:View.GONE);

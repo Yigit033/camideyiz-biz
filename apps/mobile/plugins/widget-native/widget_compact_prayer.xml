@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 1×1. Large brand mark, "İmsak 06:24" as ONE autosized line (two views
+<!-- 1×1. Large brand mark, "İmsak 06:24" as ONE autosized line (owner,
+     29.11.2026: one space, slim insets, so name and clock fill the box;
+     "Kalan" larger) (two views
      split the ~70dp cell and clipped the clock), and an outlined "Kalan" box
      whose outline alone turns orange during kerahet: no kerahet text.
      "Kalan" is blue like the countdown. Neither has a descender, so the pair
@@ -9,16 +11,16 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
  android:id="@+id/widget_compact_root" android:layout_width="match_parent" android:layout_height="match_parent"
  android:background="@drawable/widget_bg" android:padding="5dp" android:gravity="center" android:orientation="vertical">
- <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.34"
+ <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.32"
   android:src="@drawable/widget_brand_mark_dark" android:scaleType="fitCenter" android:contentDescription="Camideyiz.biz"/>
  <LinearLayout android:id="@+id/widget_compact_next_row" android:layout_width="match_parent"
-  android:layout_height="0dp" android:layout_weight="0.24" android:layout_marginTop="3dp"
-  android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="1dp" android:paddingBottom="1dp"
+  android:layout_height="0dp" android:layout_weight="0.26" android:layout_marginTop="3dp"
+  android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingTop="1dp" android:paddingBottom="1dp"
   android:orientation="horizontal" android:gravity="center" android:background="@drawable/widget_box_dark">
  <TextView android:id="@+id/widget_compact_name" android:layout_width="match_parent" android:layout_height="match_parent"
   android:text="Sıradaki" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold"
   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"
-  android:autoSizeTextType="uniform" android:autoSizeMinTextSize="6sp" android:autoSizeMaxTextSize="16sp"
+  android:autoSizeTextType="uniform" android:autoSizeMinTextSize="6sp" android:autoSizeMaxTextSize="20sp"
   android:autoSizeStepGranularity="1sp"/>
  </LinearLayout>
  <LinearLayout android:id="@+id/widget_compact_remaining_row" android:layout_width="match_parent"
@@ -26,13 +28,13 @@
   android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="0dp"
   android:orientation="vertical" android:gravity="center" android:background="@drawable/widget_box_dark">
  <TextView android:id="@+id/widget_compact_remaining_label" android:layout_width="match_parent"
-  android:layout_height="0dp" android:layout_weight="0.3"
-  android:text="Kalan" android:textSize="9sp" android:textColor="#3CC8F5" android:textStyle="bold"
+  android:layout_height="0dp" android:layout_weight="0.36"
+  android:text="Kalan" android:textSize="10sp" android:textColor="#3CC8F5" android:textStyle="bold"
   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"
-  android:autoSizeTextType="uniform" android:autoSizeMinTextSize="6sp" android:autoSizeMaxTextSize="12sp"
+  android:autoSizeTextType="uniform" android:autoSizeMinTextSize="6sp" android:autoSizeMaxTextSize="16sp"
   android:autoSizeStepGranularity="1sp"/>
  <Chronometer android:id="@+id/widget_compact_countdown" android:layout_width="match_parent"
-  android:layout_height="0dp" android:layout_weight="0.7" android:text="--:--" android:textColor="#3CC8F5"
+  android:layout_height="0dp" android:layout_weight="0.64" android:text="--:--" android:textColor="#3CC8F5"
   android:textSize="18sp" android:textStyle="bold"
   android:includeFontPadding="false" android:gravity="center" android:maxLines="1"
   android:autoSizeTextType="uniform" android:autoSizeMinTextSize="7sp" android:autoSizeMaxTextSize="30sp"

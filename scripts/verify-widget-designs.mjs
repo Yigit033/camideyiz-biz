@@ -106,7 +106,23 @@ assert.ok(font(comp,clocks.widget_compact_prayer)>=15);
 // "İmsak 06:24" is ONE autosized view: two views split the ~70dp cell and
 // clipped the clock ("06:2") on ColorOS.
 assert.doesNotMatch(comp,/widget_compact_time/);
-assert.match(scheduler,/R\.id\.widget_compact_name,ready\?next\+"  "\+time/);
+// Owner (29.11.2026): one space and slim insets, so the line fills its box;
+// "Kalan" larger than before.
+assert.match(scheduler,/R\.id\.widget_compact_name,ready\?next\+" "\+time/);
+{
+  const find=(root,id)=>[...walk(root)].find(n=>attr(n,'id')==='@+id/'+id);
+  const c=tree(comp),nameRow=find(c,'widget_compact_next_row');
+  assert.ok(pad(nameRow,'Start')<=4,'1×1 name box keeps slim insets');
+  const kalan=find(c,'widget_compact_remaining_label');
+  assert.ok(Number(attr(kalan,'layout_weight'))>=0.36,'1×1 "Kalan" keeps its larger share');
+}
+// Countdowns read HH:MM:SS from one hour, MM:SS below ("09:14:33", "10:35"),
+// repainted at the 10 h and 1 h crossings, only under exact alarms.
+assert.match(scheduler,/PAD_FORMATS=\{null,"0%s",null\}/);
+assert.match(scheduler,/PAD_FORMATS\[padBand\(nextAt,now\)\],true\)/);
+assert.match(scheduler,/padCountdown=alarms!=null&&exactAlarmAllowed\(alarms\);/);
+assert.match(scheduler,/for\(long crossing:new long\[\]\{counted-10\*HOUR_MS,counted-HOUR_MS\}\)/);
+assert.match(scheduler,/"\|p"\+\s*padBand\(props\.optLong\("nextAt",0\),System\.currentTimeMillis\(\)\)/);
 // 2×2 likewise: "Akşam  17:45" is ONE centred line. Two half-width views
 // autosized the name and the clock to different sizes and sat off-centre.
 for(const suffix of ['','_light']){
@@ -285,8 +301,8 @@ for(const suffix of ['','_light']){
   assert.match(mark,/android:background="@drawable\/widget_box_(dark|light)"/);
   assert.match(element(compact,'widget_compact_remaining_row'),
     /android:background="@drawable\/widget_box_(dark|light)"/);
-  assert.match(compact,/<ImageView[^>]*android:layout_weight="0\.34"[^>]*widget_brand_mark_/,
-    '1×1 brand mark keeps a third of the cell; the countdown box gets the most');
+  assert.match(compact,/<ImageView[^>]*android:layout_weight="0\.32"[^>]*widget_brand_mark_/,
+    '1×1 brand mark keeps about a third of the cell; the countdown box gets the most');
   // Glyphs must clear the 11dp rounded outline of the boxes.
   assert.match(element(compact,'widget_compact_remaining_row'),/android:paddingStart="8dp" android:paddingEnd="8dp"/);
   // Owner feedback: "Kalan" a little lower and blue like the countdown;
