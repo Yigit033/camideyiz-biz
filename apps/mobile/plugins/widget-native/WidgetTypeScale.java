@@ -94,6 +94,45 @@ final class WidgetTypeScale{
         (PREMIUM_CHIP-2*PREMIUM_CELL_PAD_Y-PREMIUM_TIME_GAP)*NAME_SHARE,8f,13f,false,names);
   }
 
+  // 2×1 (widget_next_wide.xml): 6dp padding; the top (1) over the dates
+  // (.36), 4dp apart. Left (1): the mark (.32) over the prayer box (.68),
+  // 4dp apart; right (1.3, 4dp after): the district (.32) over the "Kalan"
+  // box (.68). Boxes: 4dp (prayer) or 6dp (Kalan) side insets, 2dp above
+  // and below, a 2dp outline; blocks .44/.44 (prayer) and .34/.54 (title,
+  // countdown) between three .04 spacers. The countdown is the largest
+  // text; the district never outgrows the prayer.
+  static final float WIDE_PAD=6f,WIDE_GAP=4f,WIDE_DATES=0.36f,WIDE_LEFT=1f,WIDE_RIGHT=1.3f;
+  static final float WIDE_HEAD=0.32f,WIDE_BOX=0.68f,WIDE_BOX_STROKE=2f,WIDE_BOX_PAD_Y=2f;
+  static final float WIDE_PRAYER_PAD=4f,WIDE_KALAN_PAD=6f;
+  static final float WIDE_PRAYER_LINE=0.44f,WIDE_KALAN_LINE=0.34f;
+  static final float NOMINAL_WIDE_WIDTH=150f,NOMINAL_WIDE_HEIGHT=80f;
+  /** Text sizes (px) for one 2×1 card at one launcher size. */
+  static final class WideType{
+    final float prayer,city,kalan,date;
+    WideType(float prayer,float city,float kalan,float date){
+      this.prayer=prayer;this.city=city;this.kalan=kalan;this.date=date;
+    }
+  }
+  static WideType wide(Context context,SizeF size,String name,String clock,String city,
+      String hijri,String civil){
+    float width=(size==null?NOMINAL_WIDE_WIDTH:size.getWidth())-2*WIDE_PAD;
+    float height=(size==null?NOMINAL_WIDE_HEIGHT:size.getHeight())-2*WIDE_PAD;
+    boolean dated=!(hijri.isEmpty()&&civil.isEmpty());
+    float top=dated?(height-WIDE_GAP)/(1f+WIDE_DATES):height;
+    float dates=dated?(height-WIDE_GAP)*WIDE_DATES/(1f+WIDE_DATES):0f;
+    float left=(width-WIDE_GAP)*WIDE_LEFT/(WIDE_LEFT+WIDE_RIGHT);
+    float right=(width-WIDE_GAP)*WIDE_RIGHT/(WIDE_LEFT+WIDE_RIGHT);
+    float column=top-WIDE_GAP;
+    float box=column*WIDE_BOX-2*WIDE_BOX_PAD_Y-2*WIDE_BOX_STROKE;
+    float prayer=fit(context,left-2*WIDE_PRAYER_PAD-2*WIDE_BOX_STROKE,box*WIDE_PRAYER_LINE,
+        7f,22f,true,name,clock);
+    float place=Math.min(prayer,fit(context,right,column*WIDE_HEAD,7f,16f,false,city));
+    float kalan=fit(context,right-2*WIDE_KALAN_PAD-2*WIDE_BOX_STROKE,box*WIDE_KALAN_LINE,
+        7f,18f,true,"Kalan");
+    float date=dated?fit(context,width,dates/2f,7f,15f,true,hijri,civil):prayer;
+    return new WideType(prayer,place,kalan,date);
+  }
+
   // Premium dial centre (widget_ring_premium.xml), as fractions of the
   // square frame: a .25 / .5 / .25 column, .2875 spacers above and below,
   // then dates .1 (two lines), title .07, countdown .14, kerahet .05 and

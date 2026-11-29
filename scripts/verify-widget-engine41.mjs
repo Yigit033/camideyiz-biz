@@ -29,7 +29,7 @@ assert.doesNotMatch(plugin,/widget_brand_lockup/,'opaque square badge logo is re
 const base=['widget_compact_prayer','widget_next_prayer','widget_prayer_day',
   'widget_prayer_focus','widget_prayer_strip','widget_ring_mini',
   'widget_ring_premium','widget_slim_prayer','widget_ring_square',
-  'widget_prayer_row','widget_prayer_column'];
+  'widget_prayer_row','widget_prayer_column','widget_next_wide'];
 for(const variant of base)for(const suffix of ['','_light']){
   const xml=read(p+variant+suffix+'.xml');
   assert.match(xml,/@drawable\/widget_brand_mark_(dark|light)"/);

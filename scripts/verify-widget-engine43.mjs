@@ -18,7 +18,7 @@ const plugin=read('apps/mobile/plugins/withWidgetBoundaryBridge.js');
 const families=['widget_next_prayer','widget_prayer_day','widget_compact_prayer',
   'widget_prayer_focus','widget_prayer_strip','widget_ring_mini',
   'widget_ring_premium','widget_slim_prayer','widget_ring_square',
-  'widget_prayer_row','widget_prayer_column'];
+  'widget_prayer_row','widget_prayer_column','widget_next_wide'];
 const EXACT='android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED';
 
 // 1. On-time prayer switch: exact when permitted, safe inexact fallback,

@@ -13,7 +13,8 @@ import {resolve} from 'node:path';
 const dir=resolve(import.meta.dirname,'..','apps/mobile/plugins/widget-native');
 export const FAMILIES=['widget_next_prayer','widget_prayer_day','widget_compact_prayer',
   'widget_prayer_focus','widget_prayer_strip','widget_ring_mini','widget_ring_premium',
-  'widget_slim_prayer','widget_ring_square','widget_prayer_row','widget_prayer_column'];
+  'widget_slim_prayer','widget_ring_square','widget_prayer_row','widget_prayer_column',
+  'widget_next_wide'];
 // Dark ink → light ink. Any other colour in a dark layout is an error, so a
 // new colour must be given a deliberate light counterpart here.
 export const INKS={

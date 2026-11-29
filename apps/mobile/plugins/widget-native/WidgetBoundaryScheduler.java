@@ -59,7 +59,8 @@ public final class WidgetBoundaryScheduler {
     "NextPrayerWidget","PrayerDayWidget","CompactPrayerWidget",
     "PrayerFocusWidget","PrayerStripWidget",
     "MiniPrayerRingWidget","PremiumPrayerRingWidget","SlimPrayerWidget",
-    "SquarePrayerRingWidget","PrayerRowWidget","PrayerColumnWidget"
+    "SquarePrayerRingWidget","PrayerRowWidget","PrayerColumnWidget",
+    "NextWidePrayerWidget"
   };
   // Published days may remain valid offline up to their 16-day coverage.
   // Do not erase a still-valid published timetable after only 72 hours.
@@ -480,7 +481,7 @@ public final class WidgetBoundaryScheduler {
 
   private static String launcherShortName(int index){
     return new String[]{"next","daily","compact","focus","strip",
-        "ring:mini","ring:premium","slim","ring:square","row","column"}[index];
+        "ring:mini","ring:premium","slim","ring:square","row","column","wide"}[index];
   }
 
   /** Per-family signatures must not include the clock's moving seconds:
@@ -508,7 +509,8 @@ public final class WidgetBoundaryScheduler {
     String[] data={city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
         next+"|"+kerahat,city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
         date+"|"+next+"|"+day+turn,city+"|"+date+"|"+next+"|"+day+turn+"|"+kerahat,next,
-        date+"|"+next+"|"+day+turn,dated+"|"+city+"|"+kerahat,dated+"|"+city+"|"+kerahat};
+        date+"|"+next+"|"+day+turn,dated+"|"+city+"|"+kerahat,dated+"|"+city+"|"+kerahat,
+        dated+"|"+city+"|"+kerahat};
     String[] result=new String[NAMES.length];
     for(int i=0;i<NAMES.length;i++){
       int[] copy=ids[i].clone();
@@ -569,7 +571,7 @@ public final class WidgetBoundaryScheduler {
     }
   }
 
-  /** Only eleven binder inventory reads per refresh, including a widget-ID
+  /** Only twelve binder inventory reads per refresh, including a widget-ID
    * fingerprint: replacing one 1×1 instance without changing count still
    * triggers its initial render.
    */
@@ -587,7 +589,8 @@ public final class WidgetBoundaryScheduler {
       manager.getAppWidgetIds(component(context,NAMES[7])),
       manager.getAppWidgetIds(component(context,NAMES[8])),
       manager.getAppWidgetIds(component(context,NAMES[9])),
-      manager.getAppWidgetIds(component(context,NAMES[10]))
+      manager.getAppWidgetIds(component(context,NAMES[10])),
+      manager.getAppWidgetIds(component(context,NAMES[11]))
     };
     StringBuilder key=new StringBuilder(600);
     key.append(BRAND_VERSION).append('|')
@@ -1053,6 +1056,44 @@ public final class WidgetBoundaryScheduler {
       }
       count+=column.length;
     }
+
+    // 2×1 (owner's sketch, 29.11.2026): the mark over the next prayer, the
+    // district over "Kalan" and its countdown, both dates across the bottom.
+    int[] wide=widgetIds[11];
+    if(wide.length>0&&dirty[11]&&isCurrentGeneration(generation)){
+      updateSized(manager,wide,size->{
+        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+            R.layout.widget_next_wide_light,R.layout.widget_next_wide,
+            R.layout.widget_next_wide_auto));
+        String name=ready?next:"Takvim",clock=ready?time:"--:--";
+        String place=ready?city:"Takvim bekleniyor";
+        WidgetTypeScale.WideType type=WidgetTypeScale.wide(context,size,name,clock,place,
+            dates[0],dates[1]);
+        card.setTextViewText(R.id.widget_wide_name,name);
+        card.setTextViewText(R.id.widget_wide_time,clock);
+        for(int text:WIDE_PRAYER_TEXTS)
+          card.setTextViewTextSize(text,TypedValue.COMPLEX_UNIT_PX,type.prayer);
+        card.setTextViewText(R.id.widget_wide_city,place);
+        card.setTextViewTextSize(R.id.widget_wide_city,TypedValue.COMPLEX_UNIT_PX,type.city);
+        card.setTextViewTextSize(R.id.widget_wide_kalan,TypedValue.COMPLEX_UNIT_PX,type.kalan);
+        boolean dated=!(dates[0].isEmpty()&&dates[1].isEmpty());
+        card.setViewVisibility(R.id.widget_wide_dates,dated?View.VISIBLE:View.GONE);
+        card.setTextViewText(R.id.widget_wide_hijri,dates[0]);
+        card.setTextViewText(R.id.widget_wide_civil,dates[1]);
+        for(int line:WIDE_DATE_LINES)
+          card.setTextViewTextSize(line,TypedValue.COMPLEX_UNIT_PX,type.date);
+        // Kerahet: only the "Kalan" outline turns orange, as on the 1×1.
+        card.setInt(R.id.widget_wide_remaining,"setBackgroundResource",kerahat
+            ?look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
+                R.drawable.widget_box_kerahet_auto)
+            :look.pick(R.drawable.widget_box_light,R.drawable.widget_box_dark,
+                R.drawable.widget_box_auto));
+        setCountdown(card,R.id.widget_wide_countdown,nextAt,now);
+        card.setOnClickPendingIntent(R.id.widget_wide_root,launchAction(context,41030));
+        return card;
+      });
+      count+=wide.length;
+    }
     return count;
   }
 
@@ -1158,6 +1199,8 @@ public final class WidgetBoundaryScheduler {
     R.id.widget_row_label_2,R.id.widget_row_label_3,R.id.widget_row_label_4,R.id.widget_row_label_5};
   private static final int[] ROW_TIMES={R.id.widget_row_time_0,R.id.widget_row_time_1,
     R.id.widget_row_time_2,R.id.widget_row_time_3,R.id.widget_row_time_4,R.id.widget_row_time_5};
+  private static final int[] WIDE_PRAYER_TEXTS={R.id.widget_wide_name,R.id.widget_wide_time};
+  private static final int[] WIDE_DATE_LINES={R.id.widget_wide_hijri,R.id.widget_wide_civil};
   private static final int[] ROW_INFO_LINES={R.id.widget_row_city,R.id.widget_row_hijri,
     R.id.widget_row_date};
   private static final int[] COL_DATE_LINES={R.id.widget_col_hijri_day,R.id.widget_col_hijri_month,

@@ -60,8 +60,10 @@ const slimProvider=read('apps/mobile/plugins/widget-native/SlimPrayerWidgetProvi
 const squareRingProvider=read('apps/mobile/plugins/widget-native/SquarePrayerRingWidgetProvider.java');
 const rowProvider=read('apps/mobile/plugins/widget-native/PrayerRowWidgetProvider.java');
 const columnProvider=read('apps/mobile/plugins/widget-native/PrayerColumnWidgetProvider.java');
+const wideProvider=read('apps/mobile/plugins/widget-native/NextWidePrayerWidgetProvider.java');
 for(const component of [receiver,nextProvider,dayProvider,compactProvider,focusProvider,
-  miniRingProvider,premiumRingProvider,slimProvider,squareRingProvider,rowProvider,columnProvider]){
+  miniRingProvider,premiumRingProvider,slimProvider,squareRingProvider,rowProvider,columnProvider,
+  wideProvider]){
   assert.match(component,/WidgetBoundaryAsyncRefresh\.dispatch\(context,goAsync\(\),/,
     'every native widget broadcast must goAsync before doing calendar IO');
   assert.doesNotMatch(component,/WidgetBoundaryScheduler\.refresh\(/,
@@ -75,13 +77,15 @@ assert.match(miniRingProvider,/void onDisabled\(Context context\)/);
 assert.match(premiumRingProvider,/void onDisabled\(Context context\)/);
 assert.match(slimProvider,/void onDisabled\(Context context\)/);
 assert.match(squareRingProvider,/void onDisabled\(Context context\)/);
-for(const resizable of [rowProvider,columnProvider,miniRingProvider,premiumRingProvider,squareRingProvider]){
+for(const resizable of [rowProvider,columnProvider,miniRingProvider,premiumRingProvider,squareRingProvider,
+    wideProvider]){
   assert.match(resizable,/void onDisabled\(Context context\)/);
   // Pre-Android 12 launchers report a resize only through options.
   assert.match(resizable,/void onAppWidgetOptionsChanged\([^)]*\)\{\s*WidgetBoundaryAsyncRefresh\.dispatch\(context,goAsync\(\),/);
 }
 assert.match(configPlugin,/'PrayerRowWidgetProvider'/);
 assert.match(configPlugin,/'PrayerColumnWidgetProvider'/);
+assert.match(configPlugin,/'NextWidePrayerWidgetProvider'/);
 assert.match(configPlugin,/'SlimPrayerWidgetProvider'/);
 assert.match(configPlugin,/'PrayerRingBitmapRenderer.java'/);
 assert.match(configPlugin,/'MiniPrayerRingWidgetProvider'/);

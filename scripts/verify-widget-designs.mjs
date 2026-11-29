@@ -15,7 +15,7 @@ const variants=[
   'widget_compact_prayer','widget_next_prayer','widget_prayer_day',
   'widget_prayer_focus','widget_prayer_strip','widget_ring_mini',
   'widget_ring_premium','widget_slim_prayer','widget_ring_square',
-  'widget_prayer_row','widget_prayer_column',
+  'widget_prayer_row','widget_prayer_column','widget_next_wide',
 ];
 const clocks={
   widget_compact_prayer:'widget_compact_countdown',
@@ -29,6 +29,7 @@ const clocks={
   widget_ring_square:'widget_ring_square_countdown',
   widget_prayer_row:'widget_row_countdown',
   widget_prayer_column:'widget_col_countdown',
+  widget_next_wide:'widget_wide_countdown',
 };
 const secondary={
  widget_compact_prayer:'widget_compact_name',
@@ -42,6 +43,7 @@ const secondary={
  widget_prayer_day:'widget_day_time_0',
  widget_prayer_row:'widget_row_time_0',
  widget_prayer_column:'widget_col_time_0',
+ widget_next_wide:'widget_wide_name',
 };
 function element(xml,id){
   const tags=[...xml.matchAll(/<(TextView|Chronometer|LinearLayout|ImageView)\b[^<>]*\/?>/g)].map(x=>x[0]);
@@ -859,6 +861,59 @@ assert.match(scheduler,/city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+turn\+"\|"\+ker
   assert.match(scheduler,/dated\+"\|"\+city\+"\|"\+kerahat,dated\+"\|"\+city\+"\|"\+kerahat/,'row/column repaint on kerahet');
   assert.match(scheduler,/if\(data\.kerahat\)\s*card\.setInt\(R\.id\.widget_row_remaining,"setBackgroundResource",/,'row box turns orange');
 }
+// Widget Design 12.1 — 2×1 (owner's sketch, 29.11.2026): the mark over the
+// next prayer's box, the district over the "Kalan" box, both dates below;
+// the layout's geometry is WidgetTypeScale.wide's, every text fitted.
+for(const suffix of ['','_light']){
+  const ink=hex=>suffix?{'#F4D392':'#91652D','#F1F7F8':'#163045','#AFC5D4':'#607481','#3CC8F5':'#0C76B4'}[hex]:hex;
+  const wide=tree(read(p+'widget_next_wide'+suffix+'.xml'));
+  const [top,dates]=wide.children;
+  assert.deepEqual(top.children.map(n=>attr(n,'id')),['@+id/widget_wide_left','@+id/widget_wide_right']);
+  assert.equal(attr(dates,'id'),'@+id/widget_wide_dates');
+  const prayerBox=byId(wide,'widget_wide_prayer'),kalanBox=byId(wide,'widget_wide_remaining');
+  for(const [box,ids] of [[prayerBox,['widget_wide_name','widget_wide_time']],
+      [kalanBox,['widget_wide_kalan','widget_wide_countdown']]]){
+    assert.deepEqual(box.children.map(n=>attr(n,'id')??'spacer'),
+      ['spacer','@+id/'+ids[0],'spacer','@+id/'+ids[1],'spacer'],'2×1 box spaces its two blocks evenly');
+    const gaps=box.children.filter(n=>!attr(n,'id')).map(weight);
+    assert.ok(gaps.every(v=>v===gaps[0]),'2×1 box: equal gaps');
+  }
+  for(const [id,hex,bold] of [['widget_wide_name','#F1F7F8',true],['widget_wide_time','#F1F7F8',true],
+      ['widget_wide_city','#AFC5D4',false],['widget_wide_kalan','#3CC8F5',true],
+      ['widget_wide_hijri','#F4D392',true],['widget_wide_civil','#F4D392',true]]){
+    const node=byId(wide,id);
+    assert.equal(attr(node,'textColor'),ink(hex),'2×1 ink '+id);
+    assert.equal(attr(node,'textStyle'),bold?'bold':undefined,'2×1 weight '+id);
+    assert.equal(attr(node,'autoSizeTextType'),undefined,'2×1 '+id+' takes the fitted size');
+    fittedViews++;
+  }
+  if(suffix)continue;
+  near(pad(wide,'Start'),k('WIDE_PAD'),'2×1 padding');
+  near(weight(top),1,'2×1 top');near(weight(dates),k('WIDE_DATES'),'2×1 dates');
+  near(dp(dates,'layout_marginTop'),k('WIDE_GAP'),'2×1 dates gap');
+  near(weight(byId(wide,'widget_wide_left')),k('WIDE_LEFT'),'2×1 left');
+  near(weight(byId(wide,'widget_wide_right')),k('WIDE_RIGHT'),'2×1 right');
+  near(dp(byId(wide,'widget_wide_right'),'layout_marginStart'),k('WIDE_GAP'),'2×1 column gap');
+  near(weight(byId(wide,'widget_wide_logo')),k('WIDE_HEAD'),'2×1 mark');
+  near(weight(byId(wide,'widget_wide_city')),k('WIDE_HEAD'),'2×1 district');
+  for(const box of [prayerBox,kalanBox]){
+    near(weight(box),k('WIDE_BOX'),'2×1 box');
+    near(dp(box,'layout_marginTop'),k('WIDE_GAP'),'2×1 box gap');
+    near(pad(box,'Top'),k('WIDE_BOX_PAD_Y'),'2×1 box inset');
+  }
+  near(pad(prayerBox,'Start'),k('WIDE_PRAYER_PAD'),'2×1 prayer inset');
+  near(pad(kalanBox,'Start'),k('WIDE_KALAN_PAD'),'2×1 Kalan inset');
+  near(weight(byId(wide,'widget_wide_name')),k('WIDE_PRAYER_LINE'),'2×1 prayer line');
+  near(weight(byId(wide,'widget_wide_kalan')),k('WIDE_KALAN_LINE'),'2×1 Kalan line');
+}
+for(const pattern of [
+  /WidgetTypeScale\.WideType type=WidgetTypeScale\.wide\(context,size,name,clock,place,\s*dates\[0\],dates\[1\]\);/,
+  /for\(int text:WIDE_PRAYER_TEXTS\)\s*card\.setTextViewTextSize\(text,TypedValue\.COMPLEX_UNIT_PX,type\.prayer\)/,
+  /for\(int line:WIDE_DATE_LINES\)\s*card\.setTextViewTextSize\(line,TypedValue\.COMPLEX_UNIT_PX,type\.date\)/,
+  /card\.setInt\(R\.id\.widget_wide_remaining,"setBackgroundResource",kerahat/,
+  /updateSized\(manager,wide,size->/,
+])assert.match(scheduler,pattern);
+assert.match(scale,/float place=Math\.min\(prayer,/,'2×1 district never outgrows the prayer');
 console.log('Widget Design 11.2: '+fittedViews+' texts in row, column, strip, premium and daily groups take one '+
   'fitted size each; '+headerDates+' header date lines, the row calendar band at every width, column calendar leaf; '+
   'scheduler geometry follows the layouts');

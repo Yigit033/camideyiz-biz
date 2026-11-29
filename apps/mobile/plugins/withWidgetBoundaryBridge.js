@@ -42,6 +42,8 @@ const PROVIDERS=[
     info:'widget_prayer_row_info'},
   {name:'PrayerColumnWidgetProvider',title:'Dikey Vakit Şeridi',
     info:'widget_prayer_column_info'},
+  {name:'NextWidePrayerWidgetProvider',title:'Sıradaki Vakit 2×1',
+    info:'widget_next_wide_info'},
 ];
 const RESOURCES={
   layout:[
@@ -56,6 +58,7 @@ const RESOURCES={
     'widget_ring_square.xml','widget_ring_square_light.xml',
     'widget_prayer_row.xml','widget_prayer_row_light.xml',
     'widget_prayer_column.xml','widget_prayer_column_light.xml',
+    'widget_next_wide.xml','widget_next_wide_light.xml',
   ],
   drawable:[
     'widget_bg.xml','widget_bg_light.xml',
@@ -89,6 +92,7 @@ const RESOURCES={
     'widget_ring_mini_info.xml','widget_ring_premium_info.xml',
     'widget_slim_prayer_info.xml','widget_ring_square_info.xml',
     'widget_prayer_row_info.xml','widget_prayer_column_info.xml',
+    'widget_next_wide_info.xml',
   ],
 };
 // Day/night aliases (`*_auto` layouts/drawables) and picker descriptions.
