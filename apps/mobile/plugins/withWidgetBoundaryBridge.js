@@ -54,6 +54,7 @@ const RESOURCES={
     'widget_prayer_strip.xml','widget_prayer_strip_light.xml',
     'widget_ring_mini.xml','widget_ring_mini_light.xml',
     'widget_ring_premium.xml','widget_ring_premium_light.xml',
+    'widget_ring_premium_wide.xml','widget_ring_premium_wide_light.xml',
     'widget_slim_prayer.xml','widget_slim_prayer_light.xml',
     'widget_ring_square.xml','widget_ring_square_light.xml',
     'widget_prayer_row.xml','widget_prayer_row_light.xml',

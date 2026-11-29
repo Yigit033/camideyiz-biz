@@ -914,6 +914,47 @@ for(const pattern of [
   /updateSized\(manager,wide,size->/,
 ])assert.match(scheduler,pattern);
 assert.match(scale,/float place=Math\.min\(prayer,/,'2×1 district never outgrows the prayer');
+// Widget Design 12.2 — the 4×4 widened (owner: "list at the bottom or on the
+// left, both scalable"): clearly wider than tall, the six prayers stand as a
+// list left of the same dial; the centre is the 4×4's, id for id.
+for(const suffix of ['','_light']){
+  const square=tree(read(p+'widget_ring_premium'+suffix+'.xml'));
+  const wideDial=tree(read(p+'widget_ring_premium_wide'+suffix+'.xml'));
+  const frameIds=root=>[...walk(byId(root,'widget_ring_premium_frame'))].map(n=>n.tag+(attr(n,'id')??''));
+  assert.deepEqual(frameIds(wideDial),frameIds(square),'widened dial keeps the 4×4 centre');
+  for(let i=0;i<6;i++){
+    const cell=byId(wideDial,'widget_ring_premium_cell_'+i);
+    assert.equal(attr(cell,'orientation'),'horizontal');
+    assert.deepEqual(cell.children.map(n=>attr(n,'id')),
+      ['@+id/widget_ring_premium_label_'+i,'@+id/widget_ring_premium_clock_'+i]);
+    for(const n of cell.children){
+      assert.equal(attr(n,'autoSizeTextType'),undefined,'list texts take the fitted size');
+      assert.equal(attr(n,'textColor'),suffix?'#163045':'#F1F7F8');
+      fittedViews++;
+    }
+  }
+  if(suffix)continue;
+  const [list,stage]=wideDial.children;
+  near(pad(wideDial,'Start'),k('PREMIUM_PAD'),'widened padding');
+  near(weight(list),k('PREMIUM_LIST'),'widened list weight');
+  near(weight(stage),1,'widened stage weight');
+  near(dp(stage,'layout_marginStart'),k('PREMIUM_LIST_GAP'),'widened stage gap');
+  const [mark,cells]=list.children;
+  near(dp(mark,'layout_height'),k('PREMIUM_LIST_MARK'),'widened mark');
+  near(dp(cells,'layout_marginTop'),k('PREMIUM_LIST_MARK_GAP'),'widened mark gap');
+  const cell=byId(wideDial,'widget_ring_premium_cell_1');
+  near(dp(cell,'layout_marginTop'),k('PREMIUM_LIST_CELL_GAP'),'widened cell gap');
+  near(pad(cell,'Start'),k('PREMIUM_LIST_PAD_X'),'widened cell inset');
+  near(pad(cell,'Top'),k('PREMIUM_LIST_PAD_Y'),'widened cell inset (top)');
+  near(dp(byId(wideDial,'widget_ring_premium_clock_1'),'layout_marginStart'),k('PREMIUM_LIST_CLOCK_GAP'),'widened clock gap');
+}
+assert.ok(plugin.includes("'widget_ring_premium_wide.xml','widget_ring_premium_wide_light.xml'"),'CNG copies the widened dial');
+assert.match(read(p+'widget_ring_premium_info.xml'),/minResizeHeight="180dp"/,'the 4×4 can be widened');
+for(const pattern of [
+  /boolean listed=size!=null&&\s*size\.getWidth\(\)>=size\.getHeight\(\)\*WidgetTypeScale\.PREMIUM_WIDE_RATIO;/,
+  /WidgetTypeScale\.premiumWideSide\(size\)-RING_SAFETY_DP/,
+  /for\(int clock:hourClocks\)card\.setTextViewTextSize\(clock,TypedValue\.COMPLEX_UNIT_PX,lineSize\);/,
+])assert.match(scheduler,pattern);
 console.log('Widget Design 11.2: '+fittedViews+' texts in row, column, strip, premium and daily groups take one '+
   'fitted size each; '+headerDates+' header date lines, the row calendar band at every width, column calendar leaf; '+
   'scheduler geometry follows the layouts');

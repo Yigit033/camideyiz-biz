@@ -899,11 +899,19 @@ public final class WidgetBoundaryScheduler {
     }
     if(premiumRing.length>0&&dirty[6]&&isCurrentGeneration(generation)){
       updateSized(manager,premiumRing,size->{
-        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-            R.layout.widget_ring_premium_light,R.layout.widget_ring_premium,
-            R.layout.widget_ring_premium_auto));
-        float side=squareRingFrame(card,R.id.widget_ring_premium_frame,size,
-            PREMIUM_CHROME_X,PREMIUM_CHROME_Y);
+        // Clearly wider than tall: the six prayers stand as a list left of
+        // the dial (owner: "list at the bottom or on the left").
+        boolean listed=size!=null&&
+            size.getWidth()>=size.getHeight()*WidgetTypeScale.PREMIUM_WIDE_RATIO;
+        RemoteViews card=new RemoteViews(context.getPackageName(),listed
+            ?look.pick(R.layout.widget_ring_premium_wide_light,R.layout.widget_ring_premium_wide,
+                R.layout.widget_ring_premium_wide_auto)
+            :look.pick(R.layout.widget_ring_premium_light,R.layout.widget_ring_premium,
+                R.layout.widget_ring_premium_auto));
+        float side=listed?squareSide(card,R.id.widget_ring_premium_frame,
+                WidgetTypeScale.premiumWideSide(size)-RING_SAFETY_DP)
+            :squareRingFrame(card,R.id.widget_ring_premium_frame,size,
+                PREMIUM_CHROME_X,PREMIUM_CHROME_Y);
         card.setImageViewBitmap(R.id.widget_ring_premium_art,prepared[1]);
         // The home dial's centre: gold dates, blue "… Kalan", the countdown,
         // orange "Kerahet Vakti" while it lasts, the grey district.
@@ -939,6 +947,11 @@ public final class WidgetBoundaryScheduler {
         float labelSize=WidgetTypeScale.premium(context,size,stripNames(times));
         for(int label:hourLabels)
           card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,labelSize);
+        if(listed){
+          float lineSize=WidgetTypeScale.premiumList(context,size,stripNames(times),stripClocks(times));
+          for(int label:hourLabels)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,lineSize);
+          for(int clock:hourClocks)card.setTextViewTextSize(clock,TypedValue.COMPLEX_UNIT_PX,lineSize);
+        }
         for(int i=0;i<6;i++){
           JSONObject value=i<times.length()?times.getJSONObject(i):null;
           String prayer=value==null?DEFAULT_LABELS[i]:value.optString("label",DEFAULT_LABELS[i]);
@@ -1182,6 +1195,15 @@ public final class WidgetBoundaryScheduler {
     return side;
   }
   private static final float NOMINAL_RING_SIDE=180f;
+  /** Sizes a square frame to {@code side} dp (Android 12+) and returns it. */
+  private static float squareSide(RemoteViews card,int frameId,float side){
+    side=Math.max(48f,side);
+    if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
+      card.setViewLayoutWidth(frameId,side,TypedValue.COMPLEX_UNIT_DIP);
+      card.setViewLayoutHeight(frameId,side,TypedValue.COMPLEX_UNIT_DIP);
+    }
+    return side;
+  }
 
   // Nominal widths (dp) when the launcher reports no size: 3×1, 4×1, 6×1.
   private static final float[] ROW_WIDTHS={230f,300f,400f};
@@ -1298,6 +1320,16 @@ public final class WidgetBoundaryScheduler {
       if(value!=null&&next.equals(value.optString("label","")))return (i+5)%6;
     }
     return 5;
+  }
+
+  /** The six published clocks ("--:--" before data). */
+  private static String[] stripClocks(JSONArray times){
+    String[] clocks=new String[6];
+    for(int i=0;i<6;i++){
+      JSONObject value=i<times.length()?times.optJSONObject(i):null;
+      clocks[i]=value==null?"--:--":value.optString("time","--:--");
+    }
+    return clocks;
   }
 
   /** The six names a strip or premium footer shows (defaults before data). */

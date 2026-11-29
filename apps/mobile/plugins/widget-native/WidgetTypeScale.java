@@ -133,6 +133,29 @@ final class WidgetTypeScale{
     return new WideType(prayer,place,kalan,date);
   }
 
+  // Widened 4×4 (widget_ring_premium_wide.xml): 10dp padding; the list
+  // (.55) beside the dial stage (1, 8dp after). The list: a 36dp mark, 6dp,
+  // six cells 4dp apart, each 4/1dp insets around "name  clock" (6dp gap).
+  static final float PREMIUM_WIDE_RATIO=1.3f,PREMIUM_LIST=0.55f,PREMIUM_LIST_GAP=8f;
+  static final float PREMIUM_LIST_MARK=36f,PREMIUM_LIST_MARK_GAP=6f,PREMIUM_LIST_CELL_GAP=4f;
+  static final float PREMIUM_LIST_PAD_X=4f,PREMIUM_LIST_PAD_Y=1f,PREMIUM_LIST_CLOCK_GAP=6f;
+  /** Dial side (dp) of the widened 4×4: the stage's width or height. */
+  static float premiumWideSide(SizeF size){
+    float stage=(size.getWidth()-2*PREMIUM_PAD-PREMIUM_LIST_GAP)/(1f+PREMIUM_LIST);
+    return Math.min(stage,size.getHeight()-2*PREMIUM_PAD);
+  }
+  /** One size for the list's six names and clocks ("Akşam  17:45"). */
+  static float premiumList(Context context,SizeF size,String[] names,String[] clocks){
+    float list=(size.getWidth()-2*PREMIUM_PAD-PREMIUM_LIST_GAP)*PREMIUM_LIST/(1f+PREMIUM_LIST);
+    float cells=size.getHeight()-2*PREMIUM_PAD-PREMIUM_LIST_MARK-PREMIUM_LIST_MARK_GAP
+        -5*PREMIUM_LIST_CELL_GAP;
+    String[] lines=new String[6];
+    for(int i=0;i<6;i++)lines[i]=names[i]+" "+clocks[i];
+    // The 6dp gap between name and clock is about one space at these sizes.
+    return fit(context,list-2*PREMIUM_LIST_PAD_X-2f,cells/6f-2*PREMIUM_LIST_PAD_Y-2f,
+        8f,20f,true,lines);
+  }
+
   // Premium dial centre (widget_ring_premium.xml), as fractions of the
   // square frame: a .25 / .5 / .25 column, .2875 spacers above and below,
   // then dates .1 (two lines), title .07, countdown .14, kerahet .05 and
