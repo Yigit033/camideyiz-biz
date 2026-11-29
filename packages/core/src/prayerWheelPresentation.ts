@@ -83,6 +83,33 @@ export function prayerBadgeForeground(backgroundHex:string):string{
   return darkContrast>=lightContrast?PRAYER_BADGE_DARK_INK:PRAYER_BADGE_LIGHT_INK;
 }
 
+/**
+ * Text on a prayer-colour badge in that prayer's own colour family (owner,
+ * 29.11.2026: Yatsı's white text read as a highlight). Light colours take a
+ * deep shade of themselves, dark colours a pale tint, each still at least
+ * 4.5:1; if a tint cannot reach that, the plain dark/light ink is used.
+ */
+export function prayerBadgeInk(backgroundHex:string):string{
+  const base=prayerBadgeForeground(backgroundHex);
+  const mix=(a:string,b:string,t:number)=>'#'+[1,3,5].map(i=>Math.round(
+    parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t)
+    .toString(16).padStart(2,'0')).join('').toUpperCase();
+  const lum=(hex:string)=>{
+    const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+      .map(x=>x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4));
+    return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+  };
+  const ratio=(a:string,b:string)=>{
+    const [x,y]=[lum(a),lum(b)];
+    return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+  };
+  for(const t of [.8,.84,.88]){
+    const tinted=mix(backgroundHex,base,t);
+    if(ratio(tinted,backgroundHex)>=4.5)return tinted;
+  }
+  return base;
+}
+
 export type CurrentPrayerArc={
   sectorIndex:number;
   from:number;

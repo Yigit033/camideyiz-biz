@@ -5,7 +5,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import Animated,{FadeIn,FadeOut,LinearTransition} from 'react-native-reanimated';
-import {prayerBadgeForeground,shiftCalendarDate,splitHijriDate,timeToMinutes,zonedClock,
+import {prayerBadgeInk,shiftCalendarDate,splitHijriDate,timeToMinutes,zonedClock,
   type Calendar30Day} from '@camideyiz/core';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import type {ColorTokens} from '@/theme/tokens';
@@ -140,7 +140,7 @@ function DayPanel({iso,day,column,cellWidth,pending,today,nowMinutes,sizes,onLay
           <View style={{width:BADGE,height:BADGE,borderRadius:BADGE/2,backgroundColor:accent,
             alignItems:'center',justifyContent:'center'}}>
             <MaterialCommunityIcons name={PRAYER_ICONS[t.key]} size={14}
-              color={prayerBadgeForeground(accent)}/>
+              color={prayerBadgeInk(accent)}/>
           </View>
           <View style={{flex:1,minWidth:0}}>
             <Text allowFontScaling={false} numberOfLines={1} style={{

@@ -7,7 +7,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import Animated,{Easing,interpolateColor,useAnimatedStyle,useReducedMotion,
   useSharedValue,withTiming} from 'react-native-reanimated';
-import {formatCountdown,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,prayerBadgeForeground,type PrayerTime} from '@camideyiz/core';
+import {formatCountdown,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,prayerBadgeInk,type PrayerTime} from '@camideyiz/core';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import {PrayerWheel,PRAYER_COLORS} from '@/features/prayer/PrayerWheel';
 import {Atmosphere} from '@/components/LuxuryArtwork';
@@ -92,7 +92,7 @@ const Pill=memo(function Pill({title,current,focused,icon,clock,accent,width,onS
   const animatedActive=useSharedValue(current?1:0);
   const idleBg=dark?'#0D263C':'#FCFDFC';
   const idleBorder=dark?'#395975':'#DAD7CE';
-  const finalInk=prayerBadgeForeground(accent);
+  const finalInk=prayerBadgeInk(accent);
   const inkPalette=useMemo(()=>cardInkTransition(idleBg,accent),[idleBg,accent]);
 
   useEffect(()=>{

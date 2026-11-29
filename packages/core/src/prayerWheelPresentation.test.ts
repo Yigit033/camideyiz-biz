@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DEMO_SCHEDULE} from './prayer.ts';
 import {indicativeKerahatWindows} from './timeline.ts';
 import {
-  prayerSectorLabelAngle,prayerSectorVisualLayout,prayerDialBadge,currentPrayerArc,
+  prayerSectorLabelAngle,prayerSectorVisualLayout,prayerDialBadge,prayerBadgeInk,currentPrayerArc,
   kerahatRingWindows,KERAHAT_APPROACH_SECONDS,
   prayerBadgeForeground,PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,
 } from './prayerWheelPresentation.ts';
@@ -255,6 +255,14 @@ test('all six exact prayer-colour clock badges meet WCAG small-caption contrast'
     const l1=luminance(bg),l2=luminance(ink);
     const ratio=(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05);
     assert.ok(ratio>=4.5,name+' has insufficient clock/name contrast: '+ratio);
+  }
+  // Badge text in each prayer's own colour family, never plain white/black,
+  // still at least 4.5:1.
+  for(const [name,bg] of Object.entries(sectorColours)){
+    const ink=prayerBadgeInk(bg);
+    assert.notEqual(ink,PRAYER_BADGE_LIGHT_INK,name+' takes a tint, not white');
+    const l1=luminance(bg),l2=luminance(ink);
+    assert.ok((Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)>=4.5,name+' tinted ink contrast');
   }
   assert.equal(prayerBadgeForeground(sectorColours.imsak),PRAYER_BADGE_DARK_INK);
   assert.equal(prayerBadgeForeground(sectorColours.yatsi),PRAYER_BADGE_LIGHT_INK);
