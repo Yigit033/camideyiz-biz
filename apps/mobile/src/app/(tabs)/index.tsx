@@ -63,17 +63,19 @@ function DateDivider({now,timezone,hijriDate}:{
   const {colors}=useAppTheme();
   const date=formatGregorian(now,timezone);
   const hijri=hijriDate??formatHijri(now);
+  // Owner (29.11.2026): both dates in the widgets' gold, bold.
+  const dateInk=colors.isDark?'#F4D392':'#91652D';
   // Equal flexible halves keep the vertical rule at the actual screen centre.
   // Each date hugs the rule (Hijri right-aligned, Gregorian left-aligned), so
   // both text-to-rule gaps are exactly the rule's equal side margins.
   return <View style={styles.dateSection}
     accessible accessibilityLabel={hijri?hijri+'; '+date:date}>
     {hijri?<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.67}
-      style={[styles.dateText,styles.dateHijri,{color:colors.text}]}>{hijri}</Text>:null}
+      style={[styles.dateText,styles.dateHijri,{color:dateInk}]}>{hijri}</Text>:null}
     {hijri?<View pointerEvents="none"
       style={[styles.dateRule,{backgroundColor:colors.gold}]}/>:null}
     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.67}
-      style={[styles.dateText,hijri?styles.dateGregorian:null,{color:colors.text}]}>{date}</Text>
+      style={[styles.dateText,hijri?styles.dateGregorian:null,{color:dateInk}]}>{date}</Text>
   </View>;
 }
 /** A card is coloured only for the current published prayer period.
@@ -508,7 +510,7 @@ const styles=StyleSheet.create({
   content:{paddingHorizontal:11,paddingBottom:14,gap:8},
   dateSection:{alignItems:'center',justifyContent:'center',alignSelf:'stretch',flexDirection:'row',paddingHorizontal:4,marginTop:1,minHeight:24},
   dateLine:{width:27,height:1,opacity:.65},
-  dateText:{fontFamily:'serif',fontSize:12.6,fontWeight:'600',flex:1,minWidth:0,lineHeight:21,textAlign:'center'},
+  dateText:{fontFamily:'serif',fontSize:12.6,fontWeight:'700',flex:1,minWidth:0,lineHeight:21,textAlign:'center'},
   dateHijri:{textAlign:'right'},
   dateGregorian:{textAlign:'left'},
   dateRule:{width:1,height:18,marginHorizontal:DATE_RULE_GAP,opacity:.85},

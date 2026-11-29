@@ -50,6 +50,17 @@ assert.equal((header.match(/\.\.\.tile,/g)??[]).length,4,'all four header tiles 
 assert.equal((header.match(/backgroundColor:tileSurface/g)??[]).length,3,
   'location, theme and alerts share one surface (the clock keeps its gold tint)');
 assert.doesNotMatch(header,/minHeight:6\d|actionSize|height:actionSize/,'no tile sizes itself');
+// Owner (29.11.2026): the location/clock gap sits on the screen's middle
+// line, all gaps are equal and both outer margins match: the location is
+// exactly half the measured row minus half a gap; the clock fills the rest.
+assert.match(header,/const half=\(row-gap\)\/2;/);
+assert.match(header,/\.\.\.tile,width:half,minWidth:0,/);
+assert.match(header,/let timeWidth=half-2\*actionWidth-2\*gap;/);
+assert.match(header,/<View style=\{\{flexDirection:'row',alignItems:'center',gap\}\}/);
+// Place texts in grey; both dates in the widgets' gold, bold.
+assert.match(header,/color:placeInk\}\} numberOfLines=\{1\}/);
+assert.match(home,/const dateInk=colors\.isDark\?'#F4D392':'#91652D';/);
+assert.match(home,/dateText:\{fontFamily:'serif',fontSize:12\.6,fontWeight:'700',/);
 assert.match(home,/contentContainerStyle=\{\[styles\.content,\{paddingTop:compact\?7:11\}\]\}/);
 assert.equal((home.match(/<SafeAreaView edges=\{\['top'\]\}/g)??[]).length,2,'both home states sit under the status bar inset');
 
@@ -84,7 +95,7 @@ const gestureClosed=wheel.indexOf('</Animated.View>\n    </View>');
 const minaretAt=wheel.indexOf('<OttomanMinaret width={layout.minaret.width}');
 const centerStack=wheel.indexOf('width:layout.stack.width,gap:layout.stack.gap,');
 const order=['<CenterOrnament','PRAYER_COUNTDOWN_LABELS[nextKey]',
-  ':countdown}','>Kerahet</Text>','<CenterOrnament','map-marker-outline']
+  ':countdown}','>Kerahet Vakti</Text>','<CenterOrnament','map-marker-outline']
   .reduce((positions,token)=>{
     const from=positions.length?positions.at(-1)+1:centerStack;
     return [...positions,wheel.indexOf(token,from)];
@@ -280,9 +291,20 @@ assert.doesNotMatch(wheel,/arc\(item\.from\+2,item\.to-2,(114|149)\)/,'no hairli
 assert.doesNotMatch(wheel,/r="101"|<Circle cx="180" cy="180" r="112"/,'no second inner rim or full kerahet track');
 assert.doesNotMatch(wheel,/strokeOpacity="\.37" strokeWidth="71"/,'no halo outside the selected prayer');
 assert.match(wheel,/strokeWidth=\{kerahatActive\?3\.5:kerahatApproaching\?2\.6:\.8\}/);
-assert.match(wheel,/window\.state==='active'\?15\.5/);
 assert.match(wheel,/window\.state==='active'\?14/);
-// Live kerahet: a short orange "Kerahet" line under the countdown.
+// Owner (29.11.2026): the inner kerahet marks left the band (the Akşam badge
+// covered them) for just inside the inner gold rim, on a layer that turns
+// with the dial above the stationary medallion.
+assert.doesNotMatch(wheel,/arc\(window\.from,window\.to,112\)/,'no kerahet mark under the badges');
+assert.match(wheel,/const INNER_KERAHET_RADIUS=102\.5;/);
+assert.match(wheel,/style=\{\[StyleSheet\.absoluteFill,innerMarksStyle\]\}/);
+// Badges a quarter into the band and icons three quarters, one size and
+// font for all six (prayerDialBadge in core).
+assert.match(wheel,/prayerSectorVisualLayout\(sector\.from,sector\.to,narrowest\)/);
+assert.match(wheel,/paddingVertical:layout\.clockGap\*scale,gap:layout\.clockGap\*scale/);
+// "… Kalan" takes the countdown's blue; the live kerahet line reads "Kerahet Vakti".
+assert.match(wheel,/color:preview\|\|isManualSelection\?colors\.text:colors\.emerald/);
+// Live kerahet: a short orange "Kerahet Vakti" line under the countdown.
 assert.match(wheel,/const KERAHET_LABEL_COLOR=\{dark:'#F2A54A',light:'#A64B0B'\}/);
 assert.match(wheel,/const showKerahet=!preview&&!isManualSelection&&kerahatActive;/);
 assert.match(wheel,/\{showKerahet\?<Text/);

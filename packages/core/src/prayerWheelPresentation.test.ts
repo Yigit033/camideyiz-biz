@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DEMO_SCHEDULE} from './prayer.ts';
 import {indicativeKerahatWindows} from './timeline.ts';
 import {
-  prayerSectorLabelAngle,prayerSectorVisualLayout,currentPrayerArc,
+  prayerSectorLabelAngle,prayerSectorVisualLayout,prayerDialBadge,currentPrayerArc,
   kerahatRingWindows,KERAHAT_APPROACH_SECONDS,
   prayerBadgeForeground,PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,
 } from './prayerWheelPresentation.ts';
@@ -76,8 +76,10 @@ test('boundary clock labels are centered exactly on separators and entirely insi
     assert.ok(layout.labelAngle>s.from&&layout.labelAngle<s.to,
       'icons/names stay within their own angular sector');
   }
-  assert.ok(prayerSectorVisualLayout(175,196).fontSize<
-    prayerSectorVisualLayout(196,360).fontSize);
+  // Owner (29.11.2026): every badge has the same size and font.
+  const narrowest=Math.min(...sectors.map(item=>item.to-item.from));
+  const fonts=new Set(sectors.map(item=>prayerSectorVisualLayout(item.from,item.to,narrowest).fontSize));
+  assert.equal(fonts.size,1,'one name font on the whole dial');
 });
 
 test('outer progress tracks active wedge only, including actual next-day İmsak',()=>{
@@ -193,20 +195,31 @@ test('clock + prayer name stay on the separator while the icon is centered',()=>
   }
 });
 
-test('prayer clocks and icons occupy the exact radial midpoint of coloured band',()=>{
-  const middle=(106.5+171.5)/2;
+test('badges sit a quarter into the band, icons three quarters; badges clear each other at any rotation',()=>{
   const sectors=makeVisualDialSectors(schedule.times);
+  const narrowest=Math.min(...sectors.map(item=>item.to-item.from));
+  const quarter=106.5+.25*65,threeQuarters=106.5+.75*65;
   for(const sector of sectors){
-    const layout=prayerSectorVisualLayout(sector.from,sector.to);
-    assert.equal(layout.clockRadius,middle,'clock/name capsule at band middle');
-    assert.equal(layout.labelRadius,middle,'icon at band middle');
+    const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
+    assert.equal(layout.clockRadius,quarter,'clock/name badge a quarter into the band');
+    assert.equal(layout.labelRadius,threeQuarters,'icon three quarters into the band');
     assert.equal(layout.clockAngle,sector.from,'time/name belongs to divider');
     assert.equal(layout.labelAngle,(sector.from+sector.to)/2,'icon belongs to wedge centre');
-    assert.ok(layout.clockWidth<=35,'time badge must be smaller than previous 52px');
-    assert.ok(layout.clockHeight<=27,'time and name fit compact two-line capsule');
+    assert.ok(layout.clockRadius+layout.clockHeight/2<169&&layout.clockRadius-layout.clockHeight/2>108);
+    assert.ok(layout.labelRadius+layout.labelHeight/2<=168,'icon stays inside the coloured band');
+    // Equal room above, between and below the two lines.
+    assert.ok(Math.abs(layout.clockHeight-3*layout.clockGap-(layout.timeFontSize+layout.fontSize)*1.05)<1.2);
   }
+  // The dial turns through every angle, so the two closest badges must clear
+  // each other in the worst direction: chord ≥ the rounded box's diagonal.
+  for(const minutes of [70,78,85,100,140]){
+    const badge=prayerDialBadge(minutes*.25);
+    const chord=2*badge.radius*Math.sin(minutes*.25/2*Math.PI/180);
+    const effective=Math.hypot(badge.width,badge.height)-2*(Math.SQRT2-1)*badge.corner;
+    assert.ok(effective<=chord||badge.height===22,'badges collide at '+minutes+' min');
+  }
+  assert.ok(prayerDialBadge(85*.25).timeFont>10.1,'a tick larger than the old 10.1 clock');
 });
-
 test('inner red ring responds exactly to the user-selected noon duration',()=>{
   const sectors=makeVisualDialSectors(schedule.times);
   const defaults=indicativeKerahatWindows(schedule);

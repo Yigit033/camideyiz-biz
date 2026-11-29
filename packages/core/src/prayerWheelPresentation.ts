@@ -13,26 +13,51 @@ export function prayerSectorLabelAngle(from:number,to:number):number{
   return (from+to)/2;
 }
 
-/** The coloured annular band occupies radii 106.5..171.5.
- * Both the clock/name badge on its dark separator and the icon in its sector
- * occupy the exact middle radius (139), rather than clustering at either rim.
- * 35x27 + 14x14 boxes remain distinct even in ~20-degree Akşam wedges.
+/** The coloured annular band occupies radii 106.5..171.5. */
+export const DIAL_BAND={inner:106.5,outer:171.5} as const;
+const bandAt=(fraction:number)=>DIAL_BAND.inner+fraction*(DIAL_BAND.outer-DIAL_BAND.inner);
+
+/**
+ * One badge size for the whole dial (owner, 29.11.2026). Badges (clock over
+ * prayer name) sit a quarter into the band, icons three quarters. The dial
+ * turns through every angle in a day, so two neighbouring badges must clear
+ * each other at ANY rotation: the rounded box's effective diagonal stays
+ * under the chord between the two closest boundaries (the shortest prayer,
+ * usually Akşam to Yatsı). All six share that size and one font pair, with
+ * equal room above, between and below the two lines.
  */
-export function prayerSectorVisualLayout(from:number,to:number){
-  const middle=prayerSectorLabelAngle(from,to);
-  const narrow=to-from<30;
-  const bandMiddle=(106.5+171.5)/2;
+export function prayerDialBadge(narrowestSectorDegrees:number){
+  if(!Number.isFinite(narrowestSectorDegrees)||narrowestSectorDegrees<=0)
+    throw new RangeError('Invalid narrowest dial sector');
+  const radius=bandAt(.25);
+  const chord=2*radius*Math.sin(Math.min(narrowestSectorDegrees,120)/2*Math.PI/180);
+  // width = 1.32 height, corner = .3 height: effective diagonal ≈ 1.408 height.
+  const height=Math.max(22,Math.min(29,(chord-1)/1.408));
+  const width=height*1.32;
+  const gap=height*.1;
+  const timeFont=height*.358;
+  return {radius,width,height,gap,corner:height*.3,timeFont,nameFont:timeFont*.87};
+}
+/** Icons: three quarters into the band, as large as the band allows. */
+export const DIAL_ICON={radius:bandAt(.75),size:24} as const;
+
+export function prayerSectorVisualLayout(from:number,to:number,
+  narrowestSectorDegrees:number=to-from){
+  const badge=prayerDialBadge(narrowestSectorDegrees);
   return {
-    labelAngle:middle,
-    labelRadius:bandMiddle,
-    labelWidth:14,
-    labelHeight:14,
-    iconSize:14,
-    fontSize:narrow?8.2:8.7,
+    labelAngle:prayerSectorLabelAngle(from,to),
+    labelRadius:DIAL_ICON.radius,
+    labelWidth:DIAL_ICON.size,
+    labelHeight:DIAL_ICON.size,
+    iconSize:DIAL_ICON.size,
+    fontSize:badge.nameFont,
+    timeFontSize:badge.timeFont,
+    clockGap:badge.gap,
+    clockCorner:badge.corner,
     clockAngle:from,
-    clockRadius:bandMiddle,
-    clockWidth:35,
-    clockHeight:27,
+    clockRadius:badge.radius,
+    clockWidth:badge.width,
+    clockHeight:badge.height,
   };
 }
 

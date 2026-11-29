@@ -1,4 +1,4 @@
-import {memo,useMemo} from 'react';
+import {memo,useMemo,useState} from 'react';
 import {Alert,Linking,Pressable,Text,View,useWindowDimensions} from 'react-native';
 import {Feather} from '@expo/vector-icons';
 import {router} from 'expo-router';
@@ -8,6 +8,8 @@ import type {PrayerPlaceSelection} from './prayerApi';
 import type {PrayerPlaceMode} from './usePrayerSource';
 import type {DevicePlaceStatus} from './useDevicePrayerLocation';
 
+/** The local clock tile never gets narrower than "YEREL SAAT" needs. */
+const HEADER_MIN_CLOCK=64;
 /** One HH:MM formatter per zone; building one each minute costs a JS frame on Hermes. */
 const clockFormats=new Map<string,Intl.DateTimeFormat>();
 function clockFormat(zone:string):Intl.DateTimeFormat{
@@ -77,8 +79,23 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
   // the same height, corner, border and surface, and sit on one baseline.
   const tile={height:small?54:58,borderRadius:16,borderWidth:1} as const;
   const tileSurface=dark?'rgba(13,47,72,.93)':'rgba(255,255,255,.88)';
-  const actionWidth=small?42:46;
-  const timeWidth=small?67:76;
+  // Owner (29.11.2026): the gap between the location and the clock is
+  // centred on the screen's middle line, every gap in the row is the same,
+  // and the row's two outer margins are equal (the screen's content
+  // padding). So the location takes exactly half the row minus half a gap,
+  // and the clock fills what the two square actions leave of the other half.
+  const gap=small?5:7;
+  const [rowWidth,setRowWidth]=useState(0);
+  const row=rowWidth>0?rowWidth:screenWidth-22;
+  const half=(row-gap)/2;
+  let actionWidth=small?42:46;
+  let timeWidth=half-2*actionWidth-2*gap;
+  if(timeWidth<HEADER_MIN_CLOCK){
+    actionWidth=Math.max(38,(half-2*gap-HEADER_MIN_CLOCK)/2);
+    timeWidth=half-2*actionWidth-2*gap;
+  }
+  // Location texts in grey (owner): the place reads quietly beside the clock.
+  const placeInk=dark?'#C3D0DA':'#55635D';
   return <View style={{gap:compact?6:7,paddingTop:compact?0:2,marginBottom:2}}>
     {/* The mark's three heads reach the top of its image, so their room is
         explicit padding (not a centred fixed-height box) and nothing clips:
@@ -89,9 +106,13 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
       <CamideyizBrandLogo compact={compact}/>
     </View>
 
-    <View style={{flexDirection:'row',alignItems:'center',gap:small?5:7}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap}}
+      onLayout={event=>{
+        const next=Math.round(event.nativeEvent.layout.width);
+        if(next!==rowWidth)setRowWidth(next);
+      }}>
       <View style={{
-        ...tile,flex:1,minWidth:0,
+        ...tile,width:half,minWidth:0,
         borderColor:colors.border,backgroundColor:tileSurface,
         paddingHorizontal:small?6:8,alignItems:'center',flexDirection:'row',
         gap:small?5:7,
@@ -159,7 +180,7 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
               color:autoIssue?colors.gold:colors.muted}}
               numberOfLines={2} adjustsFontSizeToFit minimumFontScale={.85}>{region}</Text>
             <Text style={{fontSize:small?12.5:14,fontWeight:'800',
-              color:colors.text}} numberOfLines={1}
+              color:placeInk}} numberOfLines={1}
               adjustsFontSizeToFit minimumFontScale={.78}>{district}</Text>
           </View>
           <Feather name="chevron-down" size={small?13:15} color={colors.gold}/>

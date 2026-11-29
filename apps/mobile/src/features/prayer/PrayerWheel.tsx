@@ -60,6 +60,9 @@ type PrayerArc = PrayerTime & {from: number; to: number};
 
 /** Dark edge under the kerahet marks, legible on every prayer colour. */
 const KERAHET_CONTOUR='#071E2D';
+/** Inner kerahet marks: just inside the inner gold rim (r=106), clear of
+ * the badges whose lowest edge stays above r=108. */
+const INNER_KERAHET_RADIUS=102.5;
 /** Short status under the live countdown while a kerahet window is active. */
 const KERAHET_LABEL_COLOR={dark:'#F2A54A',light:'#A64B0B'} as const;
 
@@ -133,10 +136,10 @@ function arc(from: number, to: number, radius: number) {
     ' 1 ' + end.x.toFixed(3) + ' ' + end.y.toFixed(3);
 }
 /** One upright pictogram at the exact angular centre of its prayer period. */
-function SectorIcon({sector,size,rotation,dark}:{
-  sector:PrayerArc;size:number;rotation:SharedValue<number>;dark:boolean;
+function SectorIcon({sector,size,rotation,dark,narrowest}:{
+  sector:PrayerArc;size:number;rotation:SharedValue<number>;dark:boolean;narrowest:number;
 }){
-  const layout=prayerSectorVisualLayout(sector.from,sector.to);
+  const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
   const point=polar(layout.labelAngle,layout.labelRadius);
   const scale=size/DIAMETER;
   const width=layout.labelWidth*scale,height=layout.labelHeight*scale;
@@ -157,13 +160,15 @@ function SectorIcon({sector,size,rotation,dark}:{
   </Animated.View>;
 }
 
-/** HH:MM and its name share one capsule at the exact boundary angle.
+/** HH:MM and its name share one capsule at the exact boundary angle, a
+ * quarter into the band. All six capsules share one size and one font pair
+ * (prayerDialBadge), with equal room above, between and below the lines.
  * Counter-rotation keeps both text lines upright as the dial turns.
  */
-function SectorStartClock({sector,size,rotation,preview=false}:{
-  sector:PrayerArc;size:number;rotation:SharedValue<number>;preview?:boolean;
+function SectorStartClock({sector,size,rotation,narrowest,preview=false}:{
+  sector:PrayerArc;size:number;rotation:SharedValue<number>;narrowest:number;preview?:boolean;
 }){
-  const layout=prayerSectorVisualLayout(sector.from,sector.to);
+  const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
   const point=polar(layout.clockAngle,layout.clockRadius);
   const scale=size/DIAMETER;
   const width=layout.clockWidth*scale,height=layout.clockHeight*scale;
@@ -179,20 +184,18 @@ function SectorStartClock({sector,size,rotation,preview=false}:{
   return <Animated.View pointerEvents="none"
     style={[styles.sectorStartClock,{
       left:point.x*scale-width/2,top:point.y*scale-height/2,
-      width,height,borderRadius:10*scale,
-      paddingVertical:1*scale,
+      width,height,borderRadius:layout.clockCorner*scale,
+      paddingVertical:layout.clockGap*scale,gap:layout.clockGap*scale,
       backgroundColor:badgeColor,borderColor:badgeBorder,
     },unrotate]}>
-    <Text allowFontScaling={false} numberOfLines={1} style={{
-      fontVariant:['tabular-nums'],fontSize:10.1*scale,
-      lineHeight:12.3*scale,color:ink,
-      fontWeight:'900',textAlign:'center',
-    }}>{sector.time}</Text>
-    <Text allowFontScaling={false} numberOfLines={1} style={{
-      fontSize:layout.fontSize*scale,
-      lineHeight:10.5*scale,color:ink,
-      fontFamily:'serif',fontWeight:'700',textAlign:'center',
-    }}>{sector.label}</Text>
+    <Text allowFontScaling={false} numberOfLines={1} style={[styles.badgeLine,{
+      fontVariant:['tabular-nums'],fontSize:layout.timeFontSize*scale,
+      lineHeight:layout.timeFontSize*1.05*scale,color:ink,fontWeight:'900',
+    }]}>{sector.time}</Text>
+    <Text allowFontScaling={false} numberOfLines={1} style={[styles.badgeLine,{
+      fontSize:layout.fontSize*scale,lineHeight:layout.fontSize*1.05*scale,
+      color:ink,fontFamily:'serif',fontWeight:'700',
+    }]}>{sector.label}</Text>
   </Animated.View>;
 }
 
@@ -271,6 +274,13 @@ export function PrayerWheel({
   const ringStyle = useAnimatedStyle(() => ({
     transform: [{rotateZ: rotation.value + 'deg'}],
   }));
+  // The inner kerahet marks turn with the dial but lie OVER the stationary
+  // medallion, so they get their own turning layer.
+  const innerMarksStyle = useAnimatedStyle(() => ({
+    transform: [{rotateZ: rotation.value + 'deg'}],
+  }));
+  // Badge size follows the closest pair of prayers (usually Akşam–Yatsı).
+  const narrowest = useMemo(() => Math.min(...sectors.map(item => item.to - item.from)), [sectors]);
 
   // Clock marks are painted only INSIDE the time band they belong to.
   // No generic 72-tick decorative ring or whole-circle progress arc.
@@ -389,32 +399,12 @@ export function PrayerWheel({
               Both rotate WITH the physical dial, never with elapsed progress.
               Active: deep burgundy; next 20min: warm amber; otherwise muted. */}
           {kerahatArcs.map(window=><G key={'kerahat-'+window.kind+'-'+window.sectorKey}>
-            {/* A thin dark contour under both marks keeps the approaching
-                amber readable on the gold Güneş and İkindi bands. */}
-            <Path d={arc(window.from,window.to,112)} stroke={KERAHET_CONTOUR}
-              strokeOpacity=".55" fill="none" strokeLinecap="round"
-              strokeWidth={(window.state==='active'?15.5:window.state==='approaching'?13.2:9.6)+3}/>
+            {/* A thin dark contour under the mark keeps the approaching
+                amber readable on the gold Güneş and İkindi bands. The inner
+                mark lives just inside the inner rim (see below). */}
             <Path d={arc(window.from,window.to,161)} stroke={KERAHET_CONTOUR}
               strokeOpacity=".55" fill="none" strokeLinecap="butt"
               strokeWidth={(window.state==='active'?14:window.state==='approaching'?12:8.5)+3}/>
-            {window.state!=='inactive'?<Path
-              d={arc(window.from,window.to,112)}
-              stroke={window.state==='active'?'#AE4054':'#D49A55'}
-              strokeOpacity={window.state==='active'?.55:.40}
-              strokeWidth={window.state==='active'?22:19} fill="none"
-              strokeLinecap="round"/>:null}
-            <Path d={arc(window.from,window.to,112)}
-              stroke={window.state==='active'?'#B82B4C'
-                :window.state==='approaching'?'#E3A94E':'#A74F58'}
-              strokeOpacity={window.state==='inactive'?.91:1}
-              strokeWidth={window.state==='active'?15.5
-                :window.state==='approaching'?13.2:9.6}
-              fill="none" strokeLinecap="round"/>
-            <Path d={arc(window.from,window.to,112)}
-              stroke="#FFE1AC"
-              strokeOpacity={window.state==='inactive'?.55:.95}
-              strokeWidth={window.state==='active'?2.3:1.7}
-              fill="none"/>
             {window.state!=='inactive'?<Path
               d={arc(window.from,window.to,161)}
               stroke={window.state==='active'?'#8E2639':'#B97032'}
@@ -434,9 +424,9 @@ export function PrayerWheel({
               strokeWidth="2.2" fill="none"/>:null}
           </G>)}
         </Svg>
-        {sectors.map(item=><SectorIcon key={'icon-'+item.key}
-           sector={item} size={size} rotation={rotation} dark={colors.isDark}/>)} 
-        {sectors.map(item=><SectorStartClock key={'clock-'+item.key}
+        {sectors.map(item=><SectorIcon key={'icon-'+item.key} narrowest={narrowest}
+           sector={item} size={size} rotation={rotation} dark={colors.isDark}/>)}
+        {sectors.map(item=><SectorStartClock key={'clock-'+item.key} narrowest={narrowest}
           sector={item} size={size} rotation={rotation} preview={preview}/>)}
       </Animated.View>
     </View>
@@ -486,7 +476,9 @@ export function PrayerWheel({
         <CenterOrnament unit={unit} color={colors.gold}/>
         <View style={{alignItems:'center',alignSelf:'stretch'}}>
           <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit
-            style={[styles.prayerName,{color:colors.text,
+            style={[styles.prayerName,{
+              // Owner (29.11.2026): "… Kalan" in the countdown's blue.
+              color:preview||isManualSelection?colors.text:colors.emerald,
               fontSize:18*unit,lineHeight:CENTER_ROWS.title*unit}]}>
             {preview?'Takvim Bekleniyor'
               :isManualSelection?(selected?.label??'Vakit')
@@ -502,7 +494,7 @@ export function PrayerWheel({
             style={[styles.kerahet,{
               color:colors.isDark?KERAHET_LABEL_COLOR.dark:KERAHET_LABEL_COLOR.light,
               fontSize:14*unit,lineHeight:CENTER_ROWS.kerahet*unit,
-            }]}>Kerahet</Text>:null}
+            }]}>Kerahet Vakti</Text>:null}
         </View>
         <CenterOrnament unit={unit} color={colors.gold}/>
         {/* As wide as the inner gold ring allows at the row's lowest edge. */}
@@ -519,6 +511,24 @@ export function PrayerWheel({
         </View>
       </View>
     </View>
+    {/* Owner (29.11.2026): the inner kerahet marks moved from the band, where
+        the Akşam badge covered them, to just inside the inner gold rim. They
+        turn with the dial on their own layer above the medallion. */}
+    {kerahatArcs.length>0?<Animated.View pointerEvents="none"
+      style={[StyleSheet.absoluteFill,innerMarksStyle]}>
+      <Svg width={size} height={size} viewBox="0 0 360 360">
+        {kerahatArcs.map(window=><G key={'inner-'+window.kind+'-'+window.sectorKey}>
+          <Path d={arc(window.from,window.to,INNER_KERAHET_RADIUS)} stroke={KERAHET_CONTOUR}
+            strokeOpacity=".6" fill="none" strokeLinecap="round"
+            strokeWidth={(window.state==='active'?5:window.state==='approaching'?4.2:3.2)+2}/>
+          <Path d={arc(window.from,window.to,INNER_KERAHET_RADIUS)}
+            stroke={window.state==='active'?'#C0304F'
+              :window.state==='approaching'?'#E3A94E':'#A74F58'}
+            strokeOpacity={window.state==='inactive'?.9:1} fill="none" strokeLinecap="round"
+            strokeWidth={window.state==='active'?5:window.state==='approaching'?4.2:3.2}/>
+        </G>)}
+      </Svg>
+    </Animated.View>:null}
   </View>;
 }
 
@@ -526,6 +536,7 @@ const styles=StyleSheet.create({
   sectorLabel:{position:'absolute',alignItems:'center',justifyContent:'center'},
   sectorStartClock:{position:'absolute',alignItems:'center',justifyContent:'center',
     borderWidth:.8},
+  badgeLine:{textAlign:'center',includeFontPadding:false,textAlignVertical:'center'},
   minaret:{position:'absolute'},
   center:{position:'absolute',alignItems:'center'},
   prayerName:{fontFamily:'serif',fontWeight:'800',textAlign:'center',
