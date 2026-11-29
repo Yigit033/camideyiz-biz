@@ -318,11 +318,12 @@ for(const suffix of ['','_light']){
   for(const name of ['widget_prayer_row','widget_prayer_column']){
     const xml=read(p+name+suffix+'.xml');
     const short=name==='widget_prayer_row'?'row':'col';
-    const hidden=short==='row'?['rule','calendar']:['dates'];
+    // The row shows its countdown box at every width (owner, 29.11.2026);
+    // the column's box and dates wait for their size bucket.
+    const hidden=short==='row'?['kerahet']:['dates','remaining'];
     for(const id of ['logo','remaining',...hidden])element(xml,'widget_'+short+'_'+id);
     for(const id of hidden)
       assert.match(element(xml,'widget_'+short+'_'+id),/android:visibility="gone"/);
-    assert.match(element(xml,'widget_'+short+'_remaining'),/android:visibility="gone"/);
     for(let i=0;i<6;i++)element(xml,'widget_'+short+'_icon_'+i);
   }
 }
@@ -346,7 +347,7 @@ assert.match(scheduler,/next\+"\|"\+kerahat/,'1×1 repaints when kerahet starts 
 // Responsive: Android 12+ gets one card per launcher-reported size (text
 // fitted to that size), the bucket map when no size is reported, and the
 // options size below Android 12.
-assert.match(scheduler,/for\(SizeF size:reported\)views\.put\(size,rowCard\(context,look,data,\s*bucketFor\(\(int\)size\.getWidth\(\),ROW_WIDTHS\),size\)\)/);
+assert.match(scheduler,/for\(SizeF size:reported\)views\.put\(size,rowCard\(context,look,data,size\)\)/);
 assert.match(scheduler,/for\(SizeF size:reported\)views\.put\(size,columnCard\(context,look,data,\s*bucketFor\(\(int\)size\.getHeight\(\),COLUMN_HEIGHTS\),size\)\)/);
 assert.match(scheduler,/views\.put\(new SizeF\(ROW_WIDTHS\[bucket\],40f\),rowCard\(/);
 assert.match(scheduler,/views\.put\(new SizeF\(40f,COLUMN_HEIGHTS\[bucket\]\),columnCard\(/);
@@ -501,25 +502,41 @@ for(const suffix of ['','_light']){
     assert.equal(attr(n,'maxLines'),'1');
     fittedViews++;
   });
-  // 6×1 row (owner's sketch): the prayers on top; under a fading gold rule a
-  // calendar band across the card, Hijri date (gold) | Gregorian date.
+  // Row, 3×1 to 6×1 (owner's sketch, 29.11.2026): a header over the six
+  // prayers. Header: district (grey) and both dates (gold) over a fading
+  // gold rule; the mark with orange "Kerahet" under it; the "… Kalan" box.
   const row=tree(read(p+'widget_prayer_row'+suffix+'.xml'));
-  const [main,rule,band]=row.children;
+  const [rowTop,main]=row.children;
+  assert.equal(attr(rowTop,'id'),'@+id/widget_row_header');
   assert.equal(attr(main,'id'),'@+id/widget_row_main');
   assert.equal(attr(main,'orientation'),'horizontal');
-  assert.equal(attr(rule,'id'),'@+id/widget_row_rule');
+  assert.deepEqual(rowTop.children.map(n=>attr(n,'id')),
+    ['@+id/widget_row_info','@+id/widget_row_brand','@+id/widget_row_remaining'],'row header: info, mark, box');
+  const info=byId(row,'widget_row_info');
+  assert.deepEqual(info.children.map(n=>attr(n,'id')),['@+id/widget_row_city','@+id/widget_row_hijri',
+    '@+id/widget_row_date','@+id/widget_row_rule'],'row info: district, dates, rule');
+  assert.equal(attr(info,'gravity'),'start|center_vertical','row info: one block, centred vertically');
+  const rule=byId(row,'widget_row_rule');
   assert.equal(attr(rule,'background'),'@drawable/widget_rule_'+(suffix?'light':'dark'),
-    'a gold rule that fades at both ends parts prayers and calendar');
-  assert.equal(attr(band,'id'),'@+id/widget_row_calendar');
-  const [hijriLine,stroke,dateLine]=band.children;
-  assert.equal(attr(stroke,'layout_width'),'1dp');
-  assert.equal(attr(stroke,'background'),ink('#F4D392'),'a short gold stroke parts the two dates');
-  const lines=[hijriLine,dateLine];
-  assert.deepEqual(lines.map(n=>attr(n,'id')),['@+id/widget_row_hijri','@+id/widget_row_date']);
-  // Owner (29.11.2026): every date in the widgets' gold.
+    'a gold rule that fades at both ends closes the dates');
+  const lines=[byId(row,'widget_row_hijri'),byId(row,'widget_row_date')];
+  // Owner (29.11.2026): every date in the widgets' gold; the district grey.
   leaf(lines,['#F4D392','#F4D392'],'row date');
   alike(lines,'row dates',['textColor']);
-  lines.forEach(n=>assert.equal(weight(n),1,'each date takes half of the band'));
+  const district=byId(row,'widget_row_city');
+  assert.equal(attr(district,'textColor'),ink('#AFC5D4'),'row district is grey');
+  assert.equal(attr(district,'autoSizeTextType'),undefined,'row district takes the fitted size');
+  fittedViews++;
+  const brand=byId(row,'widget_row_brand'),kerahetMark=byId(row,'widget_row_kerahet');
+  assert.equal(kerahetMark.parent,brand,'"Kerahet" sits under the mark');
+  assert.equal(attr(kerahetMark,'text'),'Kerahet');
+  assert.equal(attr(kerahetMark,'textColor'),suffix?'#A64B0B':'#F2A54A','"Kerahet" is orange');
+  // The box spaces its two blocks evenly: spacer, title, spacer, countdown, spacer.
+  const box=byId(row,'widget_row_remaining');
+  const slots=box.children.map(n=>attr(n,'id')??'spacer');
+  assert.deepEqual(slots,['spacer','@+id/widget_row_next','spacer','@+id/widget_row_countdown','spacer']);
+  const spacers=box.children.filter(n=>!attr(n,'id')).map(weight);
+  assert.ok(spacers.every(v=>v===spacers[0]),'row box: equal gaps above, between and below');
   for(const theme of ['dark','light']){
     const drawable=read(p+'widget_rule_'+theme+'.xml');
     const gold=theme==='dark'?'F4D392':'91652D';
@@ -583,20 +600,32 @@ for(const suffix of ['','_light']){
   }
   if(suffix)continue;
   // The scheduler's geometry is the dark layouts' geometry.
-  const cell=byId(row,'widget_row_cell_0'),remaining=byId(row,'widget_row_remaining');
+  const cell=byId(row,'widget_row_cell_1'),remaining=byId(row,'widget_row_remaining');
+  const rowHeader=byId(row,'widget_row_header'),rowMain=byId(row,'widget_row_main');
   near(pad(row,'Start'),k('ROW_PAD'),'row padding');
-  near(weight(byId(row,'widget_row_logo')),k('ROW_LOGO'),'row logo weight');
-  near(weight(main),1,'row prayers weight');
+  near(weight(rowHeader),k('ROW_HEADER'),'row header weight');
+  near(weight(rowMain),1,'row prayers weight');
+  near(dp(rowMain,'layout_marginTop'),k('ROW_GAP'),'row header gap');
+  near(weight(byId(row,'widget_row_info')),k('ROW_INFO'),'row info weight');
+  near(dp(byId(row,'widget_row_info'),'layout_marginStart'),k('ROW_INFO_START'),'row info inset');
+  near(weight(byId(row,'widget_row_brand')),k('ROW_LOGO'),'row mark weight');
+  near(dp(byId(row,'widget_row_brand'),'layout_marginStart'),k('ROW_GAP'),'row mark gap');
   near(weight(remaining),k('ROW_REMAINING'),'row remaining weight');
-  near(dp(cell,'layout_marginStart'),k('ROW_GAP'),'row cell gap');
   near(dp(remaining,'layout_marginStart'),k('ROW_GAP'),'row remaining gap');
+  near(pad(remaining,'Start'),k('ROW_BOX_PAD_X'),'row box inset');
+  near(pad(remaining,'Top'),k('ROW_BOX_PAD_Y'),'row box inset (top)');
+  near(weight(byId(row,'widget_row_next')),k('ROW_BOX_TITLE'),'row box title');
+  near(weight(byId(row,'widget_row_countdown')),k('ROW_BOX_COUNTDOWN'),'row box countdown');
+  near(weight(remaining.children[0]),k('ROW_BOX_SPACE'),'row box spacing');
+  near(dp(byId(row,'widget_row_hijri'),'layout_marginTop'),k('ROW_LINE_GAP'),'row date line gap');
+  near(dp(byId(row,'widget_row_rule'),'layout_marginTop')+dp(byId(row,'widget_row_rule'),'layout_height'),
+    k('ROW_RULE'),'row rule');
+  assert.equal(attr(byId(row,'widget_row_cell_0'),'layout_marginStart'),undefined,'the first cell starts the row');
+  near(dp(cell,'layout_marginStart'),k('ROW_GAP'),'row cell gap');
   near(pad(cell,'Start'),k('ROW_CELL_PAD'),'row cell padding');
   near(pad(cell,'Top'),k('ROW_CELL_PAD'),'row cell padding (top)');
   near(weight(byId(row,'widget_row_label_0'))/cell.children.reduce((s,n)=>s+weight(n),0),
     k('ROW_LABEL_SHARE'),'row name share of a cell');
-  near(ruleDp(rule),k('ROW_RULE'),'row rule');
-  near(weight(band),k('ROW_CALENDAR'),'row calendar band weight');
-  near(dp(stroke,'layout_width'),k('ROW_DIVIDER'),'row date divider');
   const ccell=byId(col,'widget_col_cell_0'),cremaining=byId(col,'widget_col_remaining');
   near(pad(col,'Start'),k('COL_PAD'),'column padding');
   near(weight(cmark),k('COL_LOGO'),'column logo weight');
@@ -643,7 +672,9 @@ for(const suffix of ['','_light']){
 // The scheduler applies the fitted size to EVERY member of every group.
 for(const pattern of [
   /for\(int label:ROW_LABELS\)\s*card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,type\.caption\)/,
-  /for\(int line:ROW_DATE_LINES\)\s*card\.setTextViewTextSize\(line,TypedValue\.COMPLEX_UNIT_PX,type\.caption\)/,
+  /for\(int line:ROW_INFO_LINES\)\s*card\.setTextViewTextSize\(line,TypedValue\.COMPLEX_UNIT_PX,type\.info\)/,
+  /card\.setTextViewTextSize\(R\.id\.widget_row_next,TypedValue\.COMPLEX_UNIT_PX,type\.title\)/,
+  /card\.setViewVisibility\(R\.id\.widget_row_kerahet,data\.kerahat\?View\.VISIBLE:View\.GONE\)/,
   /if\(dates\)for\(int line:COL_DATE_LINES\)\s*card\.setTextViewTextSize\(line,TypedValue\.COMPLEX_UNIT_PX,type\.date\)/,
   /for\(int label:COL_LABELS\)card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,type\.label\)/,
   /for\(int clock:COL_TIMES\)card\.setTextViewTextSize\(clock,TypedValue\.COMPLEX_UNIT_PX,type\.time\)/,
@@ -653,12 +684,9 @@ for(const pattern of [
   /dated\+"\|"\+city\+"\|"\+kerahat\}/,
   /float labelSize=WidgetTypeScale\.strip\(context,size,stripNames\(times\)\);\s*for\(int label:labels\)card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,labelSize\)/,
   /float labelSize=WidgetTypeScale\.premium\(context,size,stripNames\(times\)\);\s*for\(int label:hourLabels\)\s*card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,labelSize\)/,
-  /ROW_DATE_LINES=\{R\.id\.widget_row_hijri,R\.id\.widget_row_date\}/,
+  /ROW_INFO_LINES=\{R\.id\.widget_row_city,R\.id\.widget_row_hijri,\s*R\.id\.widget_row_date\}/,
   /COL_BOX_TEXTS=\{R\.id\.widget_col_next,R\.id\.widget_col_kalan,\s*R\.id\.widget_col_kerahet\}/,
-  /WidgetTypeScale\.row\(context,size,band,remaining,\s*data\.labels,data\.hijriFull,data\.civilFull\)/,
-  /!\(data\.hijriFull\.isEmpty\(\)&&data\.civilFull\.isEmpty\(\)\)/,
-  /setViewVisibility\(R\.id\.widget_row_rule,band\?View\.VISIBLE:View\.GONE\)/,
-  /setViewVisibility\(R\.id\.widget_row_calendar,band\?View\.VISIBLE:View\.GONE\)/,
+  /WidgetTypeScale\.row\(context,size,data\.labels,data\.title,\s*place,data\.hijriFull,data\.civilFull\)/,
   /WidgetTypeScale\.column\(context,size,dates,remaining,gap,\s*data\.city,dateLines,data\.labels,data\.clocks,nextName,"Kalan","Kerahet"\)/,
 ])assert.match(scheduler,pattern);
 // One measured size for the whole group: the widest member decides.
@@ -751,7 +779,6 @@ for(const pattern of [
   /String\[\] dates=dateLines\(props,ready\);/,
   /card\.setTextViewText\(R\.id\.widget_next_label,ready&&!dates\[2\]\.isEmpty\(\)/,
   /card\.setTextViewTextSize\(hijri,TypedValue\.COMPLEX_UNIT_PX,px\);\s*card\.setTextViewTextSize\(civil,TypedValue\.COMPLEX_UNIT_PX,px\);/,
-  /boolean band=size\.getHeight\(\)>=WidgetTypeScale\.ROW_BAND_MIN_HEIGHT&&/,
 ])assert.match(scheduler,pattern);
 for(const provider of ['PrayerDayWidgetProvider','PrayerFocusWidgetProvider'])
   assert.match(read(p+provider+'.java'),/onAppWidgetOptionsChanged/,provider+' refits on resize');
@@ -825,12 +852,12 @@ assert.match(scheduler,/city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+turn\+"\|"\+ker
   });
   assert.match(scheduler,/tint\(card,look,icons\[i\],on\?onInk:accentLight,on\?onInk:accentDark\)/);
   assert.match(scheduler,/look\.pick\(CELL_LINES\[i\]\[0\],CELL_LINES\[i\]\[1\],CELL_LINES\[i\]\[2\]\)/);
-  for(const call of ['R.id.widget_day_remaining_row,true,','R.id.widget_strip_remaining_row,true,',
-      'R.id.widget_row_remaining,false,'])
+  for(const call of ['R.id.widget_day_remaining_row,true,','R.id.widget_strip_remaining_row,true,'])
     assert.ok(scheduler.includes('kerahetFooter(card,look,')&&scheduler.includes(call),'kerahet footer: '+call);
   assert.match(scheduler,/card\.setTextViewText\(caption,"Kerahet Vakti"\);/);
   assert.match(scheduler,/city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+"\|"\+kerahat/,'daily/strip repaint on kerahet');
-  assert.match(scheduler,/dated\+"\|"\+kerahat,dated\+"\|"\+city\+"\|"\+kerahat/,'row/column repaint on kerahet');
+  assert.match(scheduler,/dated\+"\|"\+city\+"\|"\+kerahat,dated\+"\|"\+city\+"\|"\+kerahat/,'row/column repaint on kerahet');
+  assert.match(scheduler,/if\(data\.kerahat\)\s*card\.setInt\(R\.id\.widget_row_remaining,"setBackgroundResource",/,'row box turns orange');
 }
 console.log('Widget Design 11.2: '+fittedViews+' texts in row, column, strip, premium and daily groups take one '+
   'fitted size each; '+headerDates+' header date lines, the row calendar band at every width, column calendar leaf; '+

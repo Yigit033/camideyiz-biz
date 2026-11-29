@@ -508,7 +508,7 @@ public final class WidgetBoundaryScheduler {
     String[] data={city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
         next+"|"+kerahat,city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
         date+"|"+next+"|"+day+turn,city+"|"+date+"|"+next+"|"+day+turn+"|"+kerahat,next,
-        date+"|"+next+"|"+day+turn,dated+"|"+kerahat,dated+"|"+city+"|"+kerahat};
+        date+"|"+next+"|"+day+turn,dated+"|"+city+"|"+kerahat,dated+"|"+city+"|"+kerahat};
     String[] result=new String[NAMES.length];
     for(int i=0;i<NAMES.length;i++){
       int[] copy=ids[i].clone();
@@ -1004,13 +1004,12 @@ public final class WidgetBoundaryScheduler {
             ?reportedSizes(manager,id):new ArrayList<>();
         if(!reported.isEmpty()){
           Map<SizeF,RemoteViews> views=new HashMap<>();
-          for(SizeF size:reported)views.put(size,rowCard(context,look,data,
-              bucketFor((int)size.getWidth(),ROW_WIDTHS),size));
+          for(SizeF size:reported)views.put(size,rowCard(context,look,data,size));
           manager.updateAppWidget(id,new RemoteViews(views));
         }else if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
           Map<SizeF,RemoteViews> views=new HashMap<>();
           for(int bucket=0;bucket<3;bucket++)
-            views.put(new SizeF(ROW_WIDTHS[bucket],40f),rowCard(context,look,data,bucket,
+            views.put(new SizeF(ROW_WIDTHS[bucket],40f),rowCard(context,look,data,
                 new SizeF(ROW_WIDTHS[bucket],WidgetTypeScale.NOMINAL_ROW_HEIGHT)));
           manager.updateAppWidget(id,new RemoteViews(views));
         }else{
@@ -1018,7 +1017,7 @@ public final class WidgetBoundaryScheduler {
           int width=options==null?0:options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0);
           int height=options==null?0:options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,0);
           int bucket=bucketFor(width,ROW_WIDTHS);
-          manager.updateAppWidget(id,rowCard(context,look,data,bucket,new SizeF(
+          manager.updateAppWidget(id,rowCard(context,look,data,new SizeF(
               width>0?width:ROW_WIDTHS[bucket],
               height>0?height:WidgetTypeScale.NOMINAL_ROW_HEIGHT)));
         }
@@ -1143,8 +1142,8 @@ public final class WidgetBoundaryScheduler {
   }
   private static final float NOMINAL_RING_SIDE=180f;
 
-  // Size buckets (dp): logo + six prayers; + remaining time; + dates.
-  private static final float[] ROW_WIDTHS={150f,330f,395f};
+  // Nominal widths (dp) when the launcher reports no size: 3×1, 4×1, 6×1.
+  private static final float[] ROW_WIDTHS={230f,300f,400f};
   private static final float[] COLUMN_HEIGHTS={200f,400f,480f};
   private static final String[] DEFAULT_LABELS={"İmsak","Güneş","Öğle","İkindi","Akşam","Yatsı"};
   private static final int[] ACTIVE_CELLS={R.drawable.widget_cell_on_imsak,
@@ -1159,7 +1158,8 @@ public final class WidgetBoundaryScheduler {
     R.id.widget_row_label_2,R.id.widget_row_label_3,R.id.widget_row_label_4,R.id.widget_row_label_5};
   private static final int[] ROW_TIMES={R.id.widget_row_time_0,R.id.widget_row_time_1,
     R.id.widget_row_time_2,R.id.widget_row_time_3,R.id.widget_row_time_4,R.id.widget_row_time_5};
-  private static final int[] ROW_DATE_LINES={R.id.widget_row_hijri,R.id.widget_row_date};
+  private static final int[] ROW_INFO_LINES={R.id.widget_row_city,R.id.widget_row_hijri,
+    R.id.widget_row_date};
   private static final int[] COL_DATE_LINES={R.id.widget_col_hijri_day,R.id.widget_col_hijri_month,
     R.id.widget_col_hijri_year,R.id.widget_col_day,R.id.widget_col_month,R.id.widget_col_year,
     R.id.widget_col_weekday};
@@ -1380,35 +1380,34 @@ public final class WidgetBoundaryScheduler {
   private static final int KERAHET_TEXT_LIGHT=Color.parseColor("#A64B0B");
   private static final int KERAHET_TEXT_DARK=Color.parseColor("#F2A54A");
 
-  private static RemoteViews rowCard(Context context,Look look,Strip data,int bucket,
-      SizeF size){
+  private static RemoteViews rowCard(Context context,Look look,Strip data,SizeF size){
     RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
         R.layout.widget_prayer_row_light,R.layout.widget_prayer_row,
         R.layout.widget_prayer_row_auto));
-    boolean remaining=bucket>=1&&data.ready;
-    // The calendar band at every width, once there is a date to show and
-    // the card is tall enough for two tiers.
-    boolean band=size.getHeight()>=WidgetTypeScale.ROW_BAND_MIN_HEIGHT&&
-        !(data.hijriFull.isEmpty()&&data.civilFull.isEmpty());
-    card.setViewVisibility(R.id.widget_row_remaining,remaining?View.VISIBLE:View.GONE);
-    card.setViewVisibility(R.id.widget_row_rule,band?View.VISIBLE:View.GONE);
-    card.setViewVisibility(R.id.widget_row_calendar,band?View.VISIBLE:View.GONE);
-    // The six names and both dates: one size, fitted to this card.
-    WidgetTypeScale.RowType type=WidgetTypeScale.row(context,size,band,remaining,
-        data.labels,data.hijriFull,data.civilFull);
+    // One format at every width (owner, 29.11.2026): district and dates,
+    // the mark, the "… Kalan" box; the six prayers below.
+    String place=data.ready?data.city:"Takvim bekleniyor";
+    WidgetTypeScale.RowType type=WidgetTypeScale.row(context,size,data.labels,data.title,
+        place,data.hijriFull,data.civilFull);
     for(int label:ROW_LABELS)
       card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,type.caption);
-    if(band){
-      card.setTextViewText(R.id.widget_row_hijri,data.hijriFull);
-      card.setViewVisibility(R.id.widget_row_hijri,
-          data.hijriFull.isEmpty()?View.GONE:View.VISIBLE);
-      card.setTextViewText(R.id.widget_row_date,data.civilFull);
-      for(int line:ROW_DATE_LINES)
-        card.setTextViewTextSize(line,TypedValue.COMPLEX_UNIT_PX,type.caption);
-    }
+    card.setTextViewText(R.id.widget_row_city,place);
+    card.setTextViewText(R.id.widget_row_hijri,data.hijriFull);
+    card.setTextViewText(R.id.widget_row_date,data.civilFull);
+    card.setViewVisibility(R.id.widget_row_hijri,data.hijriFull.isEmpty()?View.GONE:View.VISIBLE);
+    card.setViewVisibility(R.id.widget_row_date,data.civilFull.isEmpty()?View.GONE:View.VISIBLE);
+    for(int line:ROW_INFO_LINES)
+      card.setTextViewTextSize(line,TypedValue.COMPLEX_UNIT_PX,type.info);
+    card.setTextViewText(R.id.widget_row_next,data.title);
+    card.setTextViewTextSize(R.id.widget_row_next,TypedValue.COMPLEX_UNIT_PX,type.title);
+    // Kerahet: the box outline turns orange and "Kerahet" shows under the mark.
+    card.setViewVisibility(R.id.widget_row_kerahet,data.kerahat?View.VISIBLE:View.GONE);
+    card.setTextViewTextSize(R.id.widget_row_kerahet,TypedValue.COMPLEX_UNIT_PX,type.kerahet);
+    if(data.kerahat)
+      card.setInt(R.id.widget_row_remaining,"setBackgroundResource",
+          look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
+              R.drawable.widget_box_kerahet_auto));
     paintCells(card,look,data,ROW_CELLS,ROW_ICONS,ROW_LABELS,ROW_TIMES);
-    kerahetFooter(card,look,data.kerahat,R.id.widget_row_remaining,false,
-        R.id.widget_row_next,data.title);
     setCountdown(card,R.id.widget_row_countdown,data.nextAt,data.now);
     card.setOnClickPendingIntent(R.id.widget_row_root,launchAction(context,41027));
     return card;
