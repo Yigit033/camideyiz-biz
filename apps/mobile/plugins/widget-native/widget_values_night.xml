@@ -17,4 +17,11 @@
   <item name="widget_cell_auto" type="drawable">@drawable/widget_cell_dark</item>
   <item name="widget_active_auto" type="drawable">@drawable/widget_active_dark</item>
   <item name="widget_strip_selected_auto" type="drawable">@drawable/widget_strip_selected_dark</item>
+  <item name="widget_cell_line_imsak_auto" type="drawable">@drawable/widget_cell_line_imsak_dark</item>
+  <item name="widget_cell_line_gunes_auto" type="drawable">@drawable/widget_cell_line_gunes_dark</item>
+  <item name="widget_cell_line_ogle_auto" type="drawable">@drawable/widget_cell_line_ogle_dark</item>
+  <item name="widget_cell_line_ikindi_auto" type="drawable">@drawable/widget_cell_line_ikindi_dark</item>
+  <item name="widget_cell_line_aksam_auto" type="drawable">@drawable/widget_cell_line_aksam_dark</item>
+  <item name="widget_cell_line_yatsi_auto" type="drawable">@drawable/widget_cell_line_yatsi_dark</item>
+  <item name="widget_chip_kerahet_auto" type="drawable">@drawable/widget_chip_kerahet_dark</item>
 </resources>

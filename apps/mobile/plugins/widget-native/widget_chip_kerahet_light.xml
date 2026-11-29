@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Countdown footer during kerahet: the chip with an orange outline. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#E5EEE6"/><stroke android:width="2dp" android:color="#D9822B"/><corners android:radius="13dp"/></shape>

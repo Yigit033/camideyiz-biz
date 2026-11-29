@@ -720,6 +720,39 @@ for(const provider of ['PrayerDayWidgetProvider','PrayerFocusWidgetProvider'])
   assert.match(read(p+provider+'.java'),/onAppWidgetOptionsChanged/,provider+' refits on resize');
 assert.match(scale,/return fit\(context,flex\*HEADER_DATES\/\(HEADER_DATES\+HEADER_CITY\),height\/2f,8f,14f,true,dates\);/);
 assert.equal(headerDates,16,'four date headers in both themes');
+// Widget Design 11.3 — owner (29.11.2026): the listed prayers wear the dial's
+// colours (outline and icon in the prayer colour, the current one filled
+// with text in its own tint), and kerahet turns the countdown box or chip
+// orange with "Kerahet Vakti" in the daily, strip and row widgets.
+{
+  const keys=['imsak','gunes','ogle','ikindi','aksam','yatsi'];
+  const wheelSrc=read('apps/mobile/src/features/prayer/PrayerWheel.tsx');
+  const app=keys.map(key=>wheelSrc.match(new RegExp('\\n  '+key+":'(#[0-9A-F]{6})'"))[1]);
+  const mix=(hex,t,target)=>'#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-t)+target*t)
+    .toString(16).padStart(2,'0')).join('').toUpperCase();
+  const darkAccent=app.map(c=>mix(c,.35,255)),lightAccent=app.map(c=>mix(c,.25,0));
+  const list=name=>scheduler.match(new RegExp(name+'=\\{([^}]*)\\}'))[1].match(/#[0-9A-F]{6}/g);
+  // Same shade within rounding (±1 per channel).
+  const sameShade=(a,b)=>[1,3,5].every(i=>Math.abs(parseInt(a.slice(i,i+2),16)-parseInt(b.slice(i,i+2),16))<=1);
+  const javaDark=list('PRAYER_ACCENT_DARK'),javaLight=list('PRAYER_ACCENT_LIGHT');
+  javaDark.forEach((c,i)=>assert.ok(sameShade(c,darkAccent[i]),'box accents follow the dial colours (navy) '+keys[i]));
+  javaLight.forEach((c,i)=>assert.ok(sameShade(c,lightAccent[i]),'box accents follow the dial colours (ivory) '+keys[i]));
+  keys.forEach((key,i)=>{
+    for(const [theme,accent] of [['dark',javaDark[i]],['light',javaLight[i]]]){
+      const cell=read(p+'widget_cell_line_'+key+'_'+theme+'.xml');
+      assert.ok(cell.includes('android:color="'+accent+'"'),'widget_cell_line_'+key+'_'+theme+' outline');
+      assert.ok(plugin.includes("'widget_cell_line_"+key+"_"+theme+".xml'"),'CNG copies '+key+' '+theme);
+    }
+  });
+  assert.match(scheduler,/tint\(card,look,icons\[i\],on\?onInk:accentLight,on\?onInk:accentDark\)/);
+  assert.match(scheduler,/look\.pick\(CELL_LINES\[i\]\[0\],CELL_LINES\[i\]\[1\],CELL_LINES\[i\]\[2\]\)/);
+  for(const call of ['R.id.widget_day_remaining_row,true,','R.id.widget_strip_remaining_row,true,',
+      'R.id.widget_row_remaining,false,'])
+    assert.ok(scheduler.includes('kerahetFooter(card,look,')&&scheduler.includes(call),'kerahet footer: '+call);
+  assert.match(scheduler,/card\.setTextViewText\(caption,"Kerahet Vakti"\);/);
+  assert.match(scheduler,/city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+"\|"\+kerahat/,'daily/strip repaint on kerahet');
+  assert.match(scheduler,/dated\+"\|"\+kerahat,dated\+"\|"\+city\+"\|"\+kerahat/,'row/column repaint on kerahet');
+}
 console.log('Widget Design 11.2: '+fittedViews+' texts in row, column, strip, premium and daily groups take one '+
   'fitted size each; '+headerDates+' header date lines, the row calendar band at every width, column calendar leaf; '+
   'scheduler geometry follows the layouts');

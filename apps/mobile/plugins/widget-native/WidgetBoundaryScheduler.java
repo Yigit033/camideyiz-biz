@@ -479,10 +479,10 @@ public final class WidgetBoundaryScheduler {
     // Rings are drawn turned to the current time: a new 5-minute turn makes
     // only the three ring families dirty.
     String turn="|t"+(System.currentTimeMillis()/RING_TICK_MS);
-    String[] data={city+"|"+next,city+"|"+date+"|"+next+"|"+day,
-        next+"|"+kerahat,city+"|"+next,city+"|"+date+"|"+next+"|"+day,
+    String[] data={city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
+        next+"|"+kerahat,city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
         date+"|"+next+"|"+day+turn,city+"|"+date+"|"+next+"|"+day+turn,next,
-        date+"|"+next+"|"+day+turn,dated,dated+"|"+city+"|"+kerahat};
+        date+"|"+next+"|"+day+turn,dated+"|"+kerahat,dated+"|"+city+"|"+kerahat};
     String[] result=new String[NAMES.length];
     for(int i=0;i<NAMES.length;i++){
       int[] copy=ids[i].clone();
@@ -719,6 +719,8 @@ public final class WidgetBoundaryScheduler {
           String clock=value==null?"--:--":value.optString("time","--:--");
           boolean selected=ready && (nextInCurrentDay?label.equals(next):i==5);
           card.setTextViewText(icons[i],symbols[i]);
+          ink(card,look,icons[i],Color.parseColor(PRAYER_ACCENT_LIGHT[i]),
+              Color.parseColor(PRAYER_ACCENT_DARK[i]));
           card.setTextViewText(labels[i],label);
           card.setTextViewText(clocks[i],clock);
           ink(card,look,labels[i],selected?highlightLight:normalLight,
@@ -731,8 +733,8 @@ public final class WidgetBoundaryScheduler {
         // The six names: one size, fitted to this card.
         float nameSize=WidgetTypeScale.dayNames(context,size,stripNames(times));
         for(int label:labels)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,nameSize);
-        card.setTextViewText(R.id.widget_day_footer,ready
-            ?next+" vaktine kalan":"Takvim bekleniyor");
+        kerahetFooter(card,look,kerahat,R.id.widget_day_remaining_row,true,
+            R.id.widget_day_footer,ready?next+" vaktine kalan":"Takvim bekleniyor");
         setCountdown(card,R.id.widget_day_countdown,nextAt,now);
         card.setOnClickPendingIntent(R.id.widget_day_root,launchAction(context,41019));
         return card;
@@ -832,8 +834,8 @@ public final class WidgetBoundaryScheduler {
         card.setTextViewText(R.id.widget_strip_city,ready?city:"");
         dateHeader(card,context,size,dates,R.id.widget_strip_dates,R.id.widget_strip_hijri,
             R.id.widget_strip_civil,WidgetTypeScale.STRIP_PAD,42f,WidgetTypeScale.STRIP_HEADER);
-        card.setTextViewText(R.id.widget_strip_next,
-            ready?next+" vaktine kalan":"Takvim bekleniyor");
+        kerahetFooter(card,look,kerahat,R.id.widget_strip_remaining_row,true,
+            R.id.widget_strip_next,ready?next+" vaktine kalan":"Takvim bekleniyor");
         // Keep the footer visible even before the validated calendar arrives:
         // show "Takvim bekleniyor" and a neutral dash rather than an empty area.
         setCountdown(card,R.id.widget_strip_countdown,nextAt,now);
@@ -1281,24 +1283,55 @@ public final class WidgetBoundaryScheduler {
 
   /** Current period = the prayer's own colour; dark ink reads on every
    * prayer colour except Yatsı's violet, which takes white. */
+  /** Owner (29.11.2026): the listed prayers wear the dial's colours. Each
+   * box has its prayer's colour as outline and icon (a lighter shade on
+   * navy, a deeper one on ivory); the current prayer is filled with it, its
+   * text in that colour's own tint, as on the home dial (prayerBadgeInk). */
+  private static final String[] PRAYER_ACCENT_DARK={"#89B0E1","#EFD9A7","#6FCEF0","#E6B980","#D69E82","#788CBB"};
+  private static final String[] PRAYER_ACCENT_LIGHT={"#38649D","#AC935A","#1A87AE","#A26E2C","#90502E","#233A70"};
+  private static final String[] PRAYER_FILL_INK={"#081A26","#343C36","#0D394D","#32322A","#081A26","#D5DCEA"};
+  private static final int[][] CELL_LINES={
+    {R.drawable.widget_cell_line_imsak_light,R.drawable.widget_cell_line_imsak_dark,R.drawable.widget_cell_line_imsak_auto},
+    {R.drawable.widget_cell_line_gunes_light,R.drawable.widget_cell_line_gunes_dark,R.drawable.widget_cell_line_gunes_auto},
+    {R.drawable.widget_cell_line_ogle_light,R.drawable.widget_cell_line_ogle_dark,R.drawable.widget_cell_line_ogle_auto},
+    {R.drawable.widget_cell_line_ikindi_light,R.drawable.widget_cell_line_ikindi_dark,R.drawable.widget_cell_line_ikindi_auto},
+    {R.drawable.widget_cell_line_aksam_light,R.drawable.widget_cell_line_aksam_dark,R.drawable.widget_cell_line_aksam_auto},
+    {R.drawable.widget_cell_line_yatsi_light,R.drawable.widget_cell_line_yatsi_dark,R.drawable.widget_cell_line_yatsi_auto},
+  };
+
   private static void paintCells(RemoteViews card,Look look,Strip data,
       int[] cells,int[] icons,int[] labels,int[] clocks){
     // Same inks as the layouts (scripts/sync-widget-light-layouts.mjs tokens).
     int textLight=Color.parseColor("#163045"),textDark=Color.parseColor("#F1F7F8");
-    int iconLight=Color.parseColor("#A88A5C"),iconDark=Color.parseColor("#F0C97F");
-    int plain=look.pick(R.drawable.widget_cell_light,R.drawable.widget_cell_dark,
-        R.drawable.widget_cell_auto);
     for(int i=0;i<6;i++){
       boolean on=i==data.current;
-      int onInk=i==5?Color.WHITE:Color.parseColor("#04121C");
+      int onInk=Color.parseColor(PRAYER_FILL_INK[i]);
+      int accentLight=Color.parseColor(PRAYER_ACCENT_LIGHT[i]);
+      int accentDark=Color.parseColor(PRAYER_ACCENT_DARK[i]);
       card.setTextViewText(labels[i],data.labels[i]);
       card.setTextViewText(clocks[i],data.clocks[i]);
-      card.setInt(cells[i],"setBackgroundResource",on?ACTIVE_CELLS[i]:plain);
+      card.setInt(cells[i],"setBackgroundResource",on?ACTIVE_CELLS[i]
+          :look.pick(CELL_LINES[i][0],CELL_LINES[i][1],CELL_LINES[i][2]));
       ink(card,look,labels[i],on?onInk:textLight,on?onInk:textDark);
       ink(card,look,clocks[i],on?onInk:textLight,on?onInk:textDark);
-      tint(card,look,icons[i],on?onInk:iconLight,on?onInk:iconDark);
+      tint(card,look,icons[i],on?onInk:accentLight,on?onInk:accentDark);
     }
   }
+
+  /** During kerahet a countdown box or chip turns orange and says so. */
+  private static void kerahetFooter(RemoteViews card,Look look,boolean kerahat,int box,
+      boolean chip,int caption,String normal){
+    if(!kerahat){card.setTextViewText(caption,normal);return;}
+    card.setInt(box,"setBackgroundResource",chip
+        ?look.pick(R.drawable.widget_chip_kerahet_light,R.drawable.widget_chip_kerahet_dark,
+            R.drawable.widget_chip_kerahet_auto)
+        :look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
+            R.drawable.widget_box_kerahet_auto));
+    card.setTextViewText(caption,"Kerahet Vakti");
+    ink(card,look,caption,KERAHET_TEXT_LIGHT,KERAHET_TEXT_DARK);
+  }
+  private static final int KERAHET_TEXT_LIGHT=Color.parseColor("#A64B0B");
+  private static final int KERAHET_TEXT_DARK=Color.parseColor("#F2A54A");
 
   private static RemoteViews rowCard(Context context,Look look,Strip data,int bucket,
       SizeF size){
@@ -1327,7 +1360,8 @@ public final class WidgetBoundaryScheduler {
         card.setTextViewTextSize(line,TypedValue.COMPLEX_UNIT_PX,type.caption);
     }
     paintCells(card,look,data,ROW_CELLS,ROW_ICONS,ROW_LABELS,ROW_TIMES);
-    card.setTextViewText(R.id.widget_row_next,data.title);
+    kerahetFooter(card,look,data.kerahat,R.id.widget_row_remaining,false,
+        R.id.widget_row_next,data.title);
     setCountdown(card,R.id.widget_row_countdown,data.nextAt,data.now);
     card.setOnClickPendingIntent(R.id.widget_row_root,launchAction(context,41027));
     return card;
