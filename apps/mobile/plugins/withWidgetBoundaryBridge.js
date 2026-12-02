@@ -19,25 +19,29 @@ const FILES=[
   'CamideyizWidgetBridge.java',
   'CamideyizWidgetPackage.java',
 ];
+// The product ships seven widgets (owner, 02.12.2026: "widgetler tek olacak
+// üründe, diğerlerini gizle"). The other families keep their code but their
+// receivers are disabled: no launcher lists them, none renders, and turning
+// one back on is a one-word change here.
 const PROVIDERS=[
   {name:'NextPrayerWidgetProvider',title:'Sıradaki Vakit',
-    info:'widget_next_prayer_info'},
+    info:'widget_next_prayer_info',hidden:true},
   {name:'PrayerDayWidgetProvider',title:'Günlük Namaz Vakitleri',
     info:'widget_prayer_day_info'},
   {name:'CompactPrayerWidgetProvider',title:'Tekli Vakit',
     info:'widget_compact_prayer_info'},
   {name:'PrayerFocusWidgetProvider',title:'Vakit Odağı',
-    info:'widget_prayer_focus_info'},
+    info:'widget_prayer_focus_info',hidden:true},
   {name:'PrayerStripWidgetProvider',title:'Altı Vakit Şeridi',
     info:'widget_prayer_strip_info'},
   {name:'MiniPrayerRingWidgetProvider',title:'Vakit Çemberi Mini',
-    info:'widget_ring_mini_info'},
+    info:'widget_ring_mini_info',hidden:true},
   {name:'PremiumPrayerRingWidgetProvider',title:'Vakit Çemberi Premium',
     info:'widget_ring_premium_info'},
   {name:'SlimPrayerWidgetProvider',title:'Dikey Vakit 1×2',
-    info:'widget_slim_prayer_info'},
+    info:'widget_slim_prayer_info',hidden:true},
   {name:'SquarePrayerRingWidgetProvider',title:'Kalan Süre Çemberi 2×2',
-    info:'widget_ring_square_info'},
+    info:'widget_ring_square_info',hidden:true},
   {name:'PrayerRowWidgetProvider',title:'Yatay Vakit Şeridi',
     info:'widget_prayer_row_info'},
   {name:'PrayerColumnWidgetProvider',title:'Dikey Vakit Şeridi',
@@ -142,7 +146,7 @@ function withReceiver(config){
       const providerName='biz.camideyiz.app.'+item.name;
       const provider={
         $:{'android:name':providerName,'android:exported':'true',
-          'android:label':item.title},
+          'android:enabled':item.hidden?'false':'true','android:label':item.title},
         'intent-filter':[{'action':[{
           $:{'android:name':'android.appwidget.action.APPWIDGET_UPDATE'},
         }]}],

@@ -91,6 +91,19 @@ assert.match(configPlugin,/'PrayerRingBitmapRenderer.java'/);
 assert.match(configPlugin,/'MiniPrayerRingWidgetProvider'/);
 assert.match(configPlugin,/'PremiumPrayerRingWidgetProvider'/);
 assert.match(configPlugin,/'SquarePrayerRingWidgetProvider'/);
+// The product ships exactly the seven widgets the owner chose (02.12.2026);
+// the others stay in the code with their receivers disabled, so no launcher
+// lists them.
+{
+  const entries=[...configPlugin.matchAll(/\{name:'(\w+)',title:'[^']*',\s*info:'\w+'(,hidden:true)?\}/g)];
+  assert.equal(entries.length,12,'every widget family is declared once');
+  const shipped=entries.filter(e=>!e[2]).map(e=>e[1]).sort();
+  assert.deepEqual(shipped,['CompactPrayerWidgetProvider','NextWidePrayerWidgetProvider',
+    'PrayerColumnWidgetProvider','PrayerDayWidgetProvider','PrayerRowWidgetProvider',
+    'PrayerStripWidgetProvider','PremiumPrayerRingWidgetProvider'],'the seven shipped widgets');
+  assert.match(configPlugin,/'android:enabled':item\.hidden\?'false':'true'/,
+    'hidden widgets are disabled receivers');
+}
 assert.match(asyncRefresh,/ScheduledThreadPoolExecutor\(1,/,
   'native widget coordinator must be a single ordered worker');
 assert.match(asyncRefresh,/WORKER\.schedule\(\(\)->performBatch\(app\),DEBOUNCE_MS,TimeUnit\.MILLISECONDS\)/,
