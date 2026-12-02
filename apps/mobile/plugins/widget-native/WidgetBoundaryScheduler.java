@@ -60,7 +60,7 @@ public final class WidgetBoundaryScheduler {
     "PrayerFocusWidget","PrayerStripWidget",
     "MiniPrayerRingWidget","PremiumPrayerRingWidget","SlimPrayerWidget",
     "SquarePrayerRingWidget","PrayerRowWidget","PrayerColumnWidget",
-    "NextWidePrayerWidget"
+    "NextWidePrayerWidget","PrayerDialListWidget"
   };
   // Published days may remain valid offline up to their 16-day coverage.
   // Do not erase a still-valid published timetable after only 72 hours.
@@ -396,7 +396,8 @@ public final class WidgetBoundaryScheduler {
       selection.put("nativeAppliedAt",now);
       WidgetInventory inventory=inspectWidgetInventory(app,selection);
       installed=inventory.count;
-      ringHosts=inventory.ids[5].length+inventory.ids[6].length+inventory.ids[8].length;
+      ringHosts=inventory.ids[5].length+inventory.ids[6].length+inventory.ids[8].length+
+          inventory.ids[12].length;
       if(renderPending&&!inventory.signature.equals(pendingSignature)){
         // A calendar/district/installed-host change invalidates all queued
         // rasterized frames, including when zero widgets remain installed.
@@ -481,7 +482,7 @@ public final class WidgetBoundaryScheduler {
 
   private static String launcherShortName(int index){
     return new String[]{"next","daily","compact","focus","strip",
-        "ring:mini","ring:premium","slim","ring:square","row","column","wide"}[index];
+        "ring:mini","ring:premium","slim","ring:square","row","column","wide","ring:list"}[index];
   }
 
   /** Per-family signatures must not include the clock's moving seconds:
@@ -510,7 +511,7 @@ public final class WidgetBoundaryScheduler {
         next+"|"+kerahat,city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
         date+"|"+next+"|"+day+turn,city+"|"+date+"|"+next+"|"+day+turn+"|"+kerahat,next,
         date+"|"+next+"|"+day+turn,dated+"|"+city+"|"+kerahat,dated+"|"+city+"|"+kerahat,
-        dated+"|"+city+"|"+kerahat};
+        dated+"|"+city+"|"+kerahat,city+"|"+date+"|"+next+"|"+day+turn+"|"+kerahat};
     String[] result=new String[NAMES.length];
     for(int i=0;i<NAMES.length;i++){
       int[] copy=ids[i].clone();
@@ -571,7 +572,7 @@ public final class WidgetBoundaryScheduler {
     }
   }
 
-  /** Only twelve binder inventory reads per refresh, including a widget-ID
+  /** Only thirteen binder inventory reads per refresh, including a widget-ID
    * fingerprint: replacing one 1×1 instance without changing count still
    * triggers its initial render.
    */
@@ -590,7 +591,8 @@ public final class WidgetBoundaryScheduler {
       manager.getAppWidgetIds(component(context,NAMES[8])),
       manager.getAppWidgetIds(component(context,NAMES[9])),
       manager.getAppWidgetIds(component(context,NAMES[10])),
-      manager.getAppWidgetIds(component(context,NAMES[11]))
+      manager.getAppWidgetIds(component(context,NAMES[11])),
+      manager.getAppWidgetIds(component(context,NAMES[12]))
     };
     StringBuilder key=new StringBuilder(600);
     key.append(BRAND_VERSION).append('|')
@@ -898,77 +900,18 @@ public final class WidgetBoundaryScheduler {
       count+=miniRing.length;
     }
     if(premiumRing.length>0&&dirty[6]&&isCurrentGeneration(generation)){
-      updateSized(manager,premiumRing,size->{
-        // Clearly wider than tall: the six prayers stand as a list left of
-        // the dial (owner: "list at the bottom or on the left").
-        boolean listed=size!=null&&
-            size.getWidth()>=size.getHeight()*WidgetTypeScale.PREMIUM_WIDE_RATIO;
-        RemoteViews card=new RemoteViews(context.getPackageName(),listed
-            ?look.pick(R.layout.widget_ring_premium_wide_light,R.layout.widget_ring_premium_wide,
-                R.layout.widget_ring_premium_wide_auto)
-            :look.pick(R.layout.widget_ring_premium_light,R.layout.widget_ring_premium,
-                R.layout.widget_ring_premium_auto));
-        float side=listed?squareSide(card,R.id.widget_ring_premium_frame,
-                WidgetTypeScale.premiumWideSide(size)-RING_SAFETY_DP)
-            :squareRingFrame(card,R.id.widget_ring_premium_frame,size,
-                PREMIUM_CHROME_X,PREMIUM_CHROME_Y);
-        card.setImageViewBitmap(R.id.widget_ring_premium_art,prepared[1]);
-        // The home dial's centre: gold dates, blue "… Kalan", the countdown,
-        // orange "Kerahet Vakti" while it lasts, the grey district.
-        String title=ready?remainingTitle(next):"Takvim";
-        String place=ready?city:"Takvim bekleniyor";
-        WidgetTypeScale.DialType type=WidgetTypeScale.dial(context,side,dates[0],dates[1],title,place);
-        boolean dated=!(dates[0].isEmpty()&&dates[1].isEmpty());
-        card.setViewVisibility(R.id.widget_ring_premium_dates,dated?View.VISIBLE:View.INVISIBLE);
-        card.setTextViewText(R.id.widget_ring_premium_hijri,dates[0]);
-        card.setTextViewText(R.id.widget_ring_premium_civil,dates[1]);
-        card.setTextViewTextSize(R.id.widget_ring_premium_hijri,TypedValue.COMPLEX_UNIT_PX,type.date);
-        card.setTextViewTextSize(R.id.widget_ring_premium_civil,TypedValue.COMPLEX_UNIT_PX,type.date);
-        card.setTextViewText(R.id.widget_ring_premium_next,title);
-        card.setTextViewTextSize(R.id.widget_ring_premium_next,TypedValue.COMPLEX_UNIT_PX,type.title);
-        card.setViewVisibility(R.id.widget_ring_premium_kerahet,kerahat?View.VISIBLE:View.GONE);
-        card.setTextViewTextSize(R.id.widget_ring_premium_kerahet,TypedValue.COMPLEX_UNIT_PX,type.kerahet);
-        card.setTextViewText(R.id.widget_ring_premium_city,place);
-        card.setTextViewTextSize(R.id.widget_ring_premium_city,TypedValue.COMPLEX_UNIT_PX,type.city);
-        // Six prayers in the dial's colours: each cell outlined in its own
-        // colour, the current prayer filled with it (prayerBadgeInk text).
-        int[] hourLabels={R.id.widget_ring_premium_label_0,R.id.widget_ring_premium_label_1,
-          R.id.widget_ring_premium_label_2,R.id.widget_ring_premium_label_3,
-          R.id.widget_ring_premium_label_4,R.id.widget_ring_premium_label_5};
-        int[] hourClocks={R.id.widget_ring_premium_clock_0,R.id.widget_ring_premium_clock_1,
-          R.id.widget_ring_premium_clock_2,R.id.widget_ring_premium_clock_3,
-          R.id.widget_ring_premium_clock_4,R.id.widget_ring_premium_clock_5};
-        int[] hourCells={R.id.widget_ring_premium_cell_0,R.id.widget_ring_premium_cell_1,
-          R.id.widget_ring_premium_cell_2,R.id.widget_ring_premium_cell_3,
-          R.id.widget_ring_premium_cell_4,R.id.widget_ring_premium_cell_5};
-        int mainLight=Color.parseColor("#152C3D"),mainDark=Color.parseColor("#F2F7FB");
-        int current=ready?currentIndex(times,nextInCurrentDay,next):-1;
-        // The six names: one size, fitted to this card.
-        float labelSize=WidgetTypeScale.premium(context,size,stripNames(times));
-        for(int label:hourLabels)
-          card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,labelSize);
-        if(listed){
-          float lineSize=WidgetTypeScale.premiumList(context,size,stripNames(times),stripClocks(times));
-          for(int label:hourLabels)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,lineSize);
-          for(int clock:hourClocks)card.setTextViewTextSize(clock,TypedValue.COMPLEX_UNIT_PX,lineSize);
-        }
-        for(int i=0;i<6;i++){
-          JSONObject value=i<times.length()?times.getJSONObject(i):null;
-          String prayer=value==null?DEFAULT_LABELS[i]:value.optString("label",DEFAULT_LABELS[i]);
-          boolean on=i==current;
-          int fill=Color.parseColor(PRAYER_FILL_INK[i]);
-          card.setTextViewText(hourLabels[i],prayer);
-          card.setTextViewText(hourClocks[i],value==null?"--:--":value.optString("time","--:--"));
-          ink(card,look,hourLabels[i],on?fill:mainLight,on?fill:mainDark);
-          ink(card,look,hourClocks[i],on?fill:mainLight,on?fill:mainDark);
-          card.setInt(hourCells[i],"setBackgroundResource",on?ACTIVE_CELLS[i]
-              :look.pick(CELL_LINES[i][0],CELL_LINES[i][1],CELL_LINES[i][2]));
-        }
-        setCountdown(card,R.id.widget_ring_premium_countdown,nextAt,now);
-        card.setOnClickPendingIntent(R.id.widget_ring_premium_root,launchAction(context,41024));
-        return card;
-      });
+      // Clearly wider than tall: the six prayers stand as a list left of
+      // the dial (owner: "list at the bottom or on the left").
+      updateSized(manager,premiumRing,size->dialCard(context,look,props,size,
+          size!=null&&size.getWidth()>=size.getHeight()*WidgetTypeScale.PREMIUM_WIDE_RATIO,
+          prepared[1],41024));
       count+=premiumRing.length;
+    }
+    // The home dial with the six prayers listed on its left (owner, 02.12.2026).
+    int[] dialList=widgetIds[12];
+    if(dialList.length>0&&dirty[12]&&isCurrentGeneration(generation)){
+      updateSized(manager,dialList,size->dialCard(context,look,props,size,true,prepared[1],41031));
+      count+=dialList.length;
     }
 
 
@@ -1118,6 +1061,118 @@ public final class WidgetBoundaryScheduler {
   private static final float PREMIUM_CHROME_X=20f,PREMIUM_CHROME_Y=118f;
   /** Launcher sizes may round; keep the ring stroke off the stage edge. */
   private static final float RING_SAFETY_DP=3f;
+
+
+  private static final int[] DIAL_GAPS={R.id.widget_ring_premium_gap_0,R.id.widget_ring_premium_gap_1,
+    R.id.widget_ring_premium_gap_2,R.id.widget_ring_premium_gap_3,R.id.widget_ring_premium_gap_4};
+  private static final int[] DIAL_LABELS={R.id.widget_ring_premium_label_0,R.id.widget_ring_premium_label_1,
+    R.id.widget_ring_premium_label_2,R.id.widget_ring_premium_label_3,
+    R.id.widget_ring_premium_label_4,R.id.widget_ring_premium_label_5};
+  private static final int[] DIAL_CLOCKS={R.id.widget_ring_premium_clock_0,R.id.widget_ring_premium_clock_1,
+    R.id.widget_ring_premium_clock_2,R.id.widget_ring_premium_clock_3,
+    R.id.widget_ring_premium_clock_4,R.id.widget_ring_premium_clock_5};
+  private static final int[] DIAL_CELLS={R.id.widget_ring_premium_cell_0,R.id.widget_ring_premium_cell_1,
+    R.id.widget_ring_premium_cell_2,R.id.widget_ring_premium_cell_3,
+    R.id.widget_ring_premium_cell_4,R.id.widget_ring_premium_cell_5};
+  private static final int[] DIAL_ICONS={R.id.widget_ring_premium_icon_0,R.id.widget_ring_premium_icon_1,
+    R.id.widget_ring_premium_icon_2,R.id.widget_ring_premium_icon_3,
+    R.id.widget_ring_premium_icon_4,R.id.widget_ring_premium_icon_5};
+  /** Before a launcher reports a size: the listed dial's 4×3 target. */
+  private static final SizeF DIAL_LIST_NOMINAL=new SizeF(330f,250f);
+
+  /** The dial's art follows the card's theme (the home dial's navy or ivory medallion). */
+  static boolean darkDial(Context context){return !look(context).light;}
+
+  /**
+   * The home dial as a card: the 4×4 (six prayers below) or, {@code listed},
+   * the six prayers as column boxes left of the dial (the "Vakit Çemberi
+   * Listeli" widget and the widened 4×4). The centre is the home dial's:
+   * minaret, gold dates, ornament, blue "… Kalan", countdown, orange
+   * "Kerahet Vakti" while it lasts, ornament and the district behind a pin.
+   */
+  private static RemoteViews dialCard(Context context,Look look,JSONObject props,SizeF size,
+      boolean listed,Bitmap art,int requestCode)throws JSONException{
+    boolean ready=props.optBoolean("ready",false);
+    String city=props.optString("city","Konum seçilmedi");
+    String next=props.optString("nextName","");
+    long nextAt=ready?props.optLong("nextAt",0):0;
+    boolean nextInCurrentDay=ready&&props.optString("dateISO","").equals(isoDate(nextAt));
+    boolean kerahat=ready&&props.optBoolean("kerahat",false);
+    JSONArray times=ready?props.getJSONArray("times"):new JSONArray();
+    String[] dates=dateLines(props,ready);
+    long now=System.currentTimeMillis();
+    RemoteViews card=new RemoteViews(context.getPackageName(),listed
+        ?look.pick(R.layout.widget_ring_premium_wide_light,R.layout.widget_ring_premium_wide,
+            R.layout.widget_ring_premium_wide_auto)
+        :look.pick(R.layout.widget_ring_premium_light,R.layout.widget_ring_premium,
+            R.layout.widget_ring_premium_auto));
+    SizeF listSize=size==null?DIAL_LIST_NOMINAL:size;
+    float side=listed?squareSide(card,R.id.widget_ring_premium_frame,
+            WidgetTypeScale.premiumWideSide(listSize)-RING_SAFETY_DP)
+        :squareRingFrame(card,R.id.widget_ring_premium_frame,size,
+            PREMIUM_CHROME_X,PREMIUM_CHROME_Y);
+    if(art!=null)card.setImageViewBitmap(R.id.widget_ring_premium_art,art);
+    String title=ready?remainingTitle(next):"Takvim";
+    String place=ready?city:"Takvim bekleniyor";
+    WidgetTypeScale.DialType type=WidgetTypeScale.dial(context,side,kerahat,dates[0],dates[1],title,place);
+    boolean dated=!(dates[0].isEmpty()&&dates[1].isEmpty());
+    card.setViewVisibility(R.id.widget_ring_premium_dates,dated?View.VISIBLE:View.INVISIBLE);
+    card.setTextViewText(R.id.widget_ring_premium_hijri,dates[0]);
+    card.setTextViewText(R.id.widget_ring_premium_civil,dates[1]);
+    card.setTextViewTextSize(R.id.widget_ring_premium_hijri,TypedValue.COMPLEX_UNIT_PX,type.date);
+    card.setTextViewTextSize(R.id.widget_ring_premium_civil,TypedValue.COMPLEX_UNIT_PX,type.date);
+    card.setTextViewText(R.id.widget_ring_premium_next,title);
+    card.setTextViewTextSize(R.id.widget_ring_premium_next,TypedValue.COMPLEX_UNIT_PX,type.title);
+    // "Kerahet Vakti" takes its line from the gaps' extra room.
+    card.setViewVisibility(R.id.widget_ring_premium_kerahet,kerahat?View.VISIBLE:View.GONE);
+    for(int gap:DIAL_GAPS)card.setViewVisibility(gap,kerahat?View.GONE:View.VISIBLE);
+    card.setTextViewTextSize(R.id.widget_ring_premium_kerahet,TypedValue.COMPLEX_UNIT_PX,type.kerahet);
+    card.setTextViewText(R.id.widget_ring_premium_city,place);
+    card.setTextViewTextSize(R.id.widget_ring_premium_city,TypedValue.COMPLEX_UNIT_PX,type.city);
+    if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
+      // The pin as tall as the district's letters.
+      card.setViewLayoutWidth(R.id.widget_ring_premium_pin,type.pin,TypedValue.COMPLEX_UNIT_DIP);
+      card.setViewLayoutHeight(R.id.widget_ring_premium_pin,type.pin,TypedValue.COMPLEX_UNIT_DIP);
+    }
+    // Six prayers in the dial's colours: each cell outlined in its own
+    // colour, the current prayer filled with it (prayerBadgeInk text).
+    int mainLight=Color.parseColor("#152C3D"),mainDark=Color.parseColor("#F2F7FB");
+    int current=ready?currentIndex(times,nextInCurrentDay,next):-1;
+    String[] names=stripNames(times),clocks=stripClocks(times);
+    if(listed){
+      float[] list=WidgetTypeScale.dialList(context,listSize,names,clocks);
+      for(int i=0;i<6;i++){
+        card.setTextViewTextSize(DIAL_LABELS[i],TypedValue.COMPLEX_UNIT_PX,list[0]);
+        card.setTextViewTextSize(DIAL_CLOCKS[i],TypedValue.COMPLEX_UNIT_PX,list[1]);
+        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
+          // Icons as tall as the names.
+          card.setViewLayoutWidth(DIAL_ICONS[i],list[0],TypedValue.COMPLEX_UNIT_PX);
+          card.setViewLayoutHeight(DIAL_ICONS[i],list[0],TypedValue.COMPLEX_UNIT_PX);
+        }
+        boolean on=i==current;
+        int onInk=Color.parseColor(PRAYER_FILL_INK[i]);
+        tint(card,look,DIAL_ICONS[i],on?onInk:Color.parseColor(PRAYER_ACCENT_LIGHT[i]),
+            on?onInk:Color.parseColor(PRAYER_ACCENT_DARK[i]));
+      }
+    }else{
+      // The six names below the dial: one size, fitted to this card.
+      float labelSize=WidgetTypeScale.premium(context,size,names);
+      for(int label:DIAL_LABELS)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,labelSize);
+    }
+    for(int i=0;i<6;i++){
+      boolean on=i==current;
+      int fill=Color.parseColor(PRAYER_FILL_INK[i]);
+      card.setTextViewText(DIAL_LABELS[i],names[i]);
+      card.setTextViewText(DIAL_CLOCKS[i],clocks[i]);
+      ink(card,look,DIAL_LABELS[i],on?fill:mainLight,on?fill:mainDark);
+      ink(card,look,DIAL_CLOCKS[i],on?fill:mainLight,on?fill:mainDark);
+      card.setInt(DIAL_CELLS[i],"setBackgroundResource",on?ACTIVE_CELLS[i]
+          :look.pick(CELL_LINES[i][0],CELL_LINES[i][1],CELL_LINES[i][2]));
+    }
+    setCountdown(card,R.id.widget_ring_premium_countdown,nextAt,now);
+    card.setOnClickPendingIntent(R.id.widget_ring_premium_root,launchAction(context,requestCode));
+    return card;
+  }
 
   private interface SizedCard{RemoteViews build(SizeF size)throws JSONException;}
 
@@ -1650,6 +1705,8 @@ public final class WidgetBoundaryScheduler {
     result.put("installedSquareRing",counts[8]);
     result.put("installedRow",counts[9]);
     result.put("installedColumn",counts[10]);
+    result.put("installedWide",counts[11]);
+    result.put("installedDialList",counts[12]);
     Look appearance=look(context);
     result.put("widgetTheme",appearance.auto?"auto":(appearance.light?"light":"dark"));
     long last=local.getLong("lastAppliedAt",0);

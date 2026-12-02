@@ -195,7 +195,10 @@ assert.match(scheduler,/nextInCurrentDay\?label\.equals\(next\):i==5/,
 assert.match(scheduler,/BRAND_VERSION=6;/);
 assert.match(pipe,/dirty\[8\]&&installed\[8\]\.length>0/);
 assert.match(pipe,/PrayerRingBitmapRenderer\.render\(times,now,PrayerRingBitmapRenderer\.SMALL\)/);
-assert.match(pipe,/PrayerRingBitmapRenderer\.renderDial\(app,times,now,PrayerRingBitmapRenderer\.LARGE\)/);
+assert.match(pipe,/\(dirty\[6\]&&installed\[6\]\.length>0\)\|\|\(dirty\[12\]&&installed\[12\]\.length>0\)/,
+  'the 4×4 and the listed dial share one dial bitmap');
+assert.match(pipe,/PrayerRingBitmapRenderer\.renderDial\(app,times,\s*snapshot\.optJSONArray\("kerahatWindows"\),now,PrayerRingBitmapRenderer\.LARGE,\s*WidgetBoundaryScheduler\.darkDial\(app\)\)/,
+  'the dial is drawn with the day\'s kerahet windows in the card\'s theme');
 const ring=read(p+'PrayerRingBitmapRenderer.java');
 // Widget Design 12 — owner (29.11.2026): the 4×4 is the home dial. Its art
 // keeps core's dial geometry (band 106.5…171.5, badges at a quarter of the
@@ -290,7 +293,8 @@ for(const name of ['widget_ring_mini','widget_ring_square','widget_ring_premium'
   assert.match(element(xml,'widget_ring_'+short+'_stage'),/android:layout_weight="1"/);
   assert.ok(xml.includes('<FrameLayout android:id="@+id/widget_ring_'+short+'_frame"'),name+' frame');
   assert.ok(scheduler.includes('squareRingFrame(card,R.id.widget_ring_'+short+'_frame'),name+' sizing');
-  assert.ok((xml.match(/android:layout_weight="0\.\d+" android:text=""\/>/g)??[]).length>=4,
+  // Weights are fractions of the frame, or units of the 360-unit dial (premium).
+  assert.ok((xml.match(/android:layout_weight="\d*\.?\d+" android:text=""\/>/g)??[]).length>=4,
     name+' needs proportional horizontal and vertical spacers around the centre text');
 }
 assert.match(ring,/sector\(canvas,pen,ring,0,boundaries\[0\],COLORS\[5\]/);
@@ -567,17 +571,20 @@ for(const suffix of ['','_light']){
   alike(dateRows,'column dates');
   assert.equal(cdates.children.filter(n=>attr(n,'background')==='@drawable/widget_rule_'+(suffix?'light':'dark')).length,2,
     'two fading rules part Hijri, Gregorian and weekday');
-  // Boxes: icon and clock start on one line, the name after the icon, and
-  // three equal spacers make the room above, between and below equal.
+  // Boxes (owner, 02.12.2026): the icon and name centred as one group over
+  // the centred clock, never pushed to a side; three equal spacers make the
+  // room above, between and below equal.
   for(let i=0;i<6;i++){
     const box=byId(col,'widget_col_cell_'+i);
     const spacers=box.children.filter(n=>!attr(n,'id')&&n.tag==='TextView');
     assert.equal(spacers.length,3,'three equal spacers in box '+i);
     spacers.forEach(n=>assert.equal(weight(n),1));
     const nameRow=box.children.find(n=>n.tag==='LinearLayout');
-    assert.equal(attr(nameRow,'gravity'),'start|center_vertical','icon starts the box');
+    assert.equal(attr(nameRow,'gravity'),'center','icon and name centred as one group');
+    assert.equal(attr(nameRow,'layout_width'),'match_parent');
     const clock=byId(col,'widget_col_time_'+i),name=byId(col,'widget_col_label_'+i);
-    assert.equal(attr(clock,'gravity'),'start','the clock starts where the icon starts');
+    assert.equal(attr(clock,'gravity'),'center','the clock centred under the name');
+    assert.equal(attr(clock,'layout_width'),'match_parent');
     for(const t of [clock,name]){
       assert.equal(attr(t,'layout_height'),'wrap_content');
       assert.equal(attr(t,'autoSizeTextType'),undefined,'fitted by the scheduler');
@@ -683,9 +690,9 @@ for(const pattern of [
   /for\(int text:COL_BOX_TEXTS\)card\.setTextViewTextSize\(text,TypedValue\.COMPLEX_UNIT_PX,type\.box\)/,
   /card\.setViewVisibility\(R\.id\.widget_col_kerahet,data\.kerahat\?View\.VISIBLE:View\.GONE\)/,
   /R\.drawable\.widget_box_kerahet_light,R\.drawable\.widget_box_kerahet_dark,\s*R\.drawable\.widget_box_kerahet_auto/,
-  /dated\+"\|"\+city\+"\|"\+kerahat\}/,
+  /dated\+"\|"\+city\+"\|"\+kerahat,city\+"\|"/,
   /float labelSize=WidgetTypeScale\.strip\(context,size,stripNames\(times\)\);\s*for\(int label:labels\)card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,labelSize\)/,
-  /float labelSize=WidgetTypeScale\.premium\(context,size,stripNames\(times\)\);\s*for\(int label:hourLabels\)\s*card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,labelSize\)/,
+  /float labelSize=WidgetTypeScale\.premium\(context,size,names\);\s*for\(int label:DIAL_LABELS\)card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,labelSize\)/,
   /ROW_INFO_LINES=\{R\.id\.widget_row_city,R\.id\.widget_row_hijri,\s*R\.id\.widget_row_date\}/,
   /COL_BOX_TEXTS=\{R\.id\.widget_col_next,R\.id\.widget_col_kalan,\s*R\.id\.widget_col_kerahet\}/,
   /WidgetTypeScale\.row\(context,size,data\.labels,data\.title,\s*place,data\.hijriFull,data\.civilFull\)/,
@@ -786,29 +793,49 @@ for(const provider of ['PrayerDayWidgetProvider','PrayerFocusWidgetProvider'])
   assert.match(read(p+provider+'.java'),/onAppWidgetOptionsChanged/,provider+' refits on resize');
 assert.match(scale,/return fit\(context,flex\*HEADER_DATES\/\(HEADER_DATES\+HEADER_CITY\),height\/2f,8f,14f,true,dates\);/);
 assert.equal(headerDates,12,'three date headers in both themes');
-// The 4×4 dial carries its dates in the centre (owner, 29.11.2026): the mark
-// alone on top; gold dates, blue title and countdown, orange kerahet and the
-// grey district stacked inside the inner rim, each fitted by
-// WidgetTypeScale.dial to the rim's chord at that line.
+// The 4×4 dial's centre is the home dial's (owner, 02.12.2026): the mark
+// alone on top; inside the medallion the minaret, the gold dates, a line ✦
+// line ornament, the blue "… Kalan" and countdown (in the widgets' one
+// system face, owner's Widget Design 10.0),
+// orange "Kerahet Vakti", a second ornament and the grey district behind a
+// gold pin. Weights are units of the 360-unit dial (WidgetTypeScale.DIAL_*):
+// with "Kerahet Vakti" hidden its 11 units go to the five gaps, so the
+// visible column always fills the frame and nothing else moves.
 const DIAL_LIGHT={...LIGHT,'#3CC8F5':'#0C76B4','#F2A54A':'#A64B0B'};
 for(const suffix of ['','_light']){
   const ink=hex=>suffix?DIAL_LIGHT[hex]:hex;
+  const theme=suffix?'light':'dark';
   const root=tree(read(p+'widget_ring_premium'+suffix+'.xml'));
   const [header]=root.children;
   assert.deepEqual(header.children.map(n=>n.tag),['ImageView'],'4×4 header: the mark alone');
-  const block=byId(root,'widget_ring_premium_dates'),column=block.parent;
-  assert.deepEqual(column.children.map(n=>attr(n,'id')??'spacer'),['spacer',
-    '@+id/widget_ring_premium_dates','@+id/widget_ring_premium_next',
-    '@+id/widget_ring_premium_countdown','@+id/widget_ring_premium_kerahet',
-    '@+id/widget_ring_premium_city','spacer'],'4×4 centre order');
-  const weights=column.children.map(weight);
-  [['DIAL_SPACER',0],['DIAL_DATES',1],['DIAL_TITLE',2],['DIAL_COUNTDOWN',3],
-    ['DIAL_KERAHET',4],['DIAL_CITY',5],['DIAL_SPACER',6]].forEach(([key,i])=>
-    near(weights[i],k(key),'4×4 centre weight '+key));
-  near(weights.reduce((a,b)=>a+b,0),1,'4×4 centre fills the frame');
+  const column=byId(root,'widget_ring_premium_centre');
+  const slots=column.children.map(n=>attr(n,'id')?attr(n,'id').replace('@+id/widget_ring_premium_',''):
+    n.tag==='ImageView'?'ornament':'gap');
+  assert.deepEqual(slots,['gap','minaret','gap','gap_0','dates','gap','gap_1','ornament','gap','gap_2',
+    'next','countdown','kerahet','gap','gap_3','ornament','gap','gap_4','place','gap'],'4×4 centre order');
+  const w=id=>weight(byId(root,'widget_ring_premium_'+id));
+  near(weight(column.children[0]),k('DIAL_TOP'),'centre top');
+  near(weight(column.children.at(-1)),k('DIAL_BOTTOM'),'centre bottom');
+  for(const [id,key] of [['minaret','DIAL_MINARET'],['dates','DIAL_DATES'],['next','DIAL_TITLE'],
+      ['countdown','DIAL_COUNTDOWN'],['kerahet','DIAL_KERAHET'],['place','DIAL_CITY']])
+    near(w(id),k(key),'centre '+id);
+  const gaps=column.children.filter(n=>!attr(n,'id')&&n.tag==='TextView').slice(1,-1);
+  assert.equal(gaps.length,5);gaps.forEach(n=>near(weight(n),k('DIAL_GAP'),'centre gap'));
+  const extras=[0,1,2,3,4].map(i=>w('gap_'+i));
+  extras.forEach(v=>near(v,k('DIAL_GAP_EXTRA'),'centre gap extra'));
+  near(extras.reduce((a,b)=>a+b,0),k('DIAL_KERAHET'),'"Kerahet Vakti" takes exactly the gaps\' extra room');
+  const ornaments=column.children.filter(n=>n.tag==='ImageView'&&!attr(n,'id'));
+  ornaments.forEach(n=>{near(weight(n),k('DIAL_ORNAMENT'),'ornament');
+    assert.equal(attr(n,'src'),'@drawable/widget_ornament_'+theme);});
+  assert.equal(attr(byId(root,'widget_ring_premium_minaret'),'src'),'@drawable/widget_minaret_'+theme);
+  assert.equal(attr(byId(root,'widget_ring_premium_pin'),'src'),'@drawable/widget_pin_'+theme);
+  const visible=column.children.filter(n=>attr(n,'visibility')!=='gone').map(weight);
+  near(visible.reduce((a,b)=>a+b,0),360,'the centre fills the 360-unit dial');
+  near(visible.reduce((a,b)=>a+b,0)-5*k('DIAL_GAP_EXTRA')+k('DIAL_KERAHET'),360,'and so with "Kerahet Vakti"');
   const sides=column.parent.children.map(weight);
   near(sides[0],k('DIAL_SIDE'),'4×4 centre margin');near(sides[1],k('DIAL_COLUMN'),'4×4 centre column');
-  const [hijri,civil]=block.children;
+  near(sides[0]+sides[1]+sides[2],360,'the centre spans the dial');
+  const [hijri,civil]=byId(root,'widget_ring_premium_dates').children;
   for(const [node,hex,bold] of [[hijri,'#F4D392',true],[civil,'#F4D392',true],
       [byId(root,'widget_ring_premium_next'),'#3CC8F5',true],
       [byId(root,'widget_ring_premium_kerahet'),'#F2A54A',true],
@@ -820,14 +847,38 @@ for(const suffix of ['','_light']){
   }
   assert.equal(attr(byId(root,'widget_ring_premium_kerahet'),'visibility'),'gone');
 }
+// The medallion art is generated from the app's own minaret and is current.
+{
+  const {medallionDrawables}=await import(new URL('./build-widget-medallion.mjs',import.meta.url).href);
+  for(const [name,content] of Object.entries(medallionDrawables())){
+    assert.equal(read(p+name),content,name+' is stale: run node scripts/build-widget-medallion.mjs');
+    assert.ok(plugin.includes("'"+name+"'"),'CNG copies '+name);
+  }
+}
+// The dial art draws the home dial's layers.
 for(const pattern of [
-  /WidgetTypeScale\.DialType type=WidgetTypeScale\.dial\(context,side,dates\[0\],dates\[1\],title,place\);/,
+  /canvas\.rotate\(turn,mid,mid\)/,
+  /new LinearGradient\(\s*box\.left\+\.12f\*box\.width\(\),box\.top\+\.05f\*box\.height\(\)/,
+  /strength=\.12f\+\.5f\*boost/,
+  /blend\(COLORS\[sector\],0xFFE9D09B,\.54f\)/,
+  /dialArc\(canvas,mid,u,a,b,161f,pen\)/,
+  /dialArc\(canvas,mid,u,a,b,102\.5f,pen\)/,
+  /canvas\.drawCircle\(mid,mid,108f\*k,medallion\)/,
+  /for\(int i=0;i<36;i\+\+\)/,
+])assert.match(ring,pattern);
+assert.match(ring,/KERAHAT_APPROACH_SECONDS=20\*60/);
+assert.match(read('packages/core/src/prayerWheelPresentation.ts'),/KERAHAT_APPROACH_SECONDS=20\*60/);
+for(const pattern of [
+  /WidgetTypeScale\.DialType type=WidgetTypeScale\.dial\(context,side,kerahat,dates\[0\],dates\[1\],title,place\);/,
+  /for\(int gap:DIAL_GAPS\)card\.setViewVisibility\(gap,kerahat\?View\.GONE:View\.VISIBLE\);/,
   /card\.setViewVisibility\(R\.id\.widget_ring_premium_kerahet,kerahat\?View\.VISIBLE:View\.GONE\);/,
   /String title=ready\?remainingTitle\(next\):"Takvim";/,
   /:look\.pick\(CELL_LINES\[i\]\[0\],CELL_LINES\[i\]\[1\],CELL_LINES\[i\]\[2\]\)\);\s*\}\s*setCountdown\(card,R\.id\.widget_ring_premium_countdown/,
 ])assert.match(scheduler,pattern);
 assert.match(scheduler,/city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+turn\+"\|"\+kerahat,next,/,
   '4×4 repaints when kerahet starts or ends');
+assert.match(scheduler,/dated\+"\|"\+city\+"\|"\+kerahat,city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+turn\+"\|"\+kerahat\};/,
+  'the listed dial turns and repaints like the 4×4');
 // Widget Design 11.3 — owner (29.11.2026): the listed prayers wear the dial's
 // colours (outline and icon in the prayer colour, the current one filled
 // with text in its own tint), and kerahet turns the countdown box or chip
@@ -914,20 +965,29 @@ for(const pattern of [
   /updateSized\(manager,wide,size->/,
 ])assert.match(scheduler,pattern);
 assert.match(scale,/float place=Math\.min\(prayer,/,'2×1 district never outgrows the prayer');
-// Widget Design 12.2 — the 4×4 widened (owner: "list at the bottom or on the
-// left, both scalable"): clearly wider than tall, the six prayers stand as a
-// list left of the same dial; the centre is the 4×4's, id for id.
+// Widget Design 12.2 — the home dial with the prayers listed on its left
+// (owner, 02.12.2026): the "Vakit Çemberi Listeli" widget, and the 4×4 once
+// clearly wider than tall. The dial frame is the 4×4's, id for id; the list
+// is the mark over six column boxes: icon and name centred over the centred
+// clock, as large as the box allows.
 for(const suffix of ['','_light']){
   const square=tree(read(p+'widget_ring_premium'+suffix+'.xml'));
   const wideDial=tree(read(p+'widget_ring_premium_wide'+suffix+'.xml'));
   const frameIds=root=>[...walk(byId(root,'widget_ring_premium_frame'))].map(n=>n.tag+(attr(n,'id')??''));
-  assert.deepEqual(frameIds(wideDial),frameIds(square),'widened dial keeps the 4×4 centre');
+  assert.deepEqual(frameIds(wideDial),frameIds(square),'the listed dial keeps the 4×4 centre');
   for(let i=0;i<6;i++){
     const cell=byId(wideDial,'widget_ring_premium_cell_'+i);
-    assert.equal(attr(cell,'orientation'),'horizontal');
-    assert.deepEqual(cell.children.map(n=>attr(n,'id')),
-      ['@+id/widget_ring_premium_label_'+i,'@+id/widget_ring_premium_clock_'+i]);
-    for(const n of cell.children){
+    assert.equal(attr(cell,'orientation'),'vertical');
+    const spacers=cell.children.filter(n=>!attr(n,'id')&&n.tag==='TextView');
+    assert.equal(spacers.length,3,'three equal spacers in list box '+i);
+    spacers.forEach(n=>assert.equal(weight(n),1));
+    const nameRow=cell.children.find(n=>n.tag==='LinearLayout');
+    assert.equal(attr(nameRow,'gravity'),'center','icon and name centred as one group');
+    assert.deepEqual(nameRow.children.map(n=>attr(n,'id')),
+      ['@+id/widget_ring_premium_icon_'+i,'@+id/widget_ring_premium_label_'+i]);
+    const clock=byId(wideDial,'widget_ring_premium_clock_'+i);
+    assert.equal(attr(clock,'gravity'),'center','the clock centred under the name');
+    for(const n of [clock,byId(wideDial,'widget_ring_premium_label_'+i)]){
       assert.equal(attr(n,'autoSizeTextType'),undefined,'list texts take the fitted size');
       assert.equal(attr(n,'textColor'),suffix?'#163045':'#F1F7F8');
       fittedViews++;
@@ -935,25 +995,32 @@ for(const suffix of ['','_light']){
   }
   if(suffix)continue;
   const [list,stage]=wideDial.children;
-  near(pad(wideDial,'Start'),k('PREMIUM_PAD'),'widened padding');
-  near(weight(list),k('PREMIUM_LIST'),'widened list weight');
-  near(weight(stage),1,'widened stage weight');
-  near(dp(stage,'layout_marginStart'),k('PREMIUM_LIST_GAP'),'widened stage gap');
-  const [mark,cells]=list.children;
-  near(dp(mark,'layout_height'),k('PREMIUM_LIST_MARK'),'widened mark');
-  near(dp(cells,'layout_marginTop'),k('PREMIUM_LIST_MARK_GAP'),'widened mark gap');
-  const cell=byId(wideDial,'widget_ring_premium_cell_1');
-  near(dp(cell,'layout_marginTop'),k('PREMIUM_LIST_CELL_GAP'),'widened cell gap');
-  near(pad(cell,'Start'),k('PREMIUM_LIST_PAD_X'),'widened cell inset');
-  near(pad(cell,'Top'),k('PREMIUM_LIST_PAD_Y'),'widened cell inset (top)');
-  near(dp(byId(wideDial,'widget_ring_premium_clock_1'),'layout_marginStart'),k('PREMIUM_LIST_CLOCK_GAP'),'widened clock gap');
+  near(pad(wideDial,'Start'),k('LIST_PAD'),'listed padding');
+  near(weight(list),k('LIST'),'list weight');
+  near(weight(stage),1,'dial stage weight');
+  near(dp(stage,'layout_marginStart'),k('LIST_GAP'),'dial stage gap');
+  const [mark,...boxes]=list.children;
+  near(weight(mark),k('LIST_MARK'),'list mark');
+  assert.equal(boxes.length,6);
+  boxes.forEach(box=>{near(weight(box),1,'list box');near(dp(box,'layout_marginTop'),k('LIST_CELL_GAP'),'list gap');
+    near(pad(box,'Start'),k('COL_CELL_PAD'),'list box padding');});
 }
 assert.ok(plugin.includes("'widget_ring_premium_wide.xml','widget_ring_premium_wide_light.xml'"),'CNG copies the widened dial');
+assert.match(scheduler,/updateSized\(manager,dialList,size->dialCard\(context,look,props,size,true,prepared\[1\],41031\)\)/,
+  'the listed dial widget always lists');
+assert.ok(plugin.includes("'widget_ring_list_info.xml'"),'CNG copies the listed dial info');
+{
+  const info=read(p+'widget_ring_list_info.xml');
+  assert.match(info,/android:targetCellWidth="4" android:targetCellHeight="3"/);
+  assert.match(info,/android:resizeMode="horizontal\|vertical"/);
+  assert.match(info,/@layout\/widget_ring_premium_wide_auto/);
+}
 assert.match(read(p+'widget_ring_premium_info.xml'),/minResizeHeight="180dp"/,'the 4×4 can be widened');
 for(const pattern of [
-  /boolean listed=size!=null&&\s*size\.getWidth\(\)>=size\.getHeight\(\)\*WidgetTypeScale\.PREMIUM_WIDE_RATIO;/,
-  /WidgetTypeScale\.premiumWideSide\(size\)-RING_SAFETY_DP/,
-  /for\(int clock:hourClocks\)card\.setTextViewTextSize\(clock,TypedValue\.COMPLEX_UNIT_PX,lineSize\);/,
+  /size!=null&&size\.getWidth\(\)>=size\.getHeight\(\)\*WidgetTypeScale\.PREMIUM_WIDE_RATIO,/,
+  /WidgetTypeScale\.premiumWideSide\(listSize\)-RING_SAFETY_DP/,
+  /float\[\] list=WidgetTypeScale\.dialList\(context,listSize,names,clocks\);/,
+  /card\.setTextViewTextSize\(DIAL_CLOCKS\[i\],TypedValue\.COMPLEX_UNIT_PX,list\[1\]\);/,
 ])assert.match(scheduler,pattern);
 console.log('Widget Design 11.2: '+fittedViews+' texts in row, column, strip, premium and daily groups take one '+
   'fitted size each; '+headerDates+' header date lines, the row calendar band at every width, column calendar leaf; '+

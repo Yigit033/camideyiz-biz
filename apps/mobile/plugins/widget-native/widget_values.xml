@@ -35,6 +35,7 @@
   <string name="widget_ring_premium_description">Büyük vakit çemberi, kalan süre ve altı vakit</string>
   <string name="widget_slim_prayer_description">Dar alanda dikey sıradaki vakit ve kalan süre</string>
   <string name="widget_next_wide_description">Sıradaki vakit, kalan süre, ilçe ve tarihler</string>
+  <string name="widget_ring_list_description">Ana sayfadaki vakit çemberi, solunda altı vakit</string>
   <string name="widget_ring_square_description">Merkezinde kalan süre olan kare vakit çemberi</string>
   <string name="widget_prayer_row_description">İlçe, tarihler, kalan süre ve altı vakit; 3×1 ile 6×1 arasında ölçeklenir</string>
   <string name="widget_prayer_column_description">Altı vakit dikey şeritte; uzadıkça kalan süre ve tarih eklenir</string>

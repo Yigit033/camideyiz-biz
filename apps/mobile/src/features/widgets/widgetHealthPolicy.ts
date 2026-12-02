@@ -20,6 +20,7 @@ export type HeadlessNativeHealth={
   installedCompact?:number;installedFocus?:number;installedStrip?:number;
   installedMiniRing?:number;installedPremiumRing?:number;installedSlim?:number;
   installedSquareRing?:number;installedRow?:number;installedColumn?:number;
+  installedWide?:number;installedDialList?:number;
   brandAssetVersion?:number;nativeRenderPending?:boolean;
 };
 
@@ -37,7 +38,7 @@ export function shouldSkipWidgetHeadlessRefresh(
      v.activeCityId!==v.nativeCityId)return false;
   const counts=[v.installedNext,v.installedDay,v.installedCompact,v.installedFocus,
     v.installedStrip,v.installedMiniRing,v.installedPremiumRing,v.installedSlim,
-    v.installedSquareRing,v.installedRow,v.installedColumn];
+    v.installedSquareRing,v.installedRow,v.installedColumn,v.installedWide,v.installedDialList];
   if(counts.some(n=>n!==undefined&&(!Number.isSafeInteger(n)||n<0))||
      counts.reduce<number>((sum,n)=>sum+(n??0),0)<1)return false;
   const source=v.calendarSourceAt,updated=v.lastSyncAt,end=v.calendarEndsAt;

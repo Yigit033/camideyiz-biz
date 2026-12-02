@@ -255,9 +255,15 @@ test('widget kerahet follows the home-screen rule and adds on-time boundaries',(
   assert.equal(sunset.snapshot.nextName,'Akşam');
   assert.equal(sunset.snapshot.nextAt,prayerInstant('2026-11-14','17:54'));
   assert.equal(entries.length,plain.length+6,'three extra edges per remaining day');
+  // The dial marks the same three windows the home screen draws.
+  const at=(clock:string)=>{const [h,m]=clock.split(':').map(Number);return h*3600+m*60;};
+  assert.deepEqual(sunset.snapshot.kerahatWindows,[
+    [at('07:43'),at('08:28')],[at('12:23'),at('12:53')],[at('17:09'),at('17:54')],
+  ]);
+  assert.ok(plain.every(e=>e.snapshot.kerahatWindows.length===0),'no settings: no marks');
   const hidden=buildPrayerWidgetTimeline([base,next],now,160,{...settings,mode:'hidden'});
   assert.equal(hidden.length,plain.length);
-  assert.ok(hidden.every(e=>!e.snapshot.kerahat));
+  assert.ok(hidden.every(e=>!e.snapshot.kerahat&&e.snapshot.kerahatWindows.length===0));
 });
 
 test('widget carries the published Hijri date of the current day only',()=>{

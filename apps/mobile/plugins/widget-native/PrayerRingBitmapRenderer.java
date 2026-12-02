@@ -7,6 +7,7 @@ import android.graphics.drawable.Drawable;
 import biz.camideyiz.app.R;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.LinearGradient;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
@@ -227,16 +228,26 @@ public final class PrayerRingBitmapRenderer {
   }
 
   // ---------------------------------------------------------------------
-  // The home dial as a widget (owner, 29.11.2026): the premium ring draws
-  // the app's dial: a wide band in the prayer colours, clock-and-name
-  // badges a quarter into the band, icons three quarters in, ivory
-  // separators, gold rims, the current prayer wider with a cream edge and
-  // the next prayer's badge outlined in white. The same geometry as
-  // PrayerWheel.tsx / core prayerDialBadge on a 360-unit canvas.
+  // The home dial as a widget (owner, 02.12.2026: "the same colours and the
+  // same shape as the dial on our home page"). PrayerWheel.tsx, layer by
+  // layer, on its 360-unit canvas: the soft lighting, the gold rims and the
+  // kerahet warning ring, the band in the prayer colours (each sector's own
+  // diagonal gradient, the next prayer glowing by urgency, the current one
+  // wider under a cream edge), hour ticks in their sector's colour, the inner
+  // disc, ivory separators, the kerahet marks on the band, icons and
+  // clock-and-name badges; then the stationary medallion (gradient disc, gold
+  // rings and 36 gold dots) and the inner kerahet marks over it. The dial
+  // turns so "now" sits at 12 o'clock, as the home dial does. The centre's
+  // minaret, texts and ornaments are the card's own views.
   // ---------------------------------------------------------------------
-  static final float DIAL_RADIUS=139f,DIAL_BAND=58f,DIAL_BAND_ACTIVE=63f;
+  static final float DIAL_RADIUS=139f,DIAL_BAND=58f,DIAL_BAND_ACTIVE=63f,DIAL_TRACK=65f;
   static final float DIAL_BADGE_RADIUS=106.5f+.25f*65f,DIAL_ICON_RADIUS=106.5f+.75f*65f;
   static final float DIAL_ICON=24f;
+  /** centerMedallionLayout: the medallion is .585 of the dial, drawn in a
+   * 220-unit viewBox (outer ring 108, inner 104, dots at 101). */
+  static final float MEDALLION_FRACTION=.585f,MEDALLION_VIEWBOX=220f;
+  /** core KERAHAT_APPROACH_SECONDS. */
+  static final int KERAHAT_APPROACH_SECONDS=20*60;
   private static final String[] NAMES={"İmsak","Güneş","Öğle","İkindi","Akşam","Yatsı"};
   /** core prayerBadgeInk for each prayer colour. */
   private static final int[] BADGE_INK={
@@ -246,8 +257,50 @@ public final class PrayerRingBitmapRenderer {
       R.drawable.widget_ic_ogle,R.drawable.widget_ic_ikindi,R.drawable.widget_ic_aksam,
       R.drawable.widget_ic_yatsi};
 
-  public static synchronized Bitmap renderDial(Context context,JSONArray times,long nowMs,int size)
-      throws JSONException{
+  /** blendHex of PrayerWheel: a toward b by t. */
+  private static int blend(int a,int b,float t){
+    int r=Math.round(((a>>16)&0xFF)*(1-t)+((b>>16)&0xFF)*t);
+    int g=Math.round(((a>>8)&0xFF)*(1-t)+((b>>8)&0xFF)*t);
+    int bl=Math.round((a&0xFF)*(1-t)+(b&0xFF)*t);
+    return 0xFF000000|(r<<16)|(g<<8)|bl;
+  }
+  private static int opacity(int color,float value){return alpha(color,Math.round(value*255));}
+  /** A dial arc (degrees clockwise from 12 o'clock) on a circle of radius r. */
+  private static void dialArc(Canvas canvas,float mid,float u,float from,float to,float r,
+      Paint pen){
+    if(to<=from)return;
+    RectF ring=new RectF(mid-r*u,mid-r*u,mid+r*u,mid+r*u);
+    canvas.drawArc(ring,from-90f,to-from,false,pen);
+  }
+  private static float px(float mid,float u,float degrees,float r){
+    return mid+r*u*(float)Math.sin(Math.toRadians(degrees));
+  }
+  private static float py(float mid,float u,float degrees,float r){
+    return mid-r*u*(float)Math.cos(Math.toRadians(degrees));
+  }
+  /** Bounding box of the arc's centre line, as SVG measures a stroked path
+   * for its objectBoundingBox gradient. */
+  private static RectF arcBounds(float mid,float u,float from,float to,float r){
+    RectF box=new RectF(px(mid,u,from,r),py(mid,u,from,r),px(mid,u,from,r),py(mid,u,from,r));
+    box.union(px(mid,u,to,r),py(mid,u,to,r));
+    for(int k=(int)Math.ceil(from/90f);k*90f<to;k++)
+      box.union(px(mid,u,k*90f,r),py(mid,u,k*90f,r));
+    return box;
+  }
+
+  /** Clock seconds → dial degrees: İmsak at 0, one turn per day. */
+  private static float dialAngle(int seconds,int imsakSeconds){
+    return ((seconds-imsakSeconds)%86400+86400)%86400/240f;
+  }
+  private static int istanbulSeconds(long millis){
+    java.util.Calendar clock=java.util.Calendar.getInstance(TimeZone.getTimeZone("Europe/Istanbul"));
+    clock.setTimeInMillis(millis);
+    return clock.get(java.util.Calendar.HOUR_OF_DAY)*3600+clock.get(java.util.Calendar.MINUTE)*60+
+        clock.get(java.util.Calendar.SECOND);
+  }
+
+  public static synchronized Bitmap renderDial(Context context,JSONArray times,JSONArray kerahat,
+      long nowMs,int size,boolean dark)throws JSONException{
     if(size!=SMALL&&size!=LARGE)throw new IllegalArgumentException("Invalid ring size");
     int[] boundaries=new int[6];
     boolean ready=times!=null&&times.length()==6;
@@ -259,82 +312,169 @@ public final class PrayerRingBitmapRenderer {
         boundaries[i]=minute;previous=minute;
       }
     }
-    int minuteNow=localMinute(nowMs),current=5,next=0;
+    // The dial turns once a minute: the second hand would only churn bitmaps.
+    int nowSeconds=istanbulSeconds(nowMs)/60*60;
+    int current=5,next=0;
     if(ready){
-      for(int i=0;i<6;i++)if(minuteNow>=boundaries[i])current=i;
+      for(int i=0;i<6;i++)if(nowSeconds>=boundaries[i]*60)current=i;
       next=(current+1)%6;
     }
-    String key="dial|"+size+"|"+ready+"|"+current+"|"+minuteNow+"|"+Arrays.toString(boundaries);
-    Bitmap cached=CACHE.get(key);
+    // Kerahet windows [start, end) and their state now (core kerahatRingWindows).
+    int windows=kerahat==null?0:Math.min(kerahat.length(),6);
+    int[][] window=new int[windows][];
+    int[] state=new int[windows];          // 0 inactive, 1 approaching, 2 active
+    boolean active=false,approaching=false;
+    for(int w=0;w<windows;w++){
+      JSONArray pair=kerahat.getJSONArray(w);
+      window[w]=new int[]{pair.getInt(0),pair.getInt(1)};
+      boolean inside=nowSeconds>=window[w][0]&&nowSeconds<window[w][1];
+      boolean soon=!inside&&nowSeconds<window[w][0]&&window[w][0]-nowSeconds<=KERAHAT_APPROACH_SECONDS;
+      state[w]=inside?2:soon?1:0;
+      active|=inside;approaching|=soon;
+    }
+    StringBuilder key=new StringBuilder("dial|").append(size).append('|').append(dark).append('|')
+        .append(ready).append('|').append(nowSeconds).append('|').append(Arrays.toString(boundaries));
+    for(int[] pair:window)key.append('|').append(pair[0]).append('-').append(pair[1]);
+    Bitmap cached=CACHE.get(key.toString());
     if(cached!=null&&!cached.isRecycled()){cacheHits++;lastBitmapMs=0;return cached;}
     cacheMisses++;
     long renderAt=SystemClock.elapsedRealtime();
     Bitmap bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
     Canvas canvas=new Canvas(bitmap);
     float u=size/360f,mid=size*.5f;
+    int rim=dark?0xFFECD19B:0xFFC39B55;
+    int gold=dark?0xFFD8BF8D:0xFFA88A5C;
+    Integer warning=active?Integer.valueOf(0xFF9B3546):approaching?Integer.valueOf(0xFFC78A38):null;
+
+    // DialLighting: a soft cyan (ivory: gold) glow and a warm highlight.
+    Paint glow=new Paint(Paint.ANTI_ALIAS_FLAG);
+    glow.setShader(new RadialGradient(mid,mid,169.2f*u*1.08f,
+        dark?new int[]{0x291A93D0,0x17135074,0x00000000}:new int[]{0x24D2B679,0x126DB29D,0x00FFFFFF},
+        new float[]{0f,.5f,1f},Shader.TileMode.CLAMP));
+    canvas.drawCircle(mid,mid,169.2f*u*1.08f,glow);
+    glow.setShader(new RadialGradient(135f*u,115.2f*u,75.6f*u*1.1f,
+        dark?new int[]{0x24CFB16F,0x000E2234}:new int[]{0x1FD9B676,0x00FFFFFF},null,Shader.TileMode.CLAMP));
+    canvas.drawCircle(135f*u,115.2f*u,75.6f*u*1.1f,glow);
+
     Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
     pen.setStyle(Paint.Style.STROKE);
-    // Gold rims and civil-hour ticks outside the band.
-    pen.setStrokeWidth(.8f*u);pen.setColor(alpha(GOLD,140));
+    pen.setStrokeCap(Paint.Cap.BUTT);
+    // Rims: the kerahet warning glow, the outer rim (the warning colour while
+    // kerahet is near or on) and the inner hairline.
+    if(warning!=null){
+      pen.setColor(opacity(warning,active?.42f:.30f));pen.setStrokeWidth((active?9f:6f)*u);
+      canvas.drawCircle(mid,mid,173f*u,pen);
+    }
+    pen.setColor(warning!=null?warning:opacity(rim,.55f));
+    pen.setStrokeWidth((active?3.5f:approaching?2.6f:.8f)*u);
     canvas.drawCircle(mid,mid,176f*u,pen);
-    pen.setStrokeWidth(1f*u);pen.setColor(alpha(GOLD,92));
+    pen.setColor(opacity(rim,.36f));pen.setStrokeWidth(1f*u);
     canvas.drawCircle(mid,mid,169f*u,pen);
-    pen.setStrokeCap(Paint.Cap.ROUND);
-    for(int hour=0;hour<24;hour++){
-      boolean major=hour%3==0;
-      double a=Math.toRadians(angle(hour*60,minuteNow));
-      float from=(major?169.5f:171f)*u,to=(major?177f:175f)*u;
-      pen.setStrokeWidth((major?1.75f:1.05f)*u);
-      pen.setColor(alpha(GOLD,major?235:180));
-      canvas.drawLine(mid+(float)Math.cos(a)*from,mid+(float)Math.sin(a)*from,
-          mid+(float)Math.cos(a)*to,mid+(float)Math.sin(a)*to,pen);
-    }
-    RectF ring=new RectF(mid-DIAL_RADIUS*u,mid-DIAL_RADIUS*u,mid+DIAL_RADIUS*u,mid+DIAL_RADIUS*u);
-    if(!ready){
-      pen.setStrokeCap(Paint.Cap.BUTT);pen.setStrokeWidth(DIAL_BAND*u);pen.setColor(TRACK);
-      canvas.drawCircle(mid,mid,DIAL_RADIUS*u,pen);
-    }else{
-      int[] from=new int[7],to=new int[7],colour=new int[7];
-      // Yatsı crosses midnight: draw it as two arcs of one colour.
-      from[0]=0;to[0]=boundaries[0];colour[0]=5;
-      for(int i=0;i<5;i++){from[i+1]=boundaries[i];to[i+1]=boundaries[i+1];colour[i+1]=i;}
-      from[6]=boundaries[5];to[6]=1440;colour[6]=5;
-      for(int s=0;s<7;s++){
-        if(to[s]<=from[s])continue;
-        boolean active=colour[s]==current;
-        float band=(active?DIAL_BAND_ACTIVE:DIAL_BAND)*u;
-        float inner=DIAL_RADIUS*u-band/2,outer=DIAL_RADIUS*u+band/2;
-        int c=COLORS[colour[s]];
-        pen.setStrokeCap(Paint.Cap.BUTT);
-        pen.setShader(new RadialGradient(mid,mid,outer,
-            new int[]{shade(c,.8f),c,shade(c,1.14f)},
-            new float[]{inner/outer,DIAL_RADIUS*u/outer,1f},Shader.TileMode.CLAMP));
-        pen.setStrokeWidth(band);
-        canvas.drawArc(ring,angle(from[s],minuteNow),(to[s]-from[s])*.25f,false,pen);
+    // The band's track.
+    pen.setColor(dark?0xFF0D304C:0xFFE9E3D2);pen.setStrokeWidth(DIAL_TRACK*u);
+    canvas.drawCircle(mid,mid,DIAL_RADIUS*u,pen);
+
+    float[] from=new float[6],to=new float[6];
+    float turn=0f;
+    if(ready){
+      int imsak=boundaries[0]*60;
+      for(int i=0;i<6;i++){
+        from[i]=dialAngle(boundaries[i]*60,imsak);
+        to[i]=i<5?dialAngle(boundaries[i+1]*60,imsak):360f;
+      }
+      // "Now" at 12 o'clock: the whole dial turns back by now's angle.
+      turn=-dialAngle(nowSeconds,imsak);
+      canvas.save();
+      canvas.rotate(turn,mid,mid);
+      int remaining=boundaries[next]*60-nowSeconds;
+      if(remaining<=0)remaining+=86400;
+      boolean normal=remaining>45*60;
+      float boost=normal?.12f:remaining>15*60?.45f:.8f;
+      float strength=.12f+.5f*boost;
+      for(int i=0;i<6;i++){
+        int c=COLORS[i];
+        if(i==next){
+          pen.setColor(opacity(warning!=null?warning:c,strength*.46f));
+          pen.setStrokeWidth((normal?80f:88f)*u);
+          dialArc(canvas,mid,u,from[i]+.6f,to[i]-.6f,DIAL_RADIUS,pen);
+          pen.setColor(opacity(warning!=null?warning:blend(c,0xFFFCECCB,.25f),strength));
+          pen.setStrokeWidth((normal?71f:77f)*u);
+          dialArc(canvas,mid,u,from[i]+.6f,to[i]-.6f,DIAL_RADIUS,pen);
+        }
+        RectF box=arcBounds(mid,u,from[i]+.9f,to[i]-.9f,DIAL_RADIUS);
+        int shadow=dark?0xFF061A2C:0xFF061B1C;
+        pen.setColor(0xFFFFFFFF);
+        pen.setShader(new LinearGradient(
+            box.left+.12f*box.width(),box.top+.05f*box.height(),
+            box.left+.92f*box.width(),box.top+.98f*box.height(),
+            new int[]{blend(c,0xFFFFFFFF,dark?.29f:.44f),c,blend(c,shadow,dark?.29f:.12f),
+                blend(c,shadow,dark?.48f:.26f)},
+            new float[]{0f,.28f,.72f,1f},Shader.TileMode.CLAMP));
+        pen.setStrokeWidth((i==current?DIAL_BAND_ACTIVE:DIAL_BAND)*u);
+        dialArc(canvas,mid,u,from[i]+.9f,to[i]-.9f,DIAL_RADIUS,pen);
         pen.setShader(null);
-        // Cream edge along the outside: bright on the current prayer.
-        RectF edge=new RectF(mid-169f*u,mid-169f*u,mid+169f*u,mid+169f*u);
-        pen.setStrokeWidth((active?4.3f:1.8f)*u);
-        pen.setColor(active?0xF0FFE9B7:0x5EF9F2DC);
-        canvas.drawArc(edge,angle(from[s],minuteNow)+.5f,(to[s]-from[s])*.25f-1f,false,pen);
+        pen.setColor(i==current?opacity(0xFFFFE9B7,.94f):opacity(0xFFF9F2DC,.37f));
+        pen.setStrokeWidth((i==current?4.3f:1.8f)*u);
+        dialArc(canvas,mid,u,from[i]+2f,to[i]-2f,169f,pen);
       }
-      // Separators at every published boundary.
-      pen.setStrokeWidth(2.7f*u);pen.setColor(0xDE071E2D);
-      for(int boundary:boundaries){
-        double a=Math.toRadians(angle(boundary,minuteNow));
-        canvas.drawLine(mid+(float)Math.cos(a)*108f*u,mid+(float)Math.sin(a)*108f*u,
-            mid+(float)Math.cos(a)*169f*u,mid+(float)Math.sin(a)*169f*u,pen);
+      // 24 civil-hour ticks, each in its own prayer's colour, only inside a
+      // sector (never on a separator).
+      for(int hour=0;hour<24;hour++){
+        float angle=dialAngle(hour*3600,imsak);
+        int sector=-1;
+        for(int i=0;i<6;i++)if(angle>from[i]+.8f&&angle<to[i]-.8f)sector=i;
+        if(sector<0)continue;
+        boolean major=hour%3==0;
+        pen.setColor(opacity(blend(COLORS[sector],0xFFE9D09B,.54f),major?.95f:.73f));
+        pen.setStrokeWidth((major?1.75f:1.05f)*u);
+        float r0=major?167f:170f,r1=major?177f:175f;
+        canvas.drawLine(px(mid,u,angle,r0),py(mid,u,angle,r0),px(mid,u,angle,r1),py(mid,u,angle,r1),pen);
       }
     }
-    // Inner gold rim around the centre text.
-    pen.setStrokeWidth(2.2f*u);pen.setColor(alpha(GOLD,180));
+    // The inner disc with its rim (the medallion lies over most of it).
+    Paint disc=new Paint(Paint.ANTI_ALIAS_FLAG);
+    disc.setShader(new RadialGradient(mid+(-106f+.46f*212f)*u,mid+(-106f+.40f*212f)*u,.72f*212f*u,
+        dark?new int[]{0xFF264F6B,0xFF081D2F}:new int[]{0xFFFFFFFF,0xFFFFF9EF},null,Shader.TileMode.CLAMP));
+    canvas.drawCircle(mid,mid,106f*u,disc);
+    pen.setColor(opacity(rim,.7f));pen.setStrokeWidth(2.2f*u);
     canvas.drawCircle(mid,mid,106f*u,pen);
     if(ready){
-      // Icons three quarters into the band, at each prayer's centre angle.
+      pen.setColor(opacity(dark?0xFF071E2D:0xFFFFF9EA,.87f));pen.setStrokeWidth(2.7f*u);
+      for(int i=0;i<6;i++)
+        canvas.drawLine(px(mid,u,from[i],108f),py(mid,u,from[i],108f),
+            px(mid,u,from[i],169f),py(mid,u,from[i],169f),pen);
+      // Kerahet marks on the band, clipped to each prayer's own sector.
+      for(int w=0;w<windows;w++){
+        float start=dialAngle(window[w][0],boundaries[0]*60),end=dialAngle(window[w][1],boundaries[0]*60);
+        if(end<=start)end+=360f;
+        float width=state[w]==2?14f:state[w]==1?12f:8.5f;
+        for(int i=0;i<6;i++){
+          float a=Math.max(start,from[i]),b=Math.min(end,to[i]);
+          if(b<=a+.02f)continue;
+          pen.setStrokeCap(Paint.Cap.BUTT);
+          pen.setColor(opacity(0xFF071E2D,.55f));pen.setStrokeWidth((width+3f)*u);
+          dialArc(canvas,mid,u,a,b,161f,pen);
+          if(state[w]!=0){
+            pen.setColor(opacity(state[w]==2?0xFF8E2639:0xFFB97032,state[w]==2?.48f:.34f));
+            pen.setStrokeWidth((state[w]==2?21f:18f)*u);
+            dialArc(canvas,mid,u,a,b,161f,pen);
+          }
+          pen.setColor(opacity(state[w]==2?0xFFB32E49:state[w]==1?0xFFE3A34E:0xFFA15B5E,
+              state[w]==0?.82f:1f));
+          pen.setStrokeWidth(width*u);
+          dialArc(canvas,mid,u,a,b,161f,pen);
+          if(state[w]==2){
+            pen.setColor(0xFFFFE2CA);pen.setStrokeWidth(2.2f*u);
+            dialArc(canvas,mid,u,a,b,158.5f,pen);
+          }
+        }
+      }
+      canvas.restore();
+      // Icons three quarters into the band at each prayer's centre angle and
+      // badges a quarter in at its start, both kept upright.
       for(int i=0;i<6;i++){
-        int start=boundaries[i],end=i<5?boundaries[i+1]:boundaries[0]+1440;
-        double a=Math.toRadians(angle(start,minuteNow)+(end-start)*.125f);
-        float cx=mid+(float)Math.cos(a)*DIAL_ICON_RADIUS*u,cy=mid+(float)Math.sin(a)*DIAL_ICON_RADIUS*u;
+        float angle=(from[i]+to[i])/2f+turn;
+        float cx=px(mid,u,angle,DIAL_ICON_RADIUS),cy=py(mid,u,angle,DIAL_ICON_RADIUS);
         Drawable icon=context.getDrawable(ICONS[i]);
         if(icon==null)continue;
         icon=icon.mutate();
@@ -344,21 +484,20 @@ public final class PrayerRingBitmapRenderer {
         icon.draw(canvas);
       }
       // Badges: one size for all six, from the closest pair of prayers.
-      int narrowest=1440;
-      for(int i=0;i<6;i++){
-        int length=(i<5?boundaries[i+1]:boundaries[0]+1440)-boundaries[i];
-        narrowest=Math.min(narrowest,length);
-      }
-      float chord=2f*DIAL_BADGE_RADIUS*(float)Math.sin(Math.toRadians(Math.min(narrowest*.25f,120f)/2f));
+      float narrowest=360f;
+      for(int i=0;i<6;i++)narrowest=Math.min(narrowest,to[i]-from[i]);
+      float chord=2f*DIAL_BADGE_RADIUS*(float)Math.sin(Math.toRadians(Math.min(narrowest,120f)/2f));
       float h=Math.max(22f,Math.min(29f,(chord-1f)/1.408f)),bw=h*1.32f,gap=h*.1f;
       float timeFont=h*.358f,nameFont=timeFont*.87f;
       Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);
       Paint text=new Paint(Paint.ANTI_ALIAS_FLAG);
       text.setTextAlign(Paint.Align.CENTER);
+      Typeface heavy=android.os.Build.VERSION.SDK_INT>=28
+          ?Typeface.create(Typeface.DEFAULT,900,false):Typeface.DEFAULT_BOLD;
       Typeface serif=Typeface.create(Typeface.SERIF,Typeface.BOLD);
       for(int i=0;i<6;i++){
-        double a=Math.toRadians(angle(boundaries[i],minuteNow));
-        float cx=mid+(float)Math.cos(a)*DIAL_BADGE_RADIUS*u,cy=mid+(float)Math.sin(a)*DIAL_BADGE_RADIUS*u;
+        float angle=from[i]+turn;
+        float cx=px(mid,u,angle,DIAL_BADGE_RADIUS),cy=py(mid,u,angle,DIAL_BADGE_RADIUS);
         RectF box=new RectF(cx-bw*u/2,cy-h*u/2,cx+bw*u/2,cy+h*u/2);
         fill.setStyle(Paint.Style.FILL);fill.setColor(COLORS[i]);
         canvas.drawRoundRect(box,h*.3f*u,h*.3f*u,fill);
@@ -367,7 +506,7 @@ public final class PrayerRingBitmapRenderer {
         fill.setColor(i==next?0xFFFFFFFF:BADGE_INK[i]==0xFFD5DCEA?0x66FFFFFF:0x8F081A26);
         canvas.drawRoundRect(box,h*.3f*u,h*.3f*u,fill);
         text.setColor(BADGE_INK[i]);
-        text.setTypeface(Typeface.DEFAULT_BOLD);
+        text.setTypeface(heavy);
         text.setTextSize(timeFont*u);
         float top=box.top+gap*u;
         Paint.FontMetrics m=text.getFontMetrics();
@@ -381,16 +520,47 @@ public final class PrayerRingBitmapRenderer {
             second+nameFont*1.05f*u/2-(m.ascent+m.descent)/2,text);
       }
     }
-    // "Now" at 12 o'clock: a gold pointer resting on the band's outer edge.
-    Path now=new Path();
-    float tip=mid-168.5f*u,base=mid-180f*u,half=7f*u;
-    now.moveTo(mid,tip);now.lineTo(mid-half,base);now.lineTo(mid+half,base);now.close();
-    Paint mark=new Paint(Paint.ANTI_ALIAS_FLAG);
-    mark.setStyle(Paint.Style.FILL);mark.setColor(GOLD);
-    canvas.drawPath(now,mark);
-    mark.setStyle(Paint.Style.STROKE);mark.setStrokeWidth(1f*u);mark.setColor(0xCC071E2D);
-    canvas.drawPath(now,mark);
-    CACHE.put(key,bitmap);
+    // The stationary medallion: gradient disc, gold rings, 36 gold dots.
+    float k=MEDALLION_FRACTION*360f/MEDALLION_VIEWBOX*u;
+    Paint medallion=new Paint(Paint.ANTI_ALIAS_FLAG);
+    medallion.setShader(new RadialGradient(mid,mid+.02f*MEDALLION_VIEWBOX*k,.6f*MEDALLION_VIEWBOX*k,
+        dark?new int[]{0xFF0B2D47,0xFF08253C,0xFF0A3452}:new int[]{0xFFFFFDF8,0xFFFEF7EA,0xFFDDD6C7},
+        new float[]{0f,.76f,1f},Shader.TileMode.CLAMP));
+    canvas.drawCircle(mid,mid,108f*k,medallion);
+    pen.setColor(warning!=null?warning:rim);
+    pen.setStrokeWidth((active?3.4f:approaching?2.5f:1.65f)*k);
+    canvas.drawCircle(mid,mid,108f*k,pen);
+    pen.setColor(opacity(rim,.38f));pen.setStrokeWidth(.8f*k);
+    canvas.drawCircle(mid,mid,104f*k,pen);
+    Paint dot=new Paint(Paint.ANTI_ALIAS_FLAG);
+    dot.setColor(opacity(gold,dark?.44f:.42f));
+    for(int i=0;i<36;i++){
+      double a=Math.toRadians(i*10);
+      canvas.drawCircle(mid+101f*k*(float)Math.cos(a),mid+101f*k*(float)Math.sin(a),.68f*k,dot);
+    }
+    // Inner kerahet marks just inside the inner rim, turning with the dial.
+    if(ready&&windows>0){
+      canvas.save();
+      canvas.rotate(turn,mid,mid);
+      pen.setStrokeCap(Paint.Cap.ROUND);
+      for(int w=0;w<windows;w++){
+        float start=dialAngle(window[w][0],boundaries[0]*60),end=dialAngle(window[w][1],boundaries[0]*60);
+        if(end<=start)end+=360f;
+        float width=state[w]==2?5f:state[w]==1?4.2f:3.2f;
+        for(int i=0;i<6;i++){
+          float a=Math.max(start,from[i]),b=Math.min(end,to[i]);
+          if(b<=a+.02f)continue;
+          pen.setColor(opacity(0xFF071E2D,.6f));pen.setStrokeWidth((width+2f)*u);
+          dialArc(canvas,mid,u,a,b,102.5f,pen);
+          pen.setColor(opacity(state[w]==2?0xFFC0304F:state[w]==1?0xFFE3A94E:0xFFA74F58,
+              state[w]==0?.9f:1f));
+          pen.setStrokeWidth(width*u);
+          dialArc(canvas,mid,u,a,b,102.5f,pen);
+        }
+      }
+      canvas.restore();
+    }
+    CACHE.put(key.toString(),bitmap);
     lastBitmapMs=SystemClock.elapsedRealtime()-renderAt;
     maxBitmapMs=Math.max(maxBitmapMs,lastBitmapMs);
     return bitmap;

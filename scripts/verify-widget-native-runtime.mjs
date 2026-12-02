@@ -61,6 +61,7 @@ const squareRingProvider=read('apps/mobile/plugins/widget-native/SquarePrayerRin
 const rowProvider=read('apps/mobile/plugins/widget-native/PrayerRowWidgetProvider.java');
 const columnProvider=read('apps/mobile/plugins/widget-native/PrayerColumnWidgetProvider.java');
 const wideProvider=read('apps/mobile/plugins/widget-native/NextWidePrayerWidgetProvider.java');
+const dialListProvider=read('apps/mobile/plugins/widget-native/PrayerDialListWidgetProvider.java');
 for(const component of [receiver,nextProvider,dayProvider,compactProvider,focusProvider,
   miniRingProvider,premiumRingProvider,slimProvider,squareRingProvider,rowProvider,columnProvider,
   wideProvider]){
@@ -78,7 +79,7 @@ assert.match(premiumRingProvider,/void onDisabled\(Context context\)/);
 assert.match(slimProvider,/void onDisabled\(Context context\)/);
 assert.match(squareRingProvider,/void onDisabled\(Context context\)/);
 for(const resizable of [rowProvider,columnProvider,miniRingProvider,premiumRingProvider,squareRingProvider,
-    wideProvider]){
+    wideProvider,dialListProvider]){
   assert.match(resizable,/void onDisabled\(Context context\)/);
   // Pre-Android 12 launchers report a resize only through options.
   assert.match(resizable,/void onAppWidgetOptionsChanged\([^)]*\)\{\s*WidgetBoundaryAsyncRefresh\.dispatch\(context,goAsync\(\),/);
@@ -86,21 +87,23 @@ for(const resizable of [rowProvider,columnProvider,miniRingProvider,premiumRingP
 assert.match(configPlugin,/'PrayerRowWidgetProvider'/);
 assert.match(configPlugin,/'PrayerColumnWidgetProvider'/);
 assert.match(configPlugin,/'NextWidePrayerWidgetProvider'/);
+assert.match(configPlugin,/'PrayerDialListWidgetProvider'/);
 assert.match(configPlugin,/'SlimPrayerWidgetProvider'/);
 assert.match(configPlugin,/'PrayerRingBitmapRenderer.java'/);
 assert.match(configPlugin,/'MiniPrayerRingWidgetProvider'/);
 assert.match(configPlugin,/'PremiumPrayerRingWidgetProvider'/);
 assert.match(configPlugin,/'SquarePrayerRingWidgetProvider'/);
-// The product ships exactly the seven widgets the owner chose (02.12.2026);
+// The product ships exactly the widgets the owner chose (02.12.2026: seven,
+// then the home dial with the prayers listed on its left);
 // the others stay in the code with their receivers disabled, so no launcher
 // lists them.
 {
   const entries=[...configPlugin.matchAll(/\{name:'(\w+)',title:'[^']*',\s*info:'\w+'(,hidden:true)?\}/g)];
-  assert.equal(entries.length,12,'every widget family is declared once');
+  assert.equal(entries.length,13,'every widget family is declared once');
   const shipped=entries.filter(e=>!e[2]).map(e=>e[1]).sort();
   assert.deepEqual(shipped,['CompactPrayerWidgetProvider','NextWidePrayerWidgetProvider',
-    'PrayerColumnWidgetProvider','PrayerDayWidgetProvider','PrayerRowWidgetProvider',
-    'PrayerStripWidgetProvider','PremiumPrayerRingWidgetProvider'],'the seven shipped widgets');
+    'PrayerColumnWidgetProvider','PrayerDayWidgetProvider','PrayerDialListWidgetProvider',
+    'PrayerRowWidgetProvider','PrayerStripWidgetProvider','PremiumPrayerRingWidgetProvider'],'the seven shipped widgets');
   assert.match(configPlugin,/'android:enabled':item\.hidden\?'false':'true'/,
     'hidden widgets are disabled receivers');
 }

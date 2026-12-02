@@ -51,10 +51,13 @@ final class WidgetTypeScale{
   static final float COL_PAD=6f,COL_GAP=4f,COL_GAP_TALL=6f,COL_RULE=7f;
   static final float COL_LOGO=1.1f,COL_CITY=0.42f,COL_DATES=2.4f,COL_REMAINING=1.1f;
   static final int COL_DATE_LINES=7;
-  /** Prayer box: 5dp side padding; the name after an icon as tall as the
-   * name, 3dp apart; name and clock take these shares of the box height and
-   * three equal spacers the rest (above, between, below). */
-  static final float COL_CELL_PAD=5f,COL_ICON_GAP=3f,COL_NAME_SHARE=0.3f,COL_TIME_SHARE=0.42f;
+  /** Prayer box: 3dp side padding; the name after an icon as tall as the
+   * name, 3dp apart, centred as one group over the centred clock (owner,
+   * 02.12.2026: names as large as the phone allows, never pushed to a side);
+   * name and clock take these shares of the box height and three equal
+   * spacers the rest (above, between, below). */
+  static final float COL_CELL_PAD=3f,COL_ICON_GAP=3f,COL_NAME_SHARE=0.36f,COL_TIME_SHARE=0.42f;
+  static final float COL_NAME_MAX=24f,COL_TIME_MAX=26f;
   /** Countdown box: 3dp padding inside a 2dp outline; three text lines of
    * .25 and the countdown .5. */
   static final float COL_BOX_PAD=3f,COL_BOX_STROKE=2f,COL_BOX_LINE=0.25f;
@@ -133,65 +136,81 @@ final class WidgetTypeScale{
     return new WideType(prayer,place,kalan,date);
   }
 
-  // Widened 4×4 (widget_ring_premium_wide.xml): 10dp padding; the list
-  // (.55) beside the dial stage (1, 8dp after). The list: a 36dp mark, 6dp,
-  // six cells 4dp apart, each 4/1dp insets around "name  clock" (6dp gap).
-  static final float PREMIUM_WIDE_RATIO=1.3f,PREMIUM_LIST=0.55f,PREMIUM_LIST_GAP=8f;
-  static final float PREMIUM_LIST_MARK=36f,PREMIUM_LIST_MARK_GAP=6f,PREMIUM_LIST_CELL_GAP=4f;
-  static final float PREMIUM_LIST_PAD_X=4f,PREMIUM_LIST_PAD_Y=1f,PREMIUM_LIST_CLOCK_GAP=6f;
-  /** Dial side (dp) of the widened 4×4: the stage's width or height. */
+  // The dial with its prayers listed on the left (widget_ring_premium_wide.xml:
+  // the "Vakit Çemberi Listeli" widget, and the 4×4 once widened): 8dp
+  // padding; the list (.3) beside the dial stage (1, 8dp after). The list is
+  // the mark (1.1) over six boxes (1 each, 4dp apart), each the column's box:
+  // 3dp side padding, the name after an icon as tall as the name, centred
+  // over the centred clock.
+  static final float PREMIUM_WIDE_RATIO=1.3f,LIST_PAD=8f,LIST=0.3f,LIST_GAP=8f;
+  static final float LIST_MARK=1.1f,LIST_CELL_GAP=4f;
+  /** Dial side (dp) of the listed layout: the stage's width or height. */
   static float premiumWideSide(SizeF size){
-    float stage=(size.getWidth()-2*PREMIUM_PAD-PREMIUM_LIST_GAP)/(1f+PREMIUM_LIST);
-    return Math.min(stage,size.getHeight()-2*PREMIUM_PAD);
+    float stage=(size.getWidth()-2*LIST_PAD-LIST_GAP)/(1f+LIST);
+    return Math.min(stage,size.getHeight()-2*LIST_PAD);
   }
-  /** One size for the list's six names and clocks ("Akşam  17:45"). */
-  static float premiumList(Context context,SizeF size,String[] names,String[] clocks){
-    float list=(size.getWidth()-2*PREMIUM_PAD-PREMIUM_LIST_GAP)*PREMIUM_LIST/(1f+PREMIUM_LIST);
-    float cells=size.getHeight()-2*PREMIUM_PAD-PREMIUM_LIST_MARK-PREMIUM_LIST_MARK_GAP
-        -5*PREMIUM_LIST_CELL_GAP;
-    String[] lines=new String[6];
-    for(int i=0;i<6;i++)lines[i]=names[i]+" "+clocks[i];
-    // The 6dp gap between name and clock is about one space at these sizes.
-    return fit(context,list-2*PREMIUM_LIST_PAD_X-2f,cells/6f-2*PREMIUM_LIST_PAD_Y-2f,
-        8f,20f,true,lines);
+  /** The list's names (one size, icon as tall as the name) and clocks (one size). */
+  static float[] dialList(Context context,SizeF size,String[] names,String[] clocks){
+    float density=context.getResources().getDisplayMetrics().density;
+    float width=(size.getWidth()-2*LIST_PAD-LIST_GAP)*LIST/(1f+LIST);
+    float unit=Math.max(0f,size.getHeight()-2*LIST_PAD-6*LIST_CELL_GAP)/(LIST_MARK+6f);
+    float inner=width-2*COL_CELL_PAD;
+    float timePx=fit(context,inner,unit*COL_TIME_SHARE,8f,COL_TIME_MAX,true,clocks);
+    float labelPx=fit(context,inner-COL_ICON_GAP-12f,unit*COL_NAME_SHARE,7f,COL_NAME_MAX,true,names);
+    for(int pass=0;pass<2;pass++)
+      labelPx=fit(context,inner-COL_ICON_GAP-labelPx/density,unit*COL_NAME_SHARE,7f,COL_NAME_MAX,true,names);
+    return new float[]{labelPx,timePx};
   }
 
-  // Premium dial centre (widget_ring_premium.xml), as fractions of the
-  // square frame: a .25 / .5 / .25 column, .2875 spacers above and below,
-  // then dates .1 (two lines), title .07, countdown .14, kerahet .05 and
-  // district .065. The inner gold rim sits at 106/360 of the frame; each
-  // line gets the chord of a .275 circle at its outer edge, so no text
-  // touches the rim (owner, 29.11.2026: the home dial as a widget).
-  static final float DIAL_SIDE=.25f,DIAL_COLUMN=.5f,DIAL_SPACER=.2875f;
-  static final float DIAL_DATES=.1f,DIAL_TITLE=.07f,DIAL_COUNTDOWN=.14f;
-  static final float DIAL_KERAHET=.05f,DIAL_CITY=.065f,DIAL_SAFE=.275f;
-  /** Centre text sizes (px) of the dial at one frame side (dp). */
+  // The home dial's centre (the premium frame), in units of a 360-unit dial;
+  // the layout weights are these units. A 90 / 180 / 90 column; under the
+  // minaret that crowns the medallion (its alem one breath under the gold
+  // dot ring, r 96): the dates, a line ✦ line ornament, the blue "… Kalan",
+  // the countdown, [orange "Kerahet Vakti"], an ornament and the district
+  // behind a gold pin, with equal gaps between the blocks. "Kerahet Vakti"
+  // takes its line from the five gaps' extra room, so nothing else moves.
+  static final float DIAL_SIDE=90f,DIAL_COLUMN=180f;
+  static final float DIAL_TOP=85.5f,DIAL_MINARET=44f,DIAL_DATES=19f,DIAL_ORNAMENT=7f;
+  static final float DIAL_TITLE=15f,DIAL_COUNTDOWN=31f,DIAL_KERAHET=11f,DIAL_CITY=12f;
+  static final float DIAL_BOTTOM=97f,DIAL_GAP=6.3f,DIAL_GAP_EXTRA=2.2f,DIAL_PIN_GAP=3f;
+  /** Text stays inside the gold dot ring; the district may reach the inner
+   * gold ring, as the home medallion lets it (centerMedallionLayout). */
+  static final float DIAL_SAFE=94f,DIAL_SAFE_CITY=99f;
+  /** Centre text sizes (px) of the dial at one frame side (dp); the pin's side (dp). */
   static final class DialType{
-    final float date,title,kerahet,city;
-    DialType(float date,float title,float kerahet,float city){
-      this.date=date;this.title=title;this.kerahet=kerahet;this.city=city;
+    final float date,title,kerahet,city,pin;
+    DialType(float date,float title,float kerahet,float city,float pin){
+      this.date=date;this.title=title;this.kerahet=kerahet;this.city=city;this.pin=pin;
     }
   }
-  /** Width (dp) of the safe circle's chord at {@code edge} from the centre. */
-  private static float chord(float side,float edge){
-    float r=DIAL_SAFE,y=Math.min(Math.abs(edge),r);
-    return Math.min(DIAL_COLUMN,2f*(float)Math.sqrt(r*r-y*y))*side;
+  /** Width (dp) a line from {@code top} to {@code top+height} (units from
+   * the centre) has inside a circle of {@code radius} units. */
+  private static float chord(float side,float radius,float top,float height){
+    float edge=Math.min(Math.max(Math.abs(top),Math.abs(top+height)),radius);
+    return Math.min(DIAL_COLUMN,2f*(float)Math.sqrt(radius*radius-edge*edge))*side/360f;
   }
-  static DialType dial(Context context,float side,String hijri,String civil,
+  static DialType dial(Context context,float side,boolean kerahet,String hijri,String civil,
       String title,String city){
-    float top=-.5f+DIAL_SPACER,line=DIAL_DATES/2f;
+    float density=context.getResources().getDisplayMetrics().density;
+    float unit=side/360f,gap=DIAL_GAP+(kerahet?0f:DIAL_GAP_EXTRA),line=DIAL_DATES/2f;
+    float y=-180f+DIAL_TOP+DIAL_MINARET+gap;
     // Two date lines at one size: each fits its own chord, the smaller wins.
     float date=Math.min(
-        fit(context,chord(side,top),side*line,7f,15f,true,hijri),
-        fit(context,chord(side,top+line),side*line,7f,15f,true,civil));
-    float titleTop=top+DIAL_DATES;
-    float heading=fit(context,chord(side,titleTop),side*DIAL_TITLE,8f,20f,true,title);
-    float below=titleTop+DIAL_TITLE+DIAL_COUNTDOWN;
-    float kerahet=fit(context,chord(side,below+DIAL_KERAHET),side*DIAL_KERAHET,7f,15f,true,
+        fit(context,chord(side,DIAL_SAFE,y,line),unit*line,7f,15f,true,hijri),
+        fit(context,chord(side,DIAL_SAFE,y+line,line),unit*line,7f,15f,true,civil));
+    y+=DIAL_DATES+gap+DIAL_ORNAMENT+gap;
+    float heading=fit(context,chord(side,DIAL_SAFE,y,DIAL_TITLE),unit*DIAL_TITLE,8f,22f,true,title);
+    y+=DIAL_TITLE+DIAL_COUNTDOWN;
+    float mark=fit(context,chord(side,DIAL_SAFE,y,DIAL_KERAHET),unit*DIAL_KERAHET,7f,16f,true,
         "Kerahet Vakti");
-    float district=fit(context,chord(side,below+DIAL_KERAHET+DIAL_CITY),side*DIAL_CITY,7f,15f,
-        false,city);
-    return new DialType(date,heading,kerahet,district);
+    if(kerahet)y+=DIAL_KERAHET;
+    y+=gap+DIAL_ORNAMENT+gap;
+    // The pin is as tall as the district's letters, 3dp before them.
+    float room=chord(side,DIAL_SAFE_CITY,y,DIAL_CITY),height=unit*DIAL_CITY;
+    float district=fit(context,room-DIAL_PIN_GAP-height,height,7f,15f,false,city);
+    for(int pass=0;pass<2;pass++)
+      district=fit(context,room-DIAL_PIN_GAP-district/density,height,7f,15f,false,city);
+    return new DialType(date,heading,mark,district,district/density);
   }
 
   // Date headers (daily, focus, strip, premium ring): the mark, 8dp, the two
@@ -279,11 +298,11 @@ final class WidgetTypeScale{
     float datePx=dates?fit(context,width,(unit*COL_DATES-2*COL_RULE)/COL_DATE_LINES,
         6f,12f,true,dateLines):0f;
     float inner=width-2*COL_CELL_PAD;
-    float timePx=fit(context,inner,unit*COL_TIME_SHARE,8f,20f,true,clocks);
+    float timePx=fit(context,inner,unit*COL_TIME_SHARE,8f,COL_TIME_MAX,true,clocks);
     // The icon is as tall as the name: settle both in two passes.
-    float labelPx=fit(context,inner-COL_ICON_GAP-12f,unit*COL_NAME_SHARE,7f,16f,true,labels);
+    float labelPx=fit(context,inner-COL_ICON_GAP-12f,unit*COL_NAME_SHARE,7f,COL_NAME_MAX,true,labels);
     for(int pass=0;pass<2;pass++)
-      labelPx=fit(context,inner-COL_ICON_GAP-labelPx/density,unit*COL_NAME_SHARE,7f,16f,true,labels);
+      labelPx=fit(context,inner-COL_ICON_GAP-labelPx/density,unit*COL_NAME_SHARE,7f,COL_NAME_MAX,true,labels);
     float boxInner=width-2*(COL_BOX_PAD+COL_BOX_STROKE);
     float boxPx=fit(context,boxInner,unit*COL_REMAINING*COL_BOX_LINE-2f,6f,13f,true,boxTexts);
     return new ColumnType(cityPx,datePx,labelPx,labelPx,timePx,boxPx);
@@ -296,11 +315,17 @@ final class WidgetTypeScale{
    */
   static float fit(Context context,float boxWidthDp,float boxHeightDp,
       float minSp,float maxSp,boolean bold,String... texts){
+    return fit(context,boxWidthDp,boxHeightDp,minSp,maxSp,
+        bold?Typeface.DEFAULT_BOLD:Typeface.DEFAULT,texts);
+  }
+  /** As {@link #fit(Context,float,float,float,float,boolean,String...)} in a given face. */
+  static float fit(Context context,float boxWidthDp,float boxHeightDp,
+      float minSp,float maxSp,Typeface face,String... texts){
     DisplayMetrics metrics=context.getResources().getDisplayMetrics();
     float min=TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,minSp,metrics);
     float max=TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,maxSp,metrics);
     Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    paint.setTypeface(bold?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
+    paint.setTypeface(face);
     paint.setTextSize(100f);
     float widest=0f;
     for(String text:texts){

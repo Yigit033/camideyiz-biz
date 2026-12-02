@@ -87,8 +87,10 @@ final class WidgetRenderPipeline {
           if((dirty[5]&&installed[5].length>0)||
               (dirty[8]&&installed[8].length>0))
             frames[0]=PrayerRingBitmapRenderer.render(times,now,PrayerRingBitmapRenderer.SMALL);
-          if(dirty[6]&&installed[6].length>0)
-            frames[1]=PrayerRingBitmapRenderer.renderDial(app,times,now,PrayerRingBitmapRenderer.LARGE);
+          if((dirty[6]&&installed[6].length>0)||(dirty[12]&&installed[12].length>0))
+            frames[1]=PrayerRingBitmapRenderer.renderDial(app,times,
+                snapshot.optJSONArray("kerahatWindows"),now,PrayerRingBitmapRenderer.LARGE,
+                WidgetBoundaryScheduler.darkDial(app));
         }catch(Exception failure){
           WidgetBoundaryScheduler.renderFailed(app,generation,failure);
           complete(completed);

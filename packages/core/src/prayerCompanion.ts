@@ -284,6 +284,9 @@ export type PrayerWidgetSnapshot={
   times:{key:PrayerKey;label:string;time:string}[];
   /** Inside a kerahet window, by the same rule as the home screen. */
   kerahat:boolean;
+  /** The day's kerahet windows as [start, end) seconds of the local day, as
+   * the home dial marks them; empty when kerahet is hidden or unknown. */
+  kerahatWindows:[number,number][];
   /** Published Hijri date of the current day, '' when the source has none. */
   hijriDate:string;
 };
@@ -316,7 +319,7 @@ function widgetSnapshot(plan:WidgetPlan,nowMs:number):PrayerWidgetSnapshot{
   const fallback:PrayerWidgetSnapshot={
     status:'no-data',city:'Konum seçilmedi',dateISO:clock.dateISO,
     nextName:'Takvimi aç',nextTime:'',nextAt:0,remainingMinutes:0,
-    updatedAt:nowMs,times:[],kerahat:false,hijriDate:'',
+    updatedAt:nowMs,times:[],kerahat:false,kerahatWindows:[],hijriDate:'',
   };
   if(!plan.days.length)return fallback;
   const current=plan.current.get(clock.dateISO);
@@ -328,14 +331,16 @@ function widgetSnapshot(plan:WidgetPlan,nowMs:number):PrayerWidgetSnapshot{
   }
   const next=plan.upcoming[low];
   if(!current||!next)return {...fallback,city:current?.locationName??plan.days[0]?.locationName??fallback.city};
+  const kerahat=plan.kerahat===undefined?null
+    :getKerahatView(current,clock.dateISO,clock.secondsOfDay,plan.kerahat);
   return {
     status:'ready',city:current.locationName,dateISO:clock.dateISO,
     nextName:next.name,nextTime:next.time,nextAt:next.instant,
     remainingMinutes:Math.ceil((next.instant-nowMs)/60_000),
     updatedAt:nowMs,
     times:current.times.map(t=>({...t})),
-    kerahat:plan.kerahat!==undefined&&
-      getKerahatView(current,clock.dateISO,clock.secondsOfDay,plan.kerahat).active!==null,
+    kerahat:kerahat!==null&&kerahat.active!==null,
+    kerahatWindows:kerahat?kerahat.windows.map(w=>[w.startSeconds,w.endSeconds]):[],
     hijriDate:typeof current.hijriDate==='string'?current.hijriDate.trim():'',
   };
 }

@@ -19,8 +19,9 @@ const FILES=[
   'CamideyizWidgetBridge.java',
   'CamideyizWidgetPackage.java',
 ];
-// The product ships seven widgets (owner, 02.12.2026: "widgetler tek olacak
-// üründe, diğerlerini gizle"). The other families keep their code but their
+// The product ships the owner's widgets (02.12.2026: "widgetler tek olacak
+// üründe, diğerlerini gizle"; then the home dial with the prayers listed on
+// its left). The other families keep their code but their
 // receivers are disabled: no launcher lists them, none renders, and turning
 // one back on is a one-word change here.
 const PROVIDERS=[
@@ -48,6 +49,8 @@ const PROVIDERS=[
     info:'widget_prayer_column_info'},
   {name:'NextWidePrayerWidgetProvider',title:'Sıradaki Vakit 2×1',
     info:'widget_next_wide_info'},
+  {name:'PrayerDialListWidgetProvider',title:'Vakit Çemberi Listeli',
+    info:'widget_ring_list_info'},
 ];
 const RESOURCES={
   layout:[
@@ -89,6 +92,9 @@ const RESOURCES={
     'widget_cell_on_ikindi.xml','widget_cell_on_aksam.xml','widget_cell_on_yatsi.xml',
     'widget_ic_imsak.xml','widget_ic_gunes.xml','widget_ic_ogle.xml',
     'widget_ic_ikindi.xml','widget_ic_aksam.xml','widget_ic_yatsi.xml',
+    'widget_minaret_dark.xml','widget_minaret_light.xml',
+    'widget_ornament_dark.xml','widget_ornament_light.xml',
+    'widget_pin_dark.xml','widget_pin_light.xml',
   ],
   xml:[
     'widget_next_prayer_info.xml','widget_prayer_day_info.xml',
@@ -97,7 +103,7 @@ const RESOURCES={
     'widget_ring_mini_info.xml','widget_ring_premium_info.xml',
     'widget_slim_prayer_info.xml','widget_ring_square_info.xml',
     'widget_prayer_row_info.xml','widget_prayer_column_info.xml',
-    'widget_next_wide_info.xml',
+    'widget_next_wide_info.xml','widget_ring_list_info.xml',
   ],
 };
 // Day/night aliases (`*_auto` layouts/drawables) and picker descriptions.

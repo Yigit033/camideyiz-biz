@@ -41,6 +41,7 @@ export type NativeWidgetSummary={
   installedCompact?:number;installedFocus?:number;installedStrip?:number;
   installedMiniRing?:number;installedPremiumRing?:number;installedSlim?:number;
   installedSquareRing?:number;installedRow?:number;installedColumn?:number;
+  installedWide?:number;installedDialList?:number;
   calendarContentKey?:string;
 };
 
