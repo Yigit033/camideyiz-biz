@@ -127,7 +127,8 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href){
     const file=resolve(dir,name);
     let current='';
     try{current=readFileSync(file,'utf8');}catch{/* first generation */}
-    if(current===content)continue;
+    // Line endings follow the checkout (core.autocrlf); the art must not.
+    if(current.replace(/\r\n/g,'\n')===content)continue;
     if(check)stale.push(name);else writeFileSync(file,content,'utf8');
   }
   if(stale.length){

@@ -851,7 +851,8 @@ for(const suffix of ['','_light']){
 {
   const {medallionDrawables}=await import(new URL('./build-widget-medallion.mjs',import.meta.url).href);
   for(const [name,content] of Object.entries(medallionDrawables())){
-    assert.equal(read(p+name),content,name+' is stale: run node scripts/build-widget-medallion.mjs');
+    // Line endings follow the checkout (core.autocrlf); the art must not.
+    assert.equal(read(p+name).replace(/\r\n/g,'\n'),content,name+' is stale: run node scripts/build-widget-medallion.mjs');
     assert.ok(plugin.includes("'"+name+"'"),'CNG copies '+name);
   }
 }
