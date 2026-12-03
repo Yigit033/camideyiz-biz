@@ -250,7 +250,21 @@ try {
   # tomorrow can never change or break this APK (03.12.2026: a fresh resolve
   # picked expo-router 58.0.34, whose peer @expo/ui ^58.1.0 failed with
   # ERESOLVE). npm ci also refuses a lockfile out of sync with package.json.
-  Invoke-Checked 'Install workspace dependencies from the lockfile' { & npm.cmd ci --no-audit --no-fund }
+  # npm ci empties node_modules, and the native modules keep their C++
+  # objects there (reanimated, worklets, skia: android/.cxx and build), so
+  # it runs only when the lockfile (or Node) changed since the last install;
+  # otherwise the installed tree, and its native build caches, are kept.
+  $lockStamp = Join-Path $CheckoutPath 'node_modules\.camideyiz-lockfile.sha256'
+  $lockHash = (Get-FileHash -LiteralPath (Join-Path $CheckoutPath 'package-lock.json') -Algorithm SHA256).Hash +
+    ' node ' + (& node --version)
+  $installed = if (Test-Path -LiteralPath $lockStamp -PathType Leaf) { (Get-Content -LiteralPath $lockStamp -Raw).Trim() } else { '' }
+  if ($CleanNative -or $installed -ne $lockHash) {
+    Invoke-Checked 'Install workspace dependencies from the lockfile' { & npm.cmd ci --no-audit --no-fund }
+    [IO.File]::WriteAllText($lockStamp, $lockHash)
+  } else {
+    Write-Host '==> Dependencies match package-lock.json; keeping node_modules and native build caches' -ForegroundColor Cyan
+    Invoke-Checked 'Verify the bundled ezan recording' { & node scripts/prepare-adhan-audio.mjs }
+  }
   if ($Configuration -eq 'Release') {
     Invoke-Checked 'Verify exact user-approved launcher icon and adaptive foreground' {
       & node scripts/verify-app-icon.mjs
