@@ -4,6 +4,8 @@ import {DEMO_SCHEDULE} from './prayer.ts';
 import {indicativeKerahatWindows} from './timeline.ts';
 import {
   prayerSectorLabelAngle,prayerSectorVisualLayout,prayerDialBadge,prayerBadgeInk,currentPrayerArc,
+  prayerSectorIconRadius,prayerDialBadgeInk,prayerDialBadgeReach,
+  DIAL_BADGE_RADIUS,DIAL_INNER_RIM,DIAL_KERAHET_TRACK,
   kerahatRingWindows,KERAHAT_APPROACH_SECONDS,kerahatCountdown,
   prayerBadgeForeground,PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,
 } from './prayerWheelPresentation.ts';
@@ -21,6 +23,32 @@ const schedule={...DEMO_SCHEDULE,isDemo:false,dateISO:'2026-11-15',
 };
 const sec=(hh:number,mm:number)=>hh*3600+mm*60;
 const windows=indicativeKerahatWindows(schedule);
+/**
+ * Icons and badges both stay upright while the dial turns, so as it turns
+ * only the direction between them rotates. At every whole degree of
+ * rotation, each icon (the 24-unit box's inscribed circle, its ink) keeps
+ * clear of every upright rounded badge.
+ */
+function assertIconsClearBadges(times:readonly {key:string;label:string;time:string}[]){
+  const sectors=makeVisualDialSectors(times as typeof schedule.times);
+  const narrowest=Math.min(...sectors.map(item=>item.to-item.from));
+  const at=(deg:number,r:number)=>({x:r*Math.sin(deg*Math.PI/180),y:-r*Math.cos(deg*Math.PI/180)});
+  const layouts=sectors.map(sector=>prayerSectorVisualLayout(sector.from,sector.to,narrowest));
+  for(let turn=0;turn<360;turn++){
+    for(const [i,icon] of layouts.entries()){
+      const c=at(icon.labelAngle+turn,icon.labelRadius);
+      for(const badge of layouts){
+        const b=at(badge.clockAngle+turn,badge.clockRadius);
+        // Distance from the icon centre to the upright rounded rectangle.
+        const corner=badge.clockCorner;
+        const qx=Math.max(Math.abs(c.x-b.x)-(badge.clockWidth/2-corner),0);
+        const qy=Math.max(Math.abs(c.y-b.y)-(badge.clockHeight/2-corner),0);
+        const gap=Math.hypot(qx,qy)-corner;
+        assert.ok(gap>=icon.iconSize/2,times[i].label+' icon touches a badge at a '+turn+'° turn');
+      }
+    }
+  }
+}
 test('Prayer icons sit at the angular midpoint of their own sector',()=>{
   const sectors=makeVisualDialSectors(schedule.times);
   assert.equal(sectors.length,6);
@@ -116,31 +144,11 @@ test('kerahet windows retain exact 24-hour proportional dial angles',()=>{
 });
 
 test('separator time-name badges and center icons do not overlap on crowded six-prayer day',()=>{
-  const sectors=makeVisualDialSectors(schedule.times);
-  const polar=(deg:number,r:number)=>({
-    x:180+r*Math.sin(deg*Math.PI/180),
-    y:180-r*Math.cos(deg*Math.PI/180),
-  });
-  const boxes=sectors.flatMap((sector,i)=>{
-    const v=prayerSectorVisualLayout(sector.from,sector.to);
-    return [
-      {type:'clock',i,point:polar(v.clockAngle,v.clockRadius),
-        w:v.clockWidth,h:v.clockHeight},
-      {type:'label',i,point:polar(v.labelAngle,v.labelRadius),
-        w:v.labelWidth,h:v.labelHeight},
-    ];
-  });
-  for(const label of boxes.filter(b=>b.type==='label')){
-    for(const other of boxes){
-      if(other===label||other.type==='label'&&other.i===label.i)continue;
-      const dx=Math.abs(label.point.x-other.point.x);
-      const dy=Math.abs(label.point.y-other.point.y);
-      const overlapping=dx<(label.w+other.w)/2 &&
-        dy<(label.h+other.h)/2;
-      assert.equal(overlapping,false,
-        'name/icon overlaps a clock or another name near '+schedule.times[label.i].label);
-    }
-  }
+  assertIconsClearBadges(schedule.times);
+  // The owner's screenshot (Tuzla, 03.12.2026), İmsak and Akşam at their narrowest.
+  assertIconsClearBadges([['imsak','İmsak','06:32'],['gunes','Güneş','08:02'],['ogle','Öğle','12:57'],
+    ['ikindi','İkindi','15:21'],['aksam','Akşam','17:42'],['yatsi','Yatsı','19:08']]
+    .map(([key,label,time])=>({key,label,time})));
 });
 
 test('16 November 2026 wheel keeps icons separated from clock+name badges',()=>{
@@ -152,28 +160,8 @@ test('16 November 2026 wheel keeps icons separated from clock+name badges',()=>{
     {key:'aksam' as const,label:'Akşam',time:'17:51'},
     {key:'yatsi' as const,label:'Yatsı',time:'19:14'},
   ];
+  assertIconsClearBadges(times);
   const sectors=makeVisualDialSectors(times);
-  const point=(angle:number,radius:number)=>({
-    x:180+radius*Math.sin(angle*Math.PI/180),
-    y:180-radius*Math.cos(angle*Math.PI/180),
-  });
-  const rects=sectors.flatMap((sector,index)=>{
-    const layout=prayerSectorVisualLayout(sector.from,sector.to);
-    return [
-      {type:'clock',index,...point(layout.clockAngle,layout.clockRadius),
-        width:layout.clockWidth,height:layout.clockHeight},
-      {type:'label',index,...point(layout.labelAngle,layout.labelRadius),
-        width:layout.labelWidth,height:layout.labelHeight},
-    ];
-  });
-  for(const label of rects.filter(r=>r.type==='label')){
-    for(const other of rects){
-      if(label===other)continue;
-      assert.ok(Math.abs(label.x-other.x)>=(label.width+other.width)/2-0.1 ||
-        Math.abs(label.y-other.y)>=(label.height+other.height)/2-0.1,
-        times[label.index].label+' label overlaps '+times[other.index].label+' '+other.type);
-    }
-  }
   for(const key of ['imsak','aksam'] as const){
     const i=times.findIndex(item=>item.key===key);
     const sector=sectors[i];
@@ -195,14 +183,17 @@ test('clock + prayer name stay on the separator while the icon is centered',()=>
   }
 });
 
-test('badges sit a quarter into the band, icons three quarters; badges clear each other at any rotation',()=>{
+test('badges ride the middle of their divider, icons the middle of the band; nothing collides at any rotation',()=>{
   const sectors=makeVisualDialSectors(schedule.times);
   const narrowest=Math.min(...sectors.map(item=>item.to-item.from));
-  const quarter=106.5+.25*65,threeQuarters=106.5+.75*65;
+  const middle=106.5+.5*65,threeQuarters=106.5+.75*65;
   for(const sector of sectors){
     const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
-    assert.equal(layout.clockRadius,quarter,'clock/name badge a quarter into the band');
-    assert.equal(layout.labelRadius,threeQuarters,'icon three quarters into the band');
+    assert.equal(layout.clockRadius,DIAL_BADGE_RADIUS,'clock/name badge in the middle of its divider');
+    // Owner (03.12.2026): icons centred; a narrow prayer's icon only as far
+    // out as its badges need, never at the old edge position or beyond.
+    assert.ok(layout.labelRadius>=middle&&layout.labelRadius<=threeQuarters);
+    if(sector.to-sector.from>=30)assert.equal(layout.labelRadius,middle,sector.key+' icon centred');
     assert.equal(layout.clockAngle,sector.from,'time/name belongs to divider');
     assert.equal(layout.labelAngle,(sector.from+sector.to)/2,'icon belongs to wedge centre');
     assert.ok(layout.clockRadius+layout.clockHeight/2<169&&layout.clockRadius-layout.clockHeight/2>108);
@@ -294,4 +285,38 @@ test('the dial counts down to the start and the end of a kerahet window',()=>{
   // An hour or more reads H:MM:SS.
   const long=[{...sunrise,startSeconds:sec(7,0),endSeconds:sec(8,5)}];
   assert.equal(kerahatCountdown(long,sec(7,0))?.clock,'1:05:00');
+});
+
+test('the dial badges keep clear of the inner rim and the kerahet track',()=>{
+  assert.equal(DIAL_BADGE_RADIUS,(DIAL_INNER_RIM+DIAL_KERAHET_TRACK)/2);
+  for(const narrowest of [15,21.5,30,45]){
+    const badge=prayerDialBadge(narrowest);
+    const reach=prayerDialBadgeReach(badge);
+    assert.ok(DIAL_BADGE_RADIUS-reach>DIAL_INNER_RIM,'badge off the inner circle');
+    assert.ok(DIAL_BADGE_RADIUS+reach<DIAL_KERAHET_TRACK,'badge clear of the kerahet marks');
+  }
+});
+test('a narrow prayer moves its icon out just enough to clear both badges',()=>{
+  const middle=106.5+.5*65,outermost=106.5+.75*65;
+  // Wide prayers: centred.
+  for(const w of [35.3,36,73.8,171])assert.equal(prayerSectorIconRadius(w,21.5),middle);
+  // The owner's screenshot (Tuzla, 03.12.2026): İmsak 22.5°, Akşam 21.5°.
+  for(const w of [21.5,22.5]){
+    const r=prayerSectorIconRadius(w,21.5);
+    assert.ok(r>middle&&r<outermost,w+'°: off the centre but off the edge');
+    // Exactly as far from either divider's badge as the badge's reach, the
+    // icon's half size and 2 units of air.
+    const half=w/2*Math.PI/180;
+    const toBadge=Math.hypot(r*Math.cos(half)-DIAL_BADGE_RADIUS,r*Math.sin(half));
+    assert.ok(Math.abs(toBadge-(prayerDialBadgeReach(prayerDialBadge(21.5))+12+2))<1e-9);
+  }
+  assert.ok(prayerSectorIconRadius(22.5,21.5)<prayerSectorIconRadius(21.5,21.5),'narrower moves further out');
+  assert.equal(prayerSectorIconRadius(5,5),outermost,'never beyond the old edge position');
+  assert.throws(()=>prayerSectorIconRadius(0));
+});
+test('every dial badge reads in a dark ink, Yatsı included',()=>{
+  // Owner (03.12.2026): Yatsı's badge text dark like the other five.
+  assert.equal(prayerDialBadgeInk('#2F4E96'),'#081A26');
+  for(const color of ['#4A86D1','#E9C98A','#5BB7E8','#E3A04F','#D9734A'])
+    assert.equal(prayerDialBadgeInk(color),prayerBadgeInk(color),'unchanged where already dark');
 });

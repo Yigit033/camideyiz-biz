@@ -17,9 +17,24 @@ export function prayerSectorLabelAngle(from:number,to:number):number{
 export const DIAL_BAND={inner:106.5,outer:171.5} as const;
 const bandAt=(fraction:number)=>DIAL_BAND.inner+fraction*(DIAL_BAND.outer-DIAL_BAND.inner);
 
+/** The inner gold rim's outer edge (r 106, 2.2 wide) and the inner edge of
+ * the outer kerahet track (r 161, 8.5 wide plus a 3-unit contour). */
+export const DIAL_INNER_RIM=107.1;
+export const DIAL_KERAHET_TRACK=155.25;
+/** Owner (03.12.2026): the badges ride the middle of their divider's free
+ * stretch, between the inner rim and the kerahet track, so they neither
+ * touch the inner circle nor cover a kerahet mark next to their divider. */
+export const DIAL_BADGE_RADIUS=(DIAL_INNER_RIM+DIAL_KERAHET_TRACK)/2;
+/** How far an upright rounded badge reaches from its centre in its
+ * farthest direction (out to a corner's arc): as the dial turns, every
+ * direction faces a neighbour at some moment. */
+export function prayerDialBadgeReach(badge:{width:number;height:number;corner:number}):number{
+  return Math.hypot(badge.width/2-badge.corner,badge.height/2-badge.corner)+badge.corner;
+}
+
 /**
  * One badge size for the whole dial (owner, 29.11.2026). Badges (clock over
- * prayer name) sit a quarter into the band, icons three quarters. The dial
+ * prayer name) sit on their divider at DIAL_BADGE_RADIUS. The dial
  * turns through every angle in a day, so two neighbouring badges must clear
  * each other at ANY rotation: the rounded box's effective diagonal stays
  * under the chord between the two closest boundaries (the shortest prayer,
@@ -29,7 +44,7 @@ const bandAt=(fraction:number)=>DIAL_BAND.inner+fraction*(DIAL_BAND.outer-DIAL_B
 export function prayerDialBadge(narrowestSectorDegrees:number){
   if(!Number.isFinite(narrowestSectorDegrees)||narrowestSectorDegrees<=0)
     throw new RangeError('Invalid narrowest dial sector');
-  const radius=bandAt(.25);
+  const radius=DIAL_BADGE_RADIUS;
   const chord=2*radius*Math.sin(Math.min(narrowestSectorDegrees,120)/2*Math.PI/180);
   // width = 1.32 height, corner = .3 height: effective diagonal ≈ 1.408 height.
   const height=Math.max(22,Math.min(29,(chord-1)/1.408));
@@ -38,15 +53,36 @@ export function prayerDialBadge(narrowestSectorDegrees:number){
   const timeFont=height*.358;
   return {radius,width,height,gap,corner:height*.3,timeFont,nameFont:timeFont*.87};
 }
-/** Icons: three quarters into the band, as large as the band allows. */
-export const DIAL_ICON={radius:bandAt(.75),size:24} as const;
+/** Icons (owner, 03.12.2026): in the middle of the band; never further out
+ * than the old three-quarter mark. */
+export const DIAL_ICON={radius:bandAt(.5),outermost:bandAt(.75),size:24} as const;
+/** Air between an icon and a badge. */
+const ICON_BADGE_AIR=2;
+
+/**
+ * Where a prayer's icon sits: the middle of the band, unless the prayer is
+ * so narrow (İmsak, Akşam) that a centred icon would touch the badges on
+ * its two dividers. Then it moves out just far enough to clear them at any
+ * rotation of the dial, and no further than DIAL_ICON.outermost.
+ */
+export function prayerSectorIconRadius(sectorDegrees:number,narrowestSectorDegrees:number=sectorDegrees){
+  if(!Number.isFinite(sectorDegrees)||sectorDegrees<=0)throw new RangeError('Invalid dial sector');
+  const half=Math.min(sectorDegrees,180)/2*Math.PI/180;
+  const clearance=prayerDialBadgeReach(prayerDialBadge(narrowestSectorDegrees))+
+    DIAL_ICON.size/2+ICON_BADGE_AIR;
+  const across=DIAL_BADGE_RADIUS*Math.sin(half);
+  if(clearance<=across)return DIAL_ICON.radius;
+  // Distance from the icon at radius r to a badge = clearance, outer root.
+  const needed=DIAL_BADGE_RADIUS*Math.cos(half)+Math.sqrt(clearance**2-across**2);
+  return Math.min(DIAL_ICON.outermost,Math.max(DIAL_ICON.radius,needed));
+}
 
 export function prayerSectorVisualLayout(from:number,to:number,
   narrowestSectorDegrees:number=to-from){
   const badge=prayerDialBadge(narrowestSectorDegrees);
   return {
     labelAngle:prayerSectorLabelAngle(from,to),
-    labelRadius:DIAL_ICON.radius,
+    labelRadius:prayerSectorIconRadius(to-from,narrowestSectorDegrees),
     labelWidth:DIAL_ICON.size,
     labelHeight:DIAL_ICON.size,
     iconSize:DIAL_ICON.size,
@@ -108,6 +144,17 @@ export function prayerBadgeInk(backgroundHex:string):string{
     if(ratio(tinted,backgroundHex)>=4.5)return tinted;
   }
   return base;
+}
+
+/**
+ * Text on the dial's badges (owner, 03.12.2026: Yatsı's light text read as
+ * white beside the other five): always a deep shade of the badge's own
+ * colour, or the plain dark ink when no shade reaches 4.5:1 (Yatsı's dark
+ * blue), never a light ink.
+ */
+export function prayerDialBadgeInk(backgroundHex:string):string{
+  const ink=prayerBadgeInk(backgroundHex);
+  return prayerBadgeForeground(backgroundHex)===PRAYER_BADGE_LIGHT_INK?PRAYER_BADGE_DARK_INK:ink;
 }
 
 export type CurrentPrayerArc={

@@ -11,7 +11,7 @@ import type {PrayerTime,PrayerKey,RestrictionWindow,Urgency} from '@camideyiz/co
 import {
   nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
   kerahatRingWindows,kerahatCountdown,prayerSectorVisualLayout,nearestLiveDialRotation,
-  prayerBadgeForeground,prayerBadgeInk,PRAYER_BADGE_LIGHT_INK,
+  prayerBadgeInk,prayerDialBadgeInk,
 } from '@camideyiz/core';
 import {type ColorTokens} from '@/theme/tokens';
 import {DialLighting} from './DialLighting';
@@ -163,14 +163,15 @@ function SectorIcon({sector,size,rotation,dark,narrowest}:{
   </Animated.View>;
 }
 
-/** HH:MM and its name share one capsule at the exact boundary angle, a
- * quarter into the band. All six capsules share one size and one font pair
- * (prayerDialBadge), with equal room above, between and below the lines.
- * Counter-rotation keeps both text lines upright as the dial turns.
+/** HH:MM and its name share one capsule at the exact boundary angle, in
+ * the middle of its divider's free stretch (DIAL_BADGE_RADIUS). All six
+ * capsules share one size and one font pair (prayerDialBadge), with equal
+ * room above, between and below the lines. Counter-rotation keeps both text
+ * lines upright as the dial turns.
  */
-function SectorStartClock({sector,size,rotation,narrowest,next=false,preview=false}:{
+function SectorStartClock({sector,size,rotation,narrowest,preview=false}:{
   sector:PrayerArc;size:number;rotation:SharedValue<number>;narrowest:number;
-  next?:boolean;preview?:boolean;
+  preview?:boolean;
 }){
   const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
   const point=polar(layout.clockAngle,layout.clockRadius);
@@ -178,12 +179,11 @@ function SectorStartClock({sector,size,rotation,narrowest,next=false,preview=fal
   const width=layout.clockWidth*scale,height=layout.clockHeight*scale;
   // Match each badge to its exact sector colour in both app themes.
   const badgeColor=PRAYER_COLORS[sector.key];
-  // Owner (29.11.2026): text in the prayer's own colour family (Yatsı's
-  // white read as a highlight); white marks only the NEXT prayer's badge.
-  const ink=prayerBadgeInk(badgeColor);
-  const badgeBorder=next?'#FFFFFF'
-    :prayerBadgeForeground(badgeColor)===PRAYER_BADGE_LIGHT_INK
-      ?'rgba(255,255,255,.4)':'rgba(8,26,38,.56)';
+  // Owner (03.12.2026): every badge reads in a dark ink of its own colour
+  // family, Yatsı's too, inside one dark outline; no badge is singled out
+  // (the centre already names the next prayer).
+  const ink=prayerDialBadgeInk(badgeColor);
+  const badgeBorder='rgba(8,26,38,.56)';
   const unrotate=useAnimatedStyle(()=>({
     transform:[{rotateZ:-rotation.value+'deg'}],
   }));
@@ -193,7 +193,7 @@ function SectorStartClock({sector,size,rotation,narrowest,next=false,preview=fal
       left:point.x*scale-width/2,top:point.y*scale-height/2,
       width,height,borderRadius:layout.clockCorner*scale,
       paddingVertical:layout.clockGap*scale,gap:layout.clockGap*scale,
-      borderWidth:(next?1.7:.8)*scale,
+      borderWidth:.8*scale,
       backgroundColor:badgeColor,borderColor:badgeBorder,
     },unrotate]}>
     <Text allowFontScaling={false} numberOfLines={1} style={[styles.badgeLine,{
@@ -438,7 +438,6 @@ export function PrayerWheel({
         {sectors.map(item=><SectorIcon key={'icon-'+item.key} narrowest={narrowest}
            sector={item} size={size} rotation={rotation} dark={colors.isDark}/>)}
         {sectors.map(item=><SectorStartClock key={'clock-'+item.key} narrowest={narrowest}
-          next={!preview&&item.key===nextKey}
           sector={item} size={size} rotation={rotation} preview={preview}/>)}
       </Animated.View>
     </View>

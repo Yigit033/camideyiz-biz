@@ -241,17 +241,39 @@ public final class PrayerRingBitmapRenderer {
   // minaret, texts and ornaments are the card's own views.
   // ---------------------------------------------------------------------
   static final float DIAL_RADIUS=139f,DIAL_BAND=58f,DIAL_BAND_ACTIVE=63f,DIAL_TRACK=65f;
-  static final float DIAL_BADGE_RADIUS=106.5f+.25f*65f,DIAL_ICON_RADIUS=106.5f+.75f*65f;
-  static final float DIAL_ICON=24f;
+  /** core DIAL_INNER_RIM, DIAL_KERAHET_TRACK and DIAL_BADGE_RADIUS (owner,
+   * 03.12.2026): badges in the middle of their divider's free stretch. */
+  static final float DIAL_INNER_RIM=107.1f,DIAL_KERAHET_TRACK=155.25f;
+  static final float DIAL_BADGE_RADIUS=(DIAL_INNER_RIM+DIAL_KERAHET_TRACK)/2f;
+  /** core DIAL_ICON: icons in the middle of the band, at most three quarters out. */
+  static final float DIAL_ICON_RADIUS=106.5f+.5f*65f,DIAL_ICON_OUTERMOST=106.5f+.75f*65f;
+  static final float DIAL_ICON=24f,DIAL_ICON_AIR=2f;
+  /** core prayerSectorIconRadius: a narrow prayer's icon moves out just far
+   * enough to clear the badges (height {@code h}) on its two dividers at
+   * any rotation (core prayerDialBadgeReach), never past the outermost. */
+  static float dialIconRadius(float sector,float h){
+    float bw=h*1.32f,corner=h*.3f;
+    float reach=(float)Math.hypot(bw/2f-corner,h/2f-corner)+corner;
+    double half=Math.toRadians(Math.min(sector,180f)/2f);
+    float clearance=reach+DIAL_ICON/2f+DIAL_ICON_AIR;
+    float across=(float)(DIAL_BADGE_RADIUS*Math.sin(half));
+    if(clearance<=across)return DIAL_ICON_RADIUS;
+    float needed=(float)(DIAL_BADGE_RADIUS*Math.cos(half)+Math.sqrt(clearance*clearance-across*across));
+    return Math.min(DIAL_ICON_OUTERMOST,Math.max(DIAL_ICON_RADIUS,needed));
+  }
   /** centerMedallionLayout: the medallion is .585 of the dial, drawn in a
    * 220-unit viewBox (outer ring 108, inner 104, dots at 101). */
   static final float MEDALLION_FRACTION=.585f,MEDALLION_VIEWBOX=220f;
   /** core KERAHAT_APPROACH_SECONDS. */
   static final int KERAHAT_APPROACH_SECONDS=20*60;
   private static final String[] NAMES={"İmsak","Güneş","Öğle","İkindi","Akşam","Yatsı"};
-  /** core prayerBadgeInk for each prayer colour. */
+  /** core prayerBadgeInk for each prayer colour (the icons). */
   private static final int[] BADGE_INK={
       0xFF081A26,0xFF343C36,0xFF0D394D,0xFF32322A,0xFF081A26,0xFFD5DCEA
+  };
+  /** core prayerDialBadgeInk (the badges' text): dark on all six, Yatsı too. */
+  private static final int[] BADGE_TEXT_INK={
+      0xFF081A26,0xFF343C36,0xFF0D394D,0xFF32322A,0xFF081A26,0xFF081A26
   };
   private static final int[] ICONS={R.drawable.widget_ic_imsak,R.drawable.widget_ic_gunes,
       R.drawable.widget_ic_ogle,R.drawable.widget_ic_ikindi,R.drawable.widget_ic_aksam,
@@ -470,11 +492,17 @@ public final class PrayerRingBitmapRenderer {
         }
       }
       canvas.restore();
-      // Icons three quarters into the band at each prayer's centre angle and
-      // badges a quarter in at its start, both kept upright.
+      // Badges: one size for all six, from the closest pair of prayers.
+      float narrowest=360f;
+      for(int i=0;i<6;i++)narrowest=Math.min(narrowest,to[i]-from[i]);
+      float chord=2f*DIAL_BADGE_RADIUS*(float)Math.sin(Math.toRadians(Math.min(narrowest,120f)/2f));
+      float h=Math.max(22f,Math.min(29f,(chord-1f)/1.408f)),bw=h*1.32f,gap=h*.1f;
+      // Icons in the middle of the band at each prayer's centre angle (a
+      // narrow prayer's a little further out) and badges at its start on the
+      // middle of the divider, both kept upright.
       for(int i=0;i<6;i++){
-        float angle=(from[i]+to[i])/2f+turn;
-        float cx=px(mid,u,angle,DIAL_ICON_RADIUS),cy=py(mid,u,angle,DIAL_ICON_RADIUS);
+        float angle=(from[i]+to[i])/2f+turn,radius=dialIconRadius(to[i]-from[i],h);
+        float cx=px(mid,u,angle,radius),cy=py(mid,u,angle,radius);
         Drawable icon=context.getDrawable(ICONS[i]);
         if(icon==null)continue;
         icon=icon.mutate();
@@ -483,11 +511,6 @@ public final class PrayerRingBitmapRenderer {
         icon.setBounds(Math.round(cx-half),Math.round(cy-half),Math.round(cx+half),Math.round(cy+half));
         icon.draw(canvas);
       }
-      // Badges: one size for all six, from the closest pair of prayers.
-      float narrowest=360f;
-      for(int i=0;i<6;i++)narrowest=Math.min(narrowest,to[i]-from[i]);
-      float chord=2f*DIAL_BADGE_RADIUS*(float)Math.sin(Math.toRadians(Math.min(narrowest,120f)/2f));
-      float h=Math.max(22f,Math.min(29f,(chord-1f)/1.408f)),bw=h*1.32f,gap=h*.1f;
       float timeFont=h*.358f,nameFont=timeFont*.87f;
       Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);
       Paint text=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -502,10 +525,11 @@ public final class PrayerRingBitmapRenderer {
         fill.setStyle(Paint.Style.FILL);fill.setColor(COLORS[i]);
         canvas.drawRoundRect(box,h*.3f*u,h*.3f*u,fill);
         fill.setStyle(Paint.Style.STROKE);
-        fill.setStrokeWidth((i==next?1.7f:.8f)*u);
-        fill.setColor(i==next?0xFFFFFFFF:BADGE_INK[i]==0xFFD5DCEA?0x66FFFFFF:0x8F081A26);
+        // One dark outline on all six (owner, 03.12.2026: no white frame).
+        fill.setStrokeWidth(.8f*u);
+        fill.setColor(0x8F081A26);
         canvas.drawRoundRect(box,h*.3f*u,h*.3f*u,fill);
-        text.setColor(BADGE_INK[i]);
+        text.setColor(BADGE_TEXT_INK[i]);
         text.setTypeface(heavy);
         text.setTextSize(timeFont*u);
         float top=box.top+gap*u;

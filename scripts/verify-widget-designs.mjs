@@ -202,22 +202,41 @@ assert.match(pipe,/PrayerRingBitmapRenderer\.renderDial\(app,times,\s*snapshot\.
   'the dial is drawn with the day\'s kerahet windows in the card\'s theme');
 const ring=read(p+'PrayerRingBitmapRenderer.java');
 // Widget Design 12 — owner (29.11.2026): the 4×4 is the home dial. Its art
-// keeps core's dial geometry (band 106.5…171.5, badges at a quarter of the
-// band, icons at three quarters) and the badge inks of prayerBadgeInk,
-// the same inks the filled widget cells use.
+// keeps core's dial geometry (band 106.5…171.5, badges and icons where
+// prayerWheelPresentation puts them) and its inks: the icons take
+// prayerBadgeInk (the filled widget cells' inks), the badge text
+// prayerDialBadgeInk.
 {
   const core=read('packages/core/src/prayerWheelPresentation.ts');
   const band=core.match(/DIAL_BAND=\{inner:([\d.]+),outer:([\d.]+)\}/)??
     core.match(/inner:\s*([\d.]+),\s*outer:\s*([\d.]+)/);
   assert.ok(band,'core DIAL_BAND not found');
   const [inner,outer]=[Number(band[1]),Number(band[2])];
-  assert.match(ring,new RegExp('DIAL_BADGE_RADIUS='+inner+'f\\+\\.25f\\*'+(outer-inner)+'f'),'badges at a quarter of the band');
-  assert.match(ring,new RegExp('DIAL_ICON_RADIUS='+inner+'f\\+\\.75f\\*'+(outer-inner)+'f'),'icons at three quarters');
+  // Owner (03.12.2026): badges in the middle of their divider's free stretch,
+  // icons in the middle of the band (a narrow prayer's just far enough out to
+  // clear its badges), every badge text dark, one dark outline: the very
+  // numbers core's prayerWheelPresentation gives the home dial.
+  const dial=await import('../packages/core/src/prayerWheelPresentation.ts');
+  const javaFloat=name=>Number(ring.match(new RegExp('\\b'+name+'=([\\d.]+)f'))[1]);
+  assert.equal(javaFloat('DIAL_INNER_RIM'),dial.DIAL_INNER_RIM);
+  assert.equal(javaFloat('DIAL_KERAHET_TRACK'),dial.DIAL_KERAHET_TRACK);
+  assert.match(ring,/DIAL_BADGE_RADIUS=\(DIAL_INNER_RIM\+DIAL_KERAHET_TRACK\)\/2f;/,'badges in the middle of the divider');
+  assert.match(ring,new RegExp('DIAL_ICON_RADIUS='+inner+'f\\+\\.5f\\*'+(outer-inner)+'f,DIAL_ICON_OUTERMOST='+inner+'f\\+\\.75f\\*'+(outer-inner)+'f;'),'icons in the middle of the band');
+  assert.equal(dial.DIAL_ICON.radius,inner+.5*(outer-inner));
+  assert.equal(dial.DIAL_ICON.outermost,inner+.75*(outer-inner));
+  assert.match(ring,/static final float DIAL_ICON=24f,DIAL_ICON_AIR=2f;/);
+  assert.match(ring,/float reach=\(float\)Math\.hypot\(bw\/2f-corner,h\/2f-corner\)\+corner;\n\s*double half=Math\.toRadians\(Math\.min\(sector,180f\)\/2f\);\n\s*float clearance=reach\+DIAL_ICON\/2f\+DIAL_ICON_AIR;\n\s*float across=\(float\)\(DIAL_BADGE_RADIUS\*Math\.sin\(half\)\);\n\s*if\(clearance<=across\)return DIAL_ICON_RADIUS;\n\s*float needed=\(float\)\(DIAL_BADGE_RADIUS\*Math\.cos\(half\)\+Math\.sqrt\(clearance\*clearance-across\*across\)\);\n\s*return Math\.min\(DIAL_ICON_OUTERMOST,Math\.max\(DIAL_ICON_RADIUS,needed\)\);/,
+    'widget icon radius is core prayerSectorIconRadius');
+  assert.match(ring,/float angle=\(from\[i\]\+to\[i\]\)\/2f\+turn,radius=dialIconRadius\(to\[i\]-from\[i\],h\);/);
   assert.match(ring,/Math\.max\(22f,Math\.min\(29f,\(chord-1f\)\/1\.408f\)\),bw=h\*1\.32f,gap=h\*\.1f/,
     'badge size follows core prayerDialBadge');
-  const badgeInk=[...ring.match(/BADGE_INK=\{([^}]*)\}/)[1].matchAll(/0xFF([0-9A-F]{6})/g)].map(m=>'#'+m[1]);
+  const hexes=name=>[...ring.match(new RegExp(name+'=\\{([^}]*)\\}'))[1].matchAll(/0xFF([0-9A-F]{6})/g)].map(m=>'#'+m[1]);
   const fillInk=[...scheduler.match(/PRAYER_FILL_INK=\{([^}]*)\}/)[1].matchAll(/"(#[0-9A-F]{6})"/g)].map(m=>m[1]);
-  assert.deepEqual(badgeInk,fillInk,'dial badges and filled cells share the badge inks');
+  assert.deepEqual(hexes('BADGE_INK'),fillInk,'dial icons and filled cells share the badge inks');
+  assert.deepEqual(hexes('BADGE_TEXT_INK'),hexes('COLORS').map(dial.prayerDialBadgeInk),
+    'badge text is core prayerDialBadgeInk: dark on all six');
+  assert.match(ring,/fill\.setStrokeWidth\(\.8f\*u\);\n\s*fill\.setColor\(0x8F081A26\);/,'one dark outline on every badge');
+  assert.doesNotMatch(ring,/i==next\?0xFFFFFFFF/,'no white frame on the next prayer');
   assert.match(ring,/context\.getDrawable\(ICONS\[i\]\)/,'dial icons are the widget prayer icons');
 }
 // Home-dial look: prayer colours, gold rim + hour ticks, "now" pointer at 12.

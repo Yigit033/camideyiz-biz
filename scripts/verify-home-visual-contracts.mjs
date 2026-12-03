@@ -304,10 +304,16 @@ assert.match(wheel,/window\.state==='active'\?14/);
 assert.doesNotMatch(wheel,/arc\(window\.from,window\.to,112\)/,'no kerahet mark under the badges');
 assert.match(wheel,/const INNER_KERAHET_RADIUS=102\.5;/);
 assert.match(wheel,/style=\{\[StyleSheet\.absoluteFill,innerMarksStyle\]\}/);
-// Badges a quarter into the band and icons three quarters, one size and
-// font for all six (prayerDialBadge in core).
+// Owner (03.12.2026): badges in the middle of their divider's free stretch
+// and icons in the middle of the band (core prayerSectorVisualLayout, which
+// moves a narrow prayer's icon out just enough to clear its badges), one
+// size and font for all six (prayerDialBadge in core). Every badge reads in
+// a dark ink (Yatsı's too) inside one dark outline; none is singled out.
 assert.match(wheel,/prayerSectorVisualLayout\(sector\.from,sector\.to,narrowest\)/);
 assert.match(wheel,/paddingVertical:layout\.clockGap\*scale,gap:layout\.clockGap\*scale/);
+assert.match(wheel,/const ink=prayerDialBadgeInk\(badgeColor\);\n\s*const badgeBorder='rgba\(8,26,38,\.56\)';/);
+assert.match(wheel,/borderWidth:\.8\*scale,/);
+assert.doesNotMatch(wheel,/next=\{!preview&&item\.key===nextKey\}|badgeBorder=next/,'no white frame on the next prayer');
 // "… Kalan" takes the countdown's blue.
 assert.match(wheel,/color:preview\|\|isManualSelection\?colors\.text:colors\.emerald/);
 // Owner (03.12.2026): under the countdown the dial counts down to the
