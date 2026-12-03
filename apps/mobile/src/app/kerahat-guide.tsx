@@ -12,6 +12,9 @@ import posterIntegrity from '../../assets/kerahat/poster-integrity.json';
  * Pixel-identical lossless WebP copies of the owner's PNG teaching posters
  * (renewed 03.12.2026). Never edit, recolour, crop, cover or redraw the
  * poster pixels/text. Their size comes from the verified manifest.
+ *
+ * Owner (03.12.2026): no zoom. The poster is shown whole, as wide as the
+ * screen allows, and the page simply scrolls; a touch on it does nothing.
  */
 const POSTERS={
   heavy:require('../../assets/kerahat/agir-kerahat.webp'),
@@ -30,20 +33,15 @@ const TABS:readonly {key:Tab;label:string}[]=[
 export default function KerahatGuideScreen(){
   const params=useLocalSearchParams<{tab?:string}>();
   const [tab,setTab]=useState<Tab>(params.tab==='light'?'light':'heavy');
-  const [zoomed,setZoomed]=useState(false);
   const {width}=useWindowDimensions();
   const {colors}=useAppTheme();
 
   useEffect(()=>{
     setTab(params.tab==='light'?'light':'heavy');
-    setZoomed(false);
   },[params.tab]);
 
-  // Full poster fit at 1×; 2× uses horizontal pan and the parent vertical
-  // scroll. No nested same-direction ScrollView in the non-zoomed state.
-  // Limit tablet width to a readable poster column without altering pixels.
-  const viewportWidth=Math.max(1,Math.min(560,width-28));
-  const posterWidth=zoomed?viewportWidth*2:viewportWidth;
+  // The whole poster at the screen's width; a tablet gets a readable column.
+  const posterWidth=Math.max(1,Math.min(560,width-28));
   const posterHeight=posterWidth*ORIGINAL_HEIGHT/ORIGINAL_WIDTH;
   const selected=tab==='heavy'
     ?'Ağır Kerahet Vakitleri':'Hafif Kerahet Vakitleri';
@@ -53,13 +51,6 @@ export default function KerahatGuideScreen(){
   const metadata=Image.resolveAssetSource(POSTERS[tab]);
   const posterReady=metadata?.width===ORIGINAL_WIDTH &&
     metadata?.height===ORIGINAL_HEIGHT;
-  const poster=posterReady?<Image
-    source={POSTERS[tab]}
-    resizeMode="contain"
-    accessible
-    accessibilityLabel={selected+'; orijinal bilgilendirme görseli'}
-    style={{width:posterWidth,height:posterHeight,backgroundColor:PAPER}}
-  />:null;
 
   return <SafeAreaView edges={['top','bottom']}
     style={[styles.screen,{backgroundColor:colors.canvas}]}>
@@ -76,18 +67,6 @@ export default function KerahatGuideScreen(){
           Ağır ve hafif kerahet rehberi
         </Text>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={zoomed?'Görseli normal boyuta küçült':'Görseli okumak için büyüt'}
-        accessibilityState={{expanded:zoomed}}
-        disabled={!posterReady}
-        onPress={()=>setZoomed(value=>!value)}
-        style={[styles.zoom,{borderColor:colors.border,
-          backgroundColor:zoomed?colors.soft:colors.surface,
-          opacity:posterReady?1:.45}]}>
-        <Feather name={zoomed?'minimize-2':'maximize-2'}
-          color={colors.gold} size={19}/>
-      </Pressable>
     </View>
 
     <View accessibilityRole="tablist"
@@ -97,7 +76,7 @@ export default function KerahatGuideScreen(){
         const active=tab===item.key;
         return <Pressable key={item.key} accessibilityRole="tab"
           accessibilityState={{selected:active}}
-          onPress={()=>{setTab(item.key);setZoomed(false);}}
+          onPress={()=>setTab(item.key)}
           style={[styles.tab,{
             backgroundColor:active
               ?item.key==='heavy'?'#8F3A42':'#116D71'
@@ -110,48 +89,25 @@ export default function KerahatGuideScreen(){
       })}
     </View>
 
-    <ScrollView key={tab+'-'+(zoomed?'large':'normal')}
+    <ScrollView key={tab}
       showsVerticalScrollIndicator={false}
       bounces={false}
       contentContainerStyle={styles.page}>
-      <View style={[styles.imageFrame,{width:viewportWidth}]}>
-        {!posterReady?
-          <View style={[styles.unavailable,{borderColor:colors.border}]}>
-            <Feather name="alert-triangle" size={26} color={colors.gold}/>
-            <Text style={[styles.unavailableTitle,{color:colors.text}]}>
-              Görsel yüklenemedi
-            </Text>
-          </View>
-        :zoomed?
-          <ScrollView horizontal nestedScrollEnabled bounces={false}
-            showsHorizontalScrollIndicator
-            style={{width:viewportWidth}}
-            contentContainerStyle={{width:posterWidth}}>
-            {poster}
-          </ScrollView>
-        :
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={selected+' görselini büyüt'}
-            onPress={()=>setZoomed(true)}>
-            {poster}
-          </Pressable>
-        }
-      </View>
-      {posterReady?(zoomed?
-        <Text style={[styles.hint,{color:colors.muted}]}>
-          Büyütülmüş görseli sağa ve sola kaydırarak okuyabilirsin.
-        </Text>
-      :
-        <Pressable accessibilityRole="button"
-          accessibilityLabel="Görseli iki kat büyüt"
-          onPress={()=>setZoomed(true)}
-          style={styles.expand}>
-          <Feather name="zoom-in" size={16} color={colors.gold}/>
-          <Text style={[styles.hint,{color:colors.muted}]}>
-            Yakından okumak için görsele dokun
+      <View style={[styles.imageFrame,{width:posterWidth}]}>
+        {posterReady?<Image
+          source={POSTERS[tab]}
+          resizeMode="contain"
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={selected}
+          style={{width:posterWidth,height:posterHeight,backgroundColor:PAPER}}
+        />:<View style={[styles.unavailable,{borderColor:colors.border}]}>
+          <Feather name="alert-triangle" size={26} color={colors.gold}/>
+          <Text style={[styles.unavailableTitle,{color:colors.text}]}>
+            Görsel yüklenemedi
           </Text>
-        </Pressable>):null}
+        </View>}
+      </View>
     </ScrollView>
   </SafeAreaView>;
 }
@@ -166,8 +122,6 @@ const styles=StyleSheet.create({
   heading:{flex:1,gap:4},
   title:{fontFamily:'serif',fontSize:19,fontWeight:'800'},
   subtitle:{fontSize:10.5},
-  zoom:{height:44,width:44,borderRadius:14,borderWidth:1,
-    alignItems:'center',justifyContent:'center'},
   tabs:{marginHorizontal:14,marginTop:12,marginBottom:9,
     borderRadius:16,borderWidth:1,padding:5,
     flexDirection:'row',gap:5},
@@ -177,11 +131,7 @@ const styles=StyleSheet.create({
   page:{alignItems:'center',paddingHorizontal:14,paddingBottom:30},
   imageFrame:{overflow:'hidden',backgroundColor:PAPER,
     alignItems:'center'},
-  hint:{fontSize:11.5,lineHeight:18,textAlign:'center'},
-  expand:{paddingVertical:13,alignSelf:'center',flexDirection:'row',
-    alignItems:'center',gap:7},
   unavailable:{width:'100%',minHeight:270,borderWidth:1,
     justifyContent:'center',alignItems:'center',gap:10,padding:25},
   unavailableTitle:{fontSize:14,fontWeight:'700',textAlign:'center'},
-  unavailableDetail:{fontSize:12,lineHeight:19,textAlign:'center'},
 });
