@@ -95,8 +95,8 @@ assert.match(configPlugin,/'PremiumPrayerRingWidgetProvider'/);
 assert.match(configPlugin,/'SquarePrayerRingWidgetProvider'/);
 // The product ships exactly the widgets the owner chose (02.12.2026: seven,
 // then the home dial with the prayers listed on its left);
-// the others stay in the code with their receivers disabled, so no launcher
-// lists them.
+// the others stay in the code but out of the manifest, so no launcher can
+// list them.
 {
   const entries=[...configPlugin.matchAll(/\{name:'(\w+)',title:'[^']*',\s*info:'\w+'(,hidden:true)?\}/g)];
   assert.equal(entries.length,13,'every widget family is declared once');
@@ -104,8 +104,11 @@ assert.match(configPlugin,/'SquarePrayerRingWidgetProvider'/);
   assert.deepEqual(shipped,['CompactPrayerWidgetProvider','NextWidePrayerWidgetProvider',
     'PrayerColumnWidgetProvider','PrayerDayWidgetProvider','PrayerDialListWidgetProvider',
     'PrayerRowWidgetProvider','PrayerStripWidgetProvider','PremiumPrayerRingWidgetProvider'],'the seven shipped widgets');
-  assert.match(configPlugin,/'android:enabled':item\.hidden\?'false':'true'/,
-    'hidden widgets are disabled receivers');
+  // A hidden family is not declared at all (a disabled receiver still showed
+  // as a black picker entry on ColorOS), and an earlier declaration is removed.
+  assert.match(configPlugin,/if\(item\.hidden\)\{\n\s*application\.receiver=application\.receiver\.filter\(x=>!declared\(x\)\);\n\s*continue;\n\s*\}/,
+    'hidden widgets are never declared in the manifest');
+  assert.doesNotMatch(configPlugin,/'android:enabled'/,'no disabled widget receivers');
 }
 assert.match(asyncRefresh,/ScheduledThreadPoolExecutor\(1,/,
   'native widget coordinator must be a single ordered worker');

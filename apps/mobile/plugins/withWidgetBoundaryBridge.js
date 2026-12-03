@@ -21,9 +21,10 @@ const FILES=[
 ];
 // The product ships the owner's widgets (02.12.2026: "widgetler tek olacak
 // üründe, diğerlerini gizle"; then the home dial with the prayers listed on
-// its left). The other families keep their code but their
-// receivers are disabled: no launcher lists them, none renders, and turning
-// one back on is a one-word change here.
+// its left). The other families keep their code, but a hidden one is not
+// declared in the manifest at all (owner, 03.12.2026: a disabled receiver
+// still showed as a black entry in the ColorOS picker): no launcher can list
+// or render it. Removing ",hidden:true" brings one back.
 const PROVIDERS=[
   {name:'NextPrayerWidgetProvider',title:'Sıradaki Vakit',
     info:'widget_next_prayer_info',hidden:true},
@@ -150,18 +151,24 @@ function withReceiver(config){
     // intentionally disabled in app.json; iOS WidgetKit remains enabled.
     for(const item of PROVIDERS){
       const providerName='biz.camideyiz.app.'+item.name;
+      const declared=x=>x.$?.['android:name']===providerName||
+        x.$?.['android:name']==='.'+item.name;
+      // Prebuild updates the manifest in place: drop a hidden family an
+      // earlier build declared.
+      if(item.hidden){
+        application.receiver=application.receiver.filter(x=>!declared(x));
+        continue;
+      }
       const provider={
         $:{'android:name':providerName,'android:exported':'true',
-          'android:enabled':item.hidden?'false':'true','android:label':item.title},
+          'android:label':item.title},
         'intent-filter':[{'action':[{
           $:{'android:name':'android.appwidget.action.APPWIDGET_UPDATE'},
         }]}],
         'meta-data':[{$:{'android:name':'android.appwidget.provider',
           'android:resource':'@xml/'+item.info}}],
       };
-      const idx=application.receiver.findIndex(x=>
-        x.$?.['android:name']===providerName||
-        x.$?.['android:name']==='.'+item.name);
+      const idx=application.receiver.findIndex(declared);
       if(idx<0)application.receiver.push(provider);
       else application.receiver[idx]=provider;
     }
