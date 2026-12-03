@@ -832,6 +832,16 @@ for(const suffix of ['','_light']){
   const visible=column.children.filter(n=>attr(n,'visibility')!=='gone').map(weight);
   near(visible.reduce((a,b)=>a+b,0),360,'the centre fills the 360-unit dial');
   near(visible.reduce((a,b)=>a+b,0)-5*k('DIAL_GAP_EXTRA')+k('DIAL_KERAHET'),360,'and so with "Kerahet Vakti"');
+  // Owner (03.12.2026): the Hijri and the Gregorian date never run into each
+  // other. Each date line gets 13 units (8dp on the listed widget's ~230dp
+  // dial, room for a 7sp line), and every centre line is sized by row(),
+  // which lets the floor give way before a line outgrows its row.
+  assert.ok(k('DIAL_DATES')/2>=13,'each date line has room for a readable line');
+  assert.match(scale,/float date=Math\.min\(\n\s*row\(context,chord\(side,DIAL_SAFE,y,line\),unit\*line,7f,15f,true,hijri\),\n\s*row\(context,chord\(side,DIAL_SAFE,y\+line,line\),unit\*line,7f,15f,true,civil\)\);/);
+  assert.doesNotMatch(scale.slice(scale.indexOf('static DialType dial('),scale.indexOf('private static float row(')),
+    /[^.]fit\(context/,'every dial centre line is sized by row()');
+  assert.match(scale,/float tallest=fit\(context,1e6f,heightDp,0f,maxSp,bold,texts\);\n\s*return Math\.min\(fitted,tallest\);/,
+    'a centre line never outgrows its row');
   const sides=column.parent.children.map(weight);
   near(sides[0],k('DIAL_SIDE'),'4×4 centre margin');near(sides[1],k('DIAL_COLUMN'),'4×4 centre column');
   near(sides[0]+sides[1]+sides[2],360,'the centre spans the dial');

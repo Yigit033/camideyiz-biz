@@ -25,10 +25,10 @@
   <ImageView android:id="@+id/widget_ring_premium_minaret" android:layout_width="match_parent" android:layout_height="0dp"
    android:layout_weight="44" android:src="@drawable/widget_minaret_light" android:scaleType="fitCenter"
    android:contentDescription="Osmanlı minaresi"/>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6.3" android:text=""/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4.9" android:text=""/>
   <TextView android:id="@+id/widget_ring_premium_gap_0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.2" android:text=""/>
   <LinearLayout android:id="@+id/widget_ring_premium_dates" android:layout_width="match_parent" android:layout_height="0dp"
-   android:layout_weight="19" android:orientation="vertical">
+   android:layout_weight="26" android:orientation="vertical">
   <TextView android:id="@+id/widget_ring_premium_hijri" android:layout_width="match_parent" android:layout_height="0dp"
    android:layout_weight="1" android:text="" android:textSize="10sp" android:textColor="#91652D" android:textStyle="bold"
    android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
@@ -36,11 +36,11 @@
    android:layout_weight="1" android:text="" android:textSize="10sp" android:textColor="#91652D" android:textStyle="bold"
    android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
   </LinearLayout>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6.3" android:text=""/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4.9" android:text=""/>
   <TextView android:id="@+id/widget_ring_premium_gap_1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.2" android:text=""/>
   <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="7"
    android:src="@drawable/widget_ornament_light" android:scaleType="fitCenter" android:contentDescription="@null"/>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6.3" android:text=""/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4.9" android:text=""/>
   <TextView android:id="@+id/widget_ring_premium_gap_2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.2" android:text=""/>
   <TextView android:id="@+id/widget_ring_premium_next" android:layout_width="match_parent" android:layout_height="0dp"
    android:layout_weight="15" android:text="Takvim" android:textSize="13sp" android:textColor="#0C76B4" android:textStyle="bold"
@@ -51,11 +51,11 @@
   <TextView android:id="@+id/widget_ring_premium_kerahet" android:layout_width="match_parent" android:layout_height="0dp"
    android:layout_weight="11" android:text="Kerahet Vakti" android:textSize="10sp" android:textColor="#A64B0B" android:textStyle="bold" android:visibility="gone"
    android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6.3" android:text=""/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4.9" android:text=""/>
   <TextView android:id="@+id/widget_ring_premium_gap_3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.2" android:text=""/>
   <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="7"
    android:src="@drawable/widget_ornament_light" android:scaleType="fitCenter" android:contentDescription="@null"/>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6.3" android:text=""/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4.9" android:text=""/>
   <TextView android:id="@+id/widget_ring_premium_gap_4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.2" android:text=""/>
   <LinearLayout android:id="@+id/widget_ring_premium_place" android:layout_width="match_parent" android:layout_height="0dp"
    android:layout_weight="12" android:orientation="horizontal" android:gravity="center">

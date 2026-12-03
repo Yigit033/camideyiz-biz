@@ -170,9 +170,9 @@ final class WidgetTypeScale{
   // behind a gold pin, with equal gaps between the blocks. "Kerahet Vakti"
   // takes its line from the five gaps' extra room, so nothing else moves.
   static final float DIAL_SIDE=90f,DIAL_COLUMN=180f;
-  static final float DIAL_TOP=85.5f,DIAL_MINARET=44f,DIAL_DATES=19f,DIAL_ORNAMENT=7f;
+  static final float DIAL_TOP=85.5f,DIAL_MINARET=44f,DIAL_DATES=26f,DIAL_ORNAMENT=7f;
   static final float DIAL_TITLE=15f,DIAL_COUNTDOWN=31f,DIAL_KERAHET=11f,DIAL_CITY=12f;
-  static final float DIAL_BOTTOM=97f,DIAL_GAP=6.3f,DIAL_GAP_EXTRA=2.2f,DIAL_PIN_GAP=3f;
+  static final float DIAL_BOTTOM=97f,DIAL_GAP=4.9f,DIAL_GAP_EXTRA=2.2f,DIAL_PIN_GAP=3f;
   /** Text stays inside the gold dot ring; the district may reach the inner
    * gold ring, as the home medallion lets it (centerMedallionLayout). */
   static final float DIAL_SAFE=94f,DIAL_SAFE_CITY=99f;
@@ -196,21 +196,33 @@ final class WidgetTypeScale{
     float y=-180f+DIAL_TOP+DIAL_MINARET+gap;
     // Two date lines at one size: each fits its own chord, the smaller wins.
     float date=Math.min(
-        fit(context,chord(side,DIAL_SAFE,y,line),unit*line,7f,15f,true,hijri),
-        fit(context,chord(side,DIAL_SAFE,y+line,line),unit*line,7f,15f,true,civil));
+        row(context,chord(side,DIAL_SAFE,y,line),unit*line,7f,15f,true,hijri),
+        row(context,chord(side,DIAL_SAFE,y+line,line),unit*line,7f,15f,true,civil));
     y+=DIAL_DATES+gap+DIAL_ORNAMENT+gap;
-    float heading=fit(context,chord(side,DIAL_SAFE,y,DIAL_TITLE),unit*DIAL_TITLE,8f,22f,true,title);
+    float heading=row(context,chord(side,DIAL_SAFE,y,DIAL_TITLE),unit*DIAL_TITLE,8f,22f,true,title);
     y+=DIAL_TITLE+DIAL_COUNTDOWN;
-    float mark=fit(context,chord(side,DIAL_SAFE,y,DIAL_KERAHET),unit*DIAL_KERAHET,7f,16f,true,
+    float mark=row(context,chord(side,DIAL_SAFE,y,DIAL_KERAHET),unit*DIAL_KERAHET,7f,16f,true,
         "Kerahet Vakti");
     if(kerahet)y+=DIAL_KERAHET;
     y+=gap+DIAL_ORNAMENT+gap;
     // The pin is as tall as the district's letters, 3dp before them.
     float room=chord(side,DIAL_SAFE_CITY,y,DIAL_CITY),height=unit*DIAL_CITY;
-    float district=fit(context,room-DIAL_PIN_GAP-height,height,7f,15f,false,city);
+    float district=row(context,room-DIAL_PIN_GAP-height,height,7f,15f,false,city);
     for(int pass=0;pass<2;pass++)
-      district=fit(context,room-DIAL_PIN_GAP-district/density,height,7f,15f,false,city);
+      district=row(context,room-DIAL_PIN_GAP-district/density,height,7f,15f,false,city);
     return new DialType(date,heading,mark,district,district/density);
+  }
+  /**
+   * A centre line of the dial: {@link #fit} that never outgrows its row.
+   * On a small dial or a large system font the readability floor gives way
+   * to the row's height, so neighbouring lines (the Hijri and the Gregorian
+   * date) can never run into each other (owner, 03.12.2026).
+   */
+  private static float row(Context context,float widthDp,float heightDp,float minSp,float maxSp,
+      boolean bold,String... texts){
+    float fitted=fit(context,widthDp,heightDp,minSp,maxSp,bold,texts);
+    float tallest=fit(context,1e6f,heightDp,0f,maxSp,bold,texts);
+    return Math.min(fitted,tallest);
   }
 
   // Date headers (daily, focus, strip, premium ring): the mark, 8dp, the two
