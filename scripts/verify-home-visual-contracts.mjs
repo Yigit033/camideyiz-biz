@@ -348,4 +348,38 @@ assert.ok(sectionHeaders>=4&&fittedTitles===sectionHeaders,
   'every reminders section title fits beside its switch or button ('+fittedTitles+'/'+sectionHeaders+')');
 assert.match(reminders,/<Text \{\.\.\.SECTION_TITLE_FIT\}[^>]*>\s*Namaz Vakti Hatırlatmaları\s*<\/Text>/);
 
+// Owner (03.12.2026): the kerahet posters have no zoom. The whole poster at
+// the screen's width; a touch on it does nothing.
+{
+  const guide=read('apps/mobile/src/app/kerahat-guide.tsx');
+  assert.doesNotMatch(guide,/setZoomed|zoomed|'maximize-2'|'zoom-in'|horizontal nestedScrollEnabled|büyüt|Yakından okumak/,
+    'no zoom on the kerahet posters');
+  assert.doesNotMatch(guide,/<Pressable[^>]*>\s*\{?\s*<Image/,'the poster is not a button');
+  assert.match(guide,/const posterWidth=Math\.max\(1,Math\.min\(560,width-28\)\);/);
+}
+// Owner (03.12.2026): Günün Ayeti and Günün Hadisi come from Diyanet each
+// day (core parseDiyanetDailyContent); the 30-day local catalog is gone. A
+// card opens the full text with the source link at the bottom.
+{
+  const section=read('apps/mobile/src/features/wisdom/DailyWisdomSection.tsx');
+  const hook=read('apps/mobile/src/features/wisdom/useDailyWisdom.ts');
+  const favourites=read('apps/mobile/src/features/wisdom/useWisdomFavorites.ts');
+  assert.doesNotMatch(section+hook+favourites,/dailyWisdom\(|WISDOM_LIBRARY|DAILY_WISDOM_PAIRS|30 günlük|\. gün/,
+    'no local 30-day catalog');
+  assert.match(hook,/await fetch\(DIYANET_DAILY_CONTENT_URL,\{\n\s*headers:\{Accept:'application\/json'\},signal:controller\.signal,/);
+  assert.match(hook,/return parseDiyanetDailyContent\(await response\.json\(\),dateISO\);/);
+  assert.match(hook,/if\(!isDiyanetContentForDate\(fetched,dateISO\)\)return;/,'yesterday\'s content is never kept as today\'s');
+  assert.match(hook,/if\(isDailyWisdom\(value\)\)stored=value;/,'a stored day is used only while whole');
+  assert.match(section,/const \{wisdom,status,retry\}=useDailyWisdom\(dateISO\);/);
+  assert.match(section,/verse:'Kur’an-ı Kerim’de oku',hadith:'Hadislerle İslâm’da oku',/);
+  assert.match(section,/onPress=\{\(\)=>\{void Linking\.openURL\(detail\.sourceUrl\)\.catch\(\(\)=>undefined\);\}\}/,
+    'the detail opens the source');
+  // The source link is the last thing on the detail page.
+  const detail=section.slice(section.indexOf(':detail?<ScrollView'));
+  assert.ok(detail.indexOf('Linking.openURL')>detail.indexOf("'Paylaş'")||
+    detail.indexOf('Linking.openURL')>detail.indexOf('>Paylaş<'),'the source link sits at the bottom');
+  assert.match(favourites,/const KEY='@camideyiz\/wisdom-favorites\/v4';/);
+  assert.match(favourites,/if\(!isWisdomItem\(item\)\|\|seen\.has\(item\.id\)\)return false;/);
+}
+
 console.log('Home visual QA: the owner logo kept small, dial fitted above the fold, centred date rule, 1.5× Süleymaniye-type minaret crowning the medallion one breath under its gold ring with an equal-gap stack and live Kerahet line on every dial size, uncropped aligned gallery, removed redundant rows, strong kerahet cues and reminders titles that fit beside their switches OK');
