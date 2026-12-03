@@ -100,8 +100,13 @@ function Invoke-GradleBuild {
   # Kotlin compiles inside the Gradle JVM: no second multi-GB Kotlin daemon.
   $env:CAMIDEYIZ_METRO_MAX_WORKERS = "$($Plan.MetroWorkers)"
   $jvm = "-Xmx$($Plan.HeapGB)g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=256m $($Plan.JitArgs) -Dfile.encoding=UTF-8"
+  # --build-cache: task outputs (Kotlin/Java of every native module, R, dex)
+  # live in GRADLE_USER_HOME (C:\g), outside the android folder, so even a
+  # regenerated android project (expo prebuild --clean, or Expo clearing a
+  # project it found malformed: 03.12.2026, 699 of 727 tasks reran) reuses
+  # them instead of compiling every library again. Gradle evicts old entries.
   Invoke-Checked $Label {
-    & $Gradlew $Task --stacktrace --no-daemon "--max-workers=$($Plan.Workers)" `
+    & $Gradlew $Task --stacktrace --no-daemon --build-cache "--max-workers=$($Plan.Workers)" `
       "-Dorg.gradle.jvmargs=$jvm" '-Pkotlin.compiler.execution.strategy=in-process' `
       '-PreactNativeArchitectures=arm64-v8a'
   }
