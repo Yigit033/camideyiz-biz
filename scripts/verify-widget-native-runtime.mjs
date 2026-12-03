@@ -23,7 +23,8 @@ assert.equal(widgetBridgeAvailable('android',{
   ...native,selectDistrict:'not a function',
 }),false);
 
-const read=p=>readFileSync(resolve(import.meta.dirname,'..',p),'utf8');
+// Windows checkouts (core.autocrlf) carry CRLF: every contract reads LF text.
+const read=p=>readFileSync(resolve(import.meta.dirname,'..',p),'utf8').replace(/\r\n/g,'\n');
 const wrapper=read('apps/mobile/src/features/native/nativeRuntime.ts');
 const publisher=read('apps/mobile/src/features/widgets/widgetSync.android.ts');
 const background=read('apps/mobile/src/features/widgets/widgetBackground.ts');

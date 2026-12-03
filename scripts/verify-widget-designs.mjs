@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-const read=p=>readFileSync(resolve(import.meta.dirname,'..',p),'utf8');
+// Windows checkouts (core.autocrlf) carry CRLF: every contract reads LF text.
+const read=p=>readFileSync(resolve(import.meta.dirname,'..',p),'utf8').replace(/\r\n/g,'\n');
 const p='apps/mobile/plugins/widget-native/';
 const plugin=read('apps/mobile/plugins/withWidgetBoundaryBridge.js');
 const scheduler=read(p+'WidgetBoundaryScheduler.java');
