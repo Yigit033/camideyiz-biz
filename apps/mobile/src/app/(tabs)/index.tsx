@@ -158,13 +158,37 @@ function cardInkTransition(from:string,to:string){
   return {switchAt,startInk:fromLight?'#000000':'#FFFFFF',
     endInk:toLight?'#000000':'#FFFFFF'};
 }
+/**
+ * Owner (03.12.2026): the six prayer cards are always whole on the first
+ * screen, on every phone. The dial is as wide as the phone allows (up to
+ * DIAL_MAX) but never taller than the room the visible screen leaves after
+ * everything else above the fold: the header, the dates, the cards and
+ * their tick bar. That room is measured, not assumed, so font and display
+ * size, notches and navigation bars are all accounted for. Below DIAL_MIN
+ * the dial's ring labels would get too small; only then may the page
+ * scroll.
+ */
+const DIAL_MAX=366;
+const DIAL_MIN=260;
+/** Air between the tick bar and the bottom of the screen. */
+const FOLD_BREATH=6;
+/** The last measured fold chrome, so a remounted home (another district)
+ * draws its first frame at the fitted size. */
+let lastFoldChrome=0;
+
 function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSource>;now:Date}){
   const SCHEDULE=official.days!.today;
   const {settings:kerahatSettings}=useKerahatSettings();
   const {colors}=useAppTheme();
   const {width,height}=useWindowDimensions();
   const dark=colors.isDark;
-  const wheelSize=Math.min(width-10,366);
+  // The visible screen and everything above the fold but the dial.
+  const [viewport,setViewport]=useState(0);
+  const [foldChrome,setFoldChrome]=useState(lastFoldChrome);
+  const widthDial=Math.min(width-10,DIAL_MAX);
+  const wheelSize=viewport>0&&foldChrome>0
+    ?Math.max(DIAL_MIN,Math.min(widthDial,Math.floor(viewport-foldChrome-FOLD_BREATH)))
+    :widthDial;
   const chipWidth=Math.max(49,(width-26-10)/6);
   const [pickerOpen,setPickerOpen]=useState(false);
   const [manualIndex,setManualIndex]=useState<number|null>(null);
@@ -258,6 +282,10 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
   return <SafeAreaView edges={['top']} style={{flex:1,backgroundColor:colors.canvas}}>
     <Atmosphere dark={dark}/>
     <ScrollView showsVerticalScrollIndicator={false} overScrollMode="never"
+      onLayout={event=>{
+        const next=Math.round(event.nativeEvent.layout.height);
+        if(next!==viewport)setViewport(next);
+      }}
       contentContainerStyle={[styles.content,{paddingTop:compact?7:11}]}>
       <HomeBrandHeader place={official.place} now={now}
         timezone={SCHEDULE.timezone} compact={compact} onOpenLocation={()=>setPickerOpen(true)}
@@ -301,7 +329,15 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
         </View>
       </View>
 
-      <View style={styles.tickBar} pointerEvents="none">
+      <View style={styles.tickBar} pointerEvents="none"
+        onLayout={event=>{
+          // The tick bar's bottom, less the dial drawn in this layout, is the
+          // fold's chrome; it does not depend on the dial, so this settles
+          // after one pass.
+          const {y,height:barHeight}=event.nativeEvent.layout;
+          const next=Math.ceil(y+barHeight-wheelSize);
+          if(Math.abs(next-foldChrome)>=1){lastFoldChrome=next;setFoldChrome(next);}
+        }}>
         {SCHEDULE.times.map((item,index)=><View key={item.key} style={{flex:1,alignItems:'center'}}>
           <View style={{
             height:index===selectedIndex?9:5,width:index===selectedIndex?9:5,

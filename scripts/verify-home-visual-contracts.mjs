@@ -22,17 +22,15 @@ const panel=read('apps/mobile/src/features/prayer/KerahatPanel.tsx');
 const gallery=read('apps/mobile/src/app/(tabs)/gallery.tsx');
 const reminders=read('apps/mobile/src/app/companion.tsx');
 
-// Home header shows the glossy stacked mark (symbol + wordmark) cut from the
-// approved icon, ~86pt tall: the clean transparent splash-mark derivation on
-// dark (the splash mark's faint field pixels read as a box on the header) and
-// its ivory-legible deep-azure twin on light. Never a redrawn or flat substitute.
-assert.match(logo,/dark:require\('\.\.\/\.\.\/assets\/widget-mark-dark\.png'\)/);
-assert.match(logo,/light:require\('\.\.\/\.\.\/assets\/widget-mark-light\.png'\)/);
-assert.doesNotMatch(logo,/splash-mark\.png'\)/,'no boxed splash mark in the header');
-assert.match(logo,/source=\{colors\.isDark\?HOME_MARK\.dark:HOME_MARK\.light\}/);
-assert.match(logo,/const MARK_ASPECT=384\/337;/);
-assert.match(logo,/const height=compact\?72:86;/);
-assert.match(logo,/style=\{\{height,width:Math\.round\(height\*MARK_ASPECT\)\}\}/);
+// Owner (03.12.2026): the home header shows the owner's flat blue logo
+// (home-logo.png, checked by verify-brand-symbol.mjs) on both themes, small
+// (60pt, 50 compact) so the dial and the prayer cards own the first screen.
+assert.match(logo,/const HOME_LOGO=require\('\.\.\/\.\.\/assets\/home-logo\.png'\) as number;/);
+assert.doesNotMatch(logo,/splash-mark\.png'\)|widget-mark-/,'the header shows only the owner logo');
+assert.match(logo,/<Image source=\{HOME_LOGO\}/);
+assert.match(logo,/const LOGO_ASPECT=800\/689;/);
+assert.match(logo,/const height=compact\?50:60;/);
+assert.match(logo,/style=\{\{height,width:Math\.round\(height\*LOGO_ASPECT\)\}\}/);
 assert.match(logo,/resizeMode="contain"/);
 assert.match(logo,/accessibilityLabel="camideyiz\.biz"/);
 assert.match(header,/<CamideyizBrandLogo compact=\{compact\}\/>/);
@@ -141,9 +139,17 @@ assert.equal(MINARET_SCALE,1.5);
 assert.equal(MINARET_BREATH,3);
 assert.deepEqual({...CENTER_GAP},{normal:6.5,kerahet:3});
 
-// Measure the layout on every dial the home screen draws: Math.min(width-10,
-// 366), so a 320pt phone (the smallest) gets a 310pt dial, up to the cap.
-assert.match(home,/const wheelSize=Math\.min\(width-10,366\);/);
+// Owner (03.12.2026): the six prayer cards are whole on the first screen of
+// every phone. The dial is as wide as the phone allows (width-10, up to 366)
+// but no taller than the measured visible screen leaves after the fold's
+// chrome (header, dates, cards, tick bar), never under 260.
+assert.match(home,/const DIAL_MAX=366;\nconst DIAL_MIN=260;/);
+assert.match(home,/const widthDial=Math\.min\(width-10,DIAL_MAX\);/);
+assert.match(home,/\?Math\.max\(DIAL_MIN,Math\.min\(widthDial,Math\.floor\(viewport-foldChrome-FOLD_BREATH\)\)\)\n\s*:widthDial;/);
+assert.match(home,/<ScrollView showsVerticalScrollIndicator=\{false\} overScrollMode="never"\n\s*onLayout=\{event=>\{\n\s*const next=Math\.round\(event\.nativeEvent\.layout\.height\);/,
+  'the visible screen is measured');
+assert.match(home,/const next=Math\.ceil\(y\+barHeight-wheelSize\);/,
+  'the fold chrome is measured down to the tick bar under the cards');
 const close=(actual,expected,message)=>
   assert.ok(Math.abs(actual-expected)<=1e-9*Math.max(1,Math.abs(expected)),
     message+': '+actual+' ≠ '+expected);
@@ -159,7 +165,7 @@ assert.equal(Math.max(...minaretGold.map(([,y])=>y)),MINARET_VIEWBOX.bottom,'pli
 assert.ok(minaretGold.every(([x])=>x>0&&x<MINARET_VIEWBOX.width),'minaret inside its viewBox');
 const reference={false:centerMedallionLayout(CENTER_DESIGN_DIAL,false),
   true:centerMedallionLayout(CENTER_DESIGN_DIAL,true)};
-for(const dial of [300,310,320,340,350,360,366]){
+for(const dial of [260,280,300,310,320,340,350,360,366]){
   for(const kerahet of [false,true]){
     const label=dial+'pt dial, '+(kerahet?'Kerahet':'normal');
     const layout=centerMedallionLayout(dial,kerahet);
@@ -323,4 +329,4 @@ assert.ok(sectionHeaders>=4&&fittedTitles===sectionHeaders,
   'every reminders section title fits beside its switch or button ('+fittedTitles+'/'+sectionHeaders+')');
 assert.match(reminders,/<Text \{\.\.\.SECTION_TITLE_FIT\}[^>]*>\s*Namaz Vakti Hatırlatmaları\s*<\/Text>/);
 
-console.log('Home visual QA: glossy stacked brand mark, centred date rule, 1.5× Süleymaniye-type minaret crowning the medallion one breath under its gold ring with an equal-gap stack and live Kerahet line on every dial size, uncropped aligned gallery, removed redundant rows, strong kerahet cues and reminders titles that fit beside their switches OK');
+console.log('Home visual QA: the owner logo kept small, dial fitted above the fold, centred date rule, 1.5× Süleymaniye-type minaret crowning the medallion one breath under its gold ring with an equal-gap stack and live Kerahet line on every dial size, uncropped aligned gallery, removed redundant rows, strong kerahet cues and reminders titles that fit beside their switches OK');
