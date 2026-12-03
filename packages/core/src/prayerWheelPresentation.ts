@@ -183,3 +183,42 @@ export function kerahatRingWindows(
     return {...window,state:active?'active':approaching?'approaching':'inactive'};
   });
 }
+
+/**
+ * The dial centre's kerahet line (owner, 03.12.2026): the start and end of
+ * every kerahet window are known, so the dial counts down to them. While a
+ * window lasts: the time until it ends; within the ring's 20-minute notice
+ * before one (KERAHAT_APPROACH_SECONDS): the time until it starts. Seconds
+ * round up, so the line never shows 00:00 while the state still holds.
+ */
+export type KerahatCountdown={
+  state:'active'|'approaching';
+  /** "Kerahetin çıkmasına" or "Kerahetin girmesine". */
+  label:string;
+  /** MM:SS, or H:MM:SS from an hour on. */
+  clock:string;
+  seconds:number;
+};
+export function kerahatCountdown(
+  windows:readonly RestrictionWindow[],
+  secondsOfDay:number,
+  approachSeconds=KERAHAT_APPROACH_SECONDS,
+):KerahatCountdown|null{
+  const ring=kerahatRingWindows(windows,secondsOfDay,approachSeconds);
+  const active=ring.find(window=>window.state==='active');
+  const next=active?null:ring.filter(window=>window.state==='approaching')
+    .sort((a,b)=>a.startSeconds-b.startSeconds)[0];
+  const window=active??next;
+  if(!window)return null;
+  const seconds=Math.max(1,Math.ceil((active?window.endSeconds:window.startSeconds)-secondsOfDay));
+  return {
+    state:active?'active':'approaching',
+    label:active?'Kerahetin çıkmasına':'Kerahetin girmesine',
+    clock:countdownClock(seconds),seconds,
+  };
+}
+function countdownClock(total:number):string{
+  const two=(value:number)=>String(value).padStart(2,'0');
+  const hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),seconds=total%60;
+  return hours>0?hours+':'+two(minutes)+':'+two(seconds):two(minutes)+':'+two(seconds);
+}

@@ -10,7 +10,7 @@ import Animated, {
 import type {PrayerTime,PrayerKey,RestrictionWindow,Urgency} from '@camideyiz/core';
 import {
   nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
-  kerahatRingWindows,prayerSectorVisualLayout,nearestLiveDialRotation,
+  kerahatRingWindows,kerahatCountdown,prayerSectorVisualLayout,nearestLiveDialRotation,
   prayerBadgeForeground,prayerBadgeInk,PRAYER_BADGE_LIGHT_INK,
 } from '@camideyiz/core';
 import {type ColorTokens} from '@/theme/tokens';
@@ -64,7 +64,12 @@ const KERAHET_CONTOUR='#071E2D';
  * the badges whose lowest edge stays above r=108. */
 const INNER_KERAHET_RADIUS=102.5;
 /** Short status under the live countdown while a kerahet window is active. */
-const KERAHET_LABEL_COLOR={dark:'#F2A54A',light:'#A64B0B'} as const;
+/** Orange while kerahet lasts (the widgets' "Kerahet Vakti"); the ring's
+ * amber notice before it. */
+const KERAHET_LABEL_COLOR={
+  active:{dark:'#F2A54A',light:'#A64B0B'},
+  approaching:{dark:'#E9C27A',light:'#8A5A12'},
+} as const;
 
 /**
  * Classical Ottoman minaret (Süleymaniye type), drawn from ottomanMinaret.ts:
@@ -306,8 +311,11 @@ export function PrayerWheel({
   const kerahatApproaching=ringWindows.some(window=>window.state==='approaching');
   // Distinct high-contrast status colours; no change to kerahet intervals.
   const warningTint=kerahatActive?'#9B3546':kerahatApproaching?'#C78A38':null;
-  // The live countdown gains a "Kerahet" line; exploring a prayer hides it.
-  const showKerahet=!preview&&!isManualSelection&&kerahatActive;
+  // Owner (03.12.2026): under the live countdown the dial counts down to the
+  // kerahet window's end while it lasts, and to its start in the ring's
+  // 20-minute notice before it. Exploring a prayer hides the line.
+  const kerahet=preview||isManualSelection?null:kerahatCountdown(indicativeWindows,nowSeconds);
+  const showKerahet=kerahet!==null;
   const layout=centerMedallionLayout(size,showKerahet);
   const unit=layout.unit;
   const kerahatArcs=ringWindows.flatMap(window=>{
@@ -494,11 +502,14 @@ export function PrayerWheel({
               marginTop:CENTER_ROWS.countdownGap*unit}]}>
             {preview?'--:--':isManualSelection?selected?.time??'--:--':countdown}
           </Text>
-          {showKerahet?<Text allowFontScaling={false} numberOfLines={1}
+          {kerahet?<Text allowFontScaling={false} numberOfLines={1}
+            adjustsFontSizeToFit minimumFontScale={.8}
+            accessibilityLabel={kerahet.label+' '+kerahet.clock}
             style={[styles.kerahet,{
-              color:colors.isDark?KERAHET_LABEL_COLOR.dark:KERAHET_LABEL_COLOR.light,
-              fontSize:14*unit,lineHeight:CENTER_ROWS.kerahet*unit,
-            }]}>Kerahet Vakti</Text>:null}
+              color:KERAHET_LABEL_COLOR[kerahet.state][colors.isDark?'dark':'light'],
+              fontSize:12.5*unit,lineHeight:CENTER_ROWS.kerahet*unit,
+              maxWidth:layout.kerahetMaxWidth,
+            }]}>{kerahet.label+' '}<Text style={styles.kerahetClock}>{kerahet.clock}</Text></Text>:null}
         </View>
         <CenterOrnament unit={unit} color={colors.gold}/>
         {/* As wide as the inner gold ring allows at the row's lowest edge. */}
@@ -549,6 +560,8 @@ const styles=StyleSheet.create({
     textAlign:'center',includeFontPadding:false,textAlignVertical:'center'},
   kerahet:{fontFamily:'serif',fontWeight:'800',letterSpacing:.3,textAlign:'center',
     includeFontPadding:false,textAlignVertical:'center'},
+  /** Fixed-width digits: the line keeps its width as the seconds tick. */
+  kerahetClock:{fontVariant:['tabular-nums']},
   caption:{fontFamily:'serif',textAlign:'center',
     includeFontPadding:false,textAlignVertical:'center'},
 });

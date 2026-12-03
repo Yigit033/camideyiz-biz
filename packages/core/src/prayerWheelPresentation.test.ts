@@ -4,7 +4,7 @@ import {DEMO_SCHEDULE} from './prayer.ts';
 import {indicativeKerahatWindows} from './timeline.ts';
 import {
   prayerSectorLabelAngle,prayerSectorVisualLayout,prayerDialBadge,prayerBadgeInk,currentPrayerArc,
-  kerahatRingWindows,KERAHAT_APPROACH_SECONDS,
+  kerahatRingWindows,KERAHAT_APPROACH_SECONDS,kerahatCountdown,
   prayerBadgeForeground,PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,
 } from './prayerWheelPresentation.ts';
 import {makeVisualDialSectors,clockSecondsToVisualAngle} from './visualDial.ts';
@@ -267,4 +267,31 @@ test('all six exact prayer-colour clock badges meet WCAG small-caption contrast'
   assert.equal(prayerBadgeForeground(sectorColours.imsak),PRAYER_BADGE_DARK_INK);
   assert.equal(prayerBadgeForeground(sectorColours.yatsi),PRAYER_BADGE_LIGHT_INK);
   assert.throws(()=>prayerBadgeForeground('orange'),RangeError);
+});
+
+test('the dial counts down to the start and the end of a kerahet window',()=>{
+  const [sunrise,zenith]=windows;
+  // Outside the 20-minute notice: no line.
+  assert.equal(kerahatCountdown(windows,sunrise.startSeconds-20*60-1),null);
+  assert.deepEqual(kerahatCountdown(windows,sunrise.startSeconds-20*60),
+    {state:'approaching',label:'Kerahetin girmesine',clock:'20:00',seconds:1200});
+  assert.deepEqual(kerahatCountdown(windows,sunrise.startSeconds-1),
+    {state:'approaching',label:'Kerahetin girmesine',clock:'00:01',seconds:1});
+  // From the first second of the window: the time until it ends.
+  const length=sunrise.endSeconds-sunrise.startSeconds;
+  const opening=kerahatCountdown(windows,sunrise.startSeconds);
+  assert.equal(opening?.state,'active');
+  assert.equal(opening?.label,'Kerahetin çıkmasına');
+  assert.equal(opening?.seconds,length);
+  assert.deepEqual(kerahatCountdown(windows,sunrise.endSeconds-(15*60+27)),
+    {state:'active',label:'Kerahetin çıkmasına',clock:'15:27',seconds:927});
+  assert.equal(kerahatCountdown(windows,sunrise.endSeconds-1)?.clock,'00:01');
+  assert.equal(kerahatCountdown(windows,sunrise.endSeconds),null);
+  // Fractions of a second round up; the next window counts on its own.
+  assert.equal(kerahatCountdown(windows,sunrise.endSeconds-0.4)?.clock,'00:01');
+  assert.equal(kerahatCountdown(windows,zenith.startSeconds-125)?.clock,'02:05');
+  assert.equal(kerahatCountdown([],sec(12,40)),null);
+  // An hour or more reads H:MM:SS.
+  const long=[{...sunrise,startSeconds:sec(7,0),endSeconds:sec(8,5)}];
+  assert.equal(kerahatCountdown(long,sec(7,0))?.clock,'1:05:00');
 });

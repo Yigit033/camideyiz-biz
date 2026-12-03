@@ -51,6 +51,9 @@ export type CenterMedallionLayout={
   /** Widest the location row may be: the inner gold ring's chord at the
    * row's lowest edge. */
   locationMaxWidth:number;
+  /** Widest the kerahet countdown line may be: the chord one breath inside
+   * the gold dot ring at the line's lowest edge (0 without the line). */
+  kerahetMaxWidth:number;
 };
 
 export function centerMedallionLayout(size:number,kerahet:boolean):CenterMedallionLayout{
@@ -75,6 +78,9 @@ export function centerMedallionLayout(size:number,kerahet:boolean):CenterMedalli
   const stackTop=minaretBase+MINARET_BREATH*unit;
   const stackHeight=rows*unit+3*gap;
   const depth=stackTop+stackHeight-centre;
+  const kerahetBottom=stackTop+(CENTER_ROWS.ornament+CENTER_ROWS.title+CENTER_ROWS.countdownGap+
+    CENTER_ROWS.countdown+CENTER_ROWS.kerahet)*unit+gap-centre;
+  const kerahetRoom=dotRing-MINARET_BREATH*unit;
   return {
     unit,medallion,
     minaret:{left:(medallion-width)/2,top:minaretTop,width,height},
@@ -83,5 +89,6 @@ export function centerMedallionLayout(size:number,kerahet:boolean):CenterMedalli
       width:CENTER_STACK_WIDTH*unit,height:stackHeight,gap,
     },
     locationMaxWidth:2*Math.sqrt(Math.max(0,innerRing**2-depth**2)),
+    kerahetMaxWidth:kerahet?2*Math.sqrt(Math.max(0,kerahetRoom**2-kerahetBottom**2)):0,
   };
 }

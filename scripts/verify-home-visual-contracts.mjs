@@ -93,7 +93,7 @@ const gestureClosed=wheel.indexOf('</Animated.View>\n    </View>');
 const minaretAt=wheel.indexOf('<OttomanMinaret width={layout.minaret.width}');
 const centerStack=wheel.indexOf('width:layout.stack.width,gap:layout.stack.gap,');
 const order=['<CenterOrnament','PRAYER_COUNTDOWN_LABELS[nextKey]',
-  ':countdown}','>Kerahet Vakti</Text>','<CenterOrnament','map-marker-outline']
+  ':countdown}','{kerahet.label+\' \'}','<CenterOrnament','map-marker-outline']
   .reduce((positions,token)=>{
     const from=positions.length?positions.at(-1)+1:centerStack;
     return [...positions,wheel.indexOf(token,from)];
@@ -308,12 +308,25 @@ assert.match(wheel,/style=\{\[StyleSheet\.absoluteFill,innerMarksStyle\]\}/);
 // font for all six (prayerDialBadge in core).
 assert.match(wheel,/prayerSectorVisualLayout\(sector\.from,sector\.to,narrowest\)/);
 assert.match(wheel,/paddingVertical:layout\.clockGap\*scale,gap:layout\.clockGap\*scale/);
-// "… Kalan" takes the countdown's blue; the live kerahet line reads "Kerahet Vakti".
+// "… Kalan" takes the countdown's blue.
 assert.match(wheel,/color:preview\|\|isManualSelection\?colors\.text:colors\.emerald/);
-// Live kerahet: a short orange "Kerahet Vakti" line under the countdown.
-assert.match(wheel,/const KERAHET_LABEL_COLOR=\{dark:'#F2A54A',light:'#A64B0B'\}/);
-assert.match(wheel,/const showKerahet=!preview&&!isManualSelection&&kerahatActive;/);
-assert.match(wheel,/\{showKerahet\?<Text/);
+// Owner (03.12.2026): under the countdown the dial counts down to the
+// kerahet window's end while it lasts (orange) and to its start in the
+// ring's 20-minute notice (amber), from core's kerahatCountdown; tabular
+// digits, at most the chord one breath inside the gold dot ring.
+assert.match(wheel,/const KERAHET_LABEL_COLOR=\{\n\s*active:\{dark:'#F2A54A',light:'#A64B0B'\},\n\s*approaching:\{dark:'#E9C27A',light:'#8A5A12'\},\n\} as const;/);
+assert.match(wheel,/const kerahet=preview\|\|isManualSelection\?null:kerahatCountdown\(indicativeWindows,nowSeconds\);\n\s*const showKerahet=kerahet!==null;/);
+assert.match(wheel,/\{kerahet\?<Text allowFontScaling=\{false\} numberOfLines=\{1\}\n\s*adjustsFontSizeToFit minimumFontScale=\{\.8\}/);
+assert.match(wheel,/color:KERAHET_LABEL_COLOR\[kerahet\.state\]\[colors\.isDark\?'dark':'light'\],\n\s*fontSize:12\.5\*unit,lineHeight:CENTER_ROWS\.kerahet\*unit,\n\s*maxWidth:layout\.kerahetMaxWidth,/);
+assert.match(wheel,/\{kerahet\.label\+' '\}<Text style=\{styles\.kerahetClock\}>\{kerahet\.clock\}<\/Text><\/Text>/);
+assert.match(wheel,/kerahetClock:\{fontVariant:\['tabular-nums'\]\}/);
+for(const dial of [260,310,366]){
+  // The longest line ("Kerahetin çıkmasına 15:27", ~12em bold) fits its
+  // chord at 80% size or more, so it is never squeezed to unreadable.
+  const room=centerMedallionLayout(dial,true).kerahetMaxWidth;
+  assert.ok(room>=12*12.5*(dial/CENTER_DESIGN_DIAL)*.8,dial+'pt dial: room for the kerahet countdown');
+  assert.equal(centerMedallionLayout(dial,false).kerahetMaxWidth,0);
+}
 
 // Reminders screen: each section title shares its row with a switch or a
 // button. The title takes only the width left beside it (9pt gap) and
