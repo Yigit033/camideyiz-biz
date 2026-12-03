@@ -1,28 +1,28 @@
 {
-  "version": 2,
+  "version": 3,
   "encoding": "webp-lossless",
-  "width": 1126,
-  "height": 2000,
+  "width": 2448,
+  "height": 3930,
   "posters": {
     "heavy": {
       "file": "agir-kerahat.webp",
-      "sourceFilename": "agir-kerahat.jpeg",
-      "sourceFormat": "jpeg",
-      "sourceSha256": "7d1bf6133c217eddf263928b7536c5e4dd9077a883f683940de951c4553ff52d",
-      "sourceBytes": 162213,
-      "webpSha256": "ed0173831a9a2570cf7268640cb740b486442168afc01b2cdc10369bc6e26ebd",
-      "webpBytes": 444916,
-      "pixelSha256": "6a3211c809947ddc9c96ca3e7c9704df68b5a1386088de6348506af558b8e053"
+      "sourceFilename": "agir-kerahat.png",
+      "sourceFormat": "png",
+      "sourceSha256": "9519ba3f1573b1538eae2ef365c170a52f41b9c527e45a2caa11d27139d0bd65",
+      "sourceBytes": 5023387,
+      "webpSha256": "7d76c45e4f000d844ca5b4d251e86f9d5f2ef675f45a6e646c1481e5de4b164a",
+      "webpBytes": 3666654,
+      "pixelSha256": "b2f2ed96dc49592dfd0e4cc4ae0c821d0311f72ac26c2db2a770a684292263e3"
     },
     "light": {
       "file": "hafif-kerahat.webp",
-      "sourceFilename": "hafif-kerahat.jpeg",
-      "sourceFormat": "jpeg",
-      "sourceSha256": "d85d787b5a6a1d903ec41ab1bf57be11c9962f30348f29072ff29c0b89b07440",
-      "sourceBytes": 142589,
-      "webpSha256": "3955a784d5963525d4258ff826cb6c4b9c69a6e9bca54b1ceb2b5bc7e578784b",
-      "webpBytes": 403564,
-      "pixelSha256": "8b784f9da67ce527dcf7c0abef0c0cced79c0fdf96d11cecbafb6f0544e45608"
+      "sourceFilename": "hafif-kerahat.png",
+      "sourceFormat": "png",
+      "sourceSha256": "27c3ad7996e8156f69c72aa9109b102be0f4a47e32405fed49be04baa7b2bfb2",
+      "sourceBytes": 4200885,
+      "webpSha256": "8caa2df3381522a4efce187667965169b4d10b831a157765c0017a8e148354c5",
+      "webpBytes": 2922952,
+      "pixelSha256": "614d3542d7e7a36378de489d728e8ac3000c1574316c76366891656c29786ce6"
     }
   }
 }

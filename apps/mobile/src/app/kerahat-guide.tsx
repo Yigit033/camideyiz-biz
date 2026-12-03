@@ -6,17 +6,21 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather} from '@expo/vector-icons';
 import {router,useLocalSearchParams} from 'expo-router';
 import {useAppTheme} from '@/theme/ThemeProvider';
+import posterIntegrity from '../../assets/kerahat/poster-integrity.json';
 
 /**
- * Lossless WebP copies of user-supplied 1126 × 2000 PNG teaching posters.
- * Never edit, recolour, crop, cover or redraw the poster pixels/text.
+ * Pixel-identical lossless WebP copies of the owner's PNG teaching posters
+ * (renewed 03.12.2026). Never edit, recolour, crop, cover or redraw the
+ * poster pixels/text. Their size comes from the verified manifest.
  */
 const POSTERS={
   heavy:require('../../assets/kerahat/agir-kerahat.webp'),
   light:require('../../assets/kerahat/hafif-kerahat.webp'),
 } as const;
-const ORIGINAL_WIDTH=1126;
-const ORIGINAL_HEIGHT=2000;
+const ORIGINAL_WIDTH=posterIntegrity.width;
+const ORIGINAL_HEIGHT=posterIntegrity.height;
+/** The posters' ivory paper: no grey flash while one decodes. */
+const PAPER='#F6F3E7';
 type Tab='heavy'|'light';
 const TABS:readonly {key:Tab;label:string}[]=[
   {key:'heavy',label:'Ağır Kerahet'},
@@ -44,9 +48,8 @@ export default function KerahatGuideScreen(){
   const selected=tab==='heavy'
     ?'Ağır Kerahet Vakitleri':'Hafif Kerahet Vakitleri';
 
-  // Expo resolves dimensions for bundled static PNGs. The temporary 1×1
-  // placeholders must never masquerade as the original teaching posters.
-  // Release builds additionally enforce the exact original SHA-256 hashes.
+  // Expo resolves dimensions for bundled images; anything but the verified
+  // posters is never shown. Release builds also enforce their SHA-256 hashes.
   const metadata=Image.resolveAssetSource(POSTERS[tab]);
   const posterReady=metadata?.width===ORIGINAL_WIDTH &&
     metadata?.height===ORIGINAL_HEIGHT;
@@ -55,7 +58,7 @@ export default function KerahatGuideScreen(){
     resizeMode="contain"
     accessible
     accessibilityLabel={selected+'; orijinal bilgilendirme görseli'}
-    style={{width:posterWidth,height:posterHeight,backgroundColor:'#E8E8E8'}}
+    style={{width:posterWidth,height:posterHeight,backgroundColor:PAPER}}
   />:null;
 
   return <SafeAreaView edges={['top','bottom']}
@@ -172,7 +175,7 @@ const styles=StyleSheet.create({
     justifyContent:'center',paddingHorizontal:5},
   tabText:{fontSize:12,fontWeight:'800',textAlign:'center'},
   page:{alignItems:'center',paddingHorizontal:14,paddingBottom:30},
-  imageFrame:{overflow:'hidden',backgroundColor:'#E8E8E8',
+  imageFrame:{overflow:'hidden',backgroundColor:PAPER,
     alignItems:'center'},
   hint:{fontSize:11.5,lineHeight:18,textAlign:'center'},
   expand:{paddingVertical:13,alignSelf:'center',flexDirection:'row',

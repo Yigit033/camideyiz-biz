@@ -1,5 +1,6 @@
-# Install the two user-supplied JPEG/PNG kerahat images from a ZIP.
-# Accept a nested folder structure and JPEG .jpg/.jpeg or exact original PNG.
+# Install the owner's two original PNG kerahat posters from a ZIP.
+# Accepts a nested folder structure; the SHA-256 of each PNG is pinned in
+# scripts/kerahat-poster-spec.mjs and enforced by the converter.
 # Converts to pixel-identical lossless WebP; optionally publishes only images
 # and their manifest to the current feature branch. No main merge or deploy.
 [CmdletBinding()]
@@ -29,10 +30,7 @@ try {
   if($LASTEXITCODE -ne 0) {throw "sharp missing; run 'npm install' in repository root"}
 } finally {Pop-Location}
 
-$specs=@(
-  @{Base='agir-kerahat';PngHash='DD7A26F775110BC3A911BE35C78EC9C90E3D3E0A2E0A470343CFAEDB410BABF7'},
-  @{Base='hafif-kerahat';PngHash='F403909395EA5E9F676680F9C6DF53E7A1B0CD9F9730328B8BAFA3A3B1A3CCE5'}
-)
+$specs=@(@{Base='agir-kerahat'},@{Base='hafif-kerahat'})
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip=[System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $ArchivePath).Path)
 $temp=Join-Path ([IO.Path]::GetTempPath()) ('camideyiz-posters-' + [Guid]::NewGuid().ToString('N'))
@@ -44,38 +42,29 @@ try{
     # contains nested directory levels rather than repository-relative paths.
     $entries=@($zip.Entries | Where-Object {
       $leaf=($_.FullName -replace '\\','/').Split('/')[-1]
-      $leaf -match ('^'+[regex]::Escape($spec.Base)+'\.(png|jpe?g)$')
+      $leaf -match ('^'+[regex]::Escape($spec.Base)+'\.png$')
     })
     if($entries.Count -ne 1){
-      throw "Expected exactly one JPEG/PNG named $($spec.Base) anywhere in ZIP; found $($entries.Count)."
+      throw "Expected exactly one PNG named $($spec.Base).png anywhere in ZIP; found $($entries.Count)."
     }
     $entry=$entries[0]
     if($entry.Length -lt 100 -or $entry.Length -gt 15000000){
       throw "Unexpected file size for $($entry.FullName)"
     }
     $leaf=($entry.FullName -replace '\\','/').Split('/')[-1]
-    $ext=[IO.Path]::GetExtension($leaf).ToLowerInvariant()
     $stream=$entry.Open()
     try{
       $mem=New-Object IO.MemoryStream
       try{$stream.CopyTo($mem);$bytes=$mem.ToArray()}
       finally{$mem.Dispose()}
     } finally{$stream.Dispose()}
-    if($ext -eq '.png'){
-      $validSig=$bytes.Length -ge 8 -and
-        $bytes[0] -eq 137 -and $bytes[1] -eq 80 -and
-        $bytes[2] -eq 78 -and $bytes[3] -eq 71
-    }else{
-      $validSig=$bytes.Length -ge 3 -and
-        $bytes[0] -eq 255 -and $bytes[1] -eq 216 -and $bytes[2] -eq 255
-    }
+    $validSig=$bytes.Length -ge 8 -and
+      $bytes[0] -eq 137 -and $bytes[1] -eq 80 -and
+      $bytes[2] -eq 78 -and $bytes[3] -eq 71
     if(-not $validSig){throw "Invalid image signature: $leaf"}
     $sha=[Security.Cryptography.SHA256]::Create()
     try{$hash=([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','')}
     finally{$sha.Dispose()}
-    if($ext -eq '.png' -and $hash -ne $spec.PngHash){
-      throw "PNG is not the previously verified original: $leaf"
-    }
     $payload+=@{Name=$leaf;Bytes=$bytes;Hash=$hash}
   }
   foreach($p in $payload){

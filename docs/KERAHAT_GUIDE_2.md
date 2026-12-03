@@ -1,50 +1,38 @@
-# Kerahet 2.0 — original source posters, lossless WebP
+# Kerahet guide — the owner's original posters, lossless WebP
 
 ## Status
-- Screen has two tabs: **Ağır Kerahet** / **Hafif Kerahet**.
-- Tabs show the original 1126×2000 user-supplied artwork with no cropping
-  or overlays. Zoom/scroll preserves source content.
-- Release APK refuses temporary WebP placeholders; assets require a manifest.
+- The screen has two tabs: **Ağır Kerahet** / **Hafif Kerahet**.
+- Posters renewed by the owner on 03.12.2026, 2448×3930 PNG:
+  - heavy (`agir-kerahat`): the arc, the legend, the hadith, the 45/30 minute
+    durations and the ikindi farz note;
+  - light (`hafif-kerahat`): the arc, the legend and what may be prayed in
+    each light-kerahet colour.
+- The tabs show the posters with no cropping or overlays; zoom/scroll keep
+  the whole content. The screen reads their size from `poster-integrity.json`.
 
-## ZIP input
-The install script accepts a ZIP containing **exactly one** file per title:
-`agir-kerahat.jpg/.jpeg/.png` and `hafif-kerahat.jpg/.jpeg/.png`.
-Nested ZIP folders are supported. This matches the user-shared screenshot
-showing two JPEG source files under a nested folder.
-The old contract erroneously required exact repository-relative PNG paths.
+## Source of truth
+`scripts/kerahat-poster-spec.mjs` pins the size and the SHA-256 of each
+original PNG:
+- heavy `9519ba3f1573b1538eae2ef365c170a52f41b9c527e45a2caa11d27139d0bd65`
+- light `27c3ad7996e8156f69c72aa9109b102be0f4a47e32405fed49be04baa7b2bfb2`
 
-PNG source authenticity is checked against previously recorded SHA-256:
-- heavy `dd7a26f775110bc3a911be35c78ec9c90e3d3e0a2e0a470343cfaedb410babf7`
-- light `f403909395ea5e9f676680f9c6df53e7a1b0cd9f9730328b8bafa3a3b1a3cce5`
+A different poster means a new PNG, its hash in the spec and a conversion.
 
-**JPEG sources have no previously known reference SHA-256.** Their actual
-SHA-256, source type and size are recorded in the manifest, but this
-does *not* prove they are the same as previously supplied PNG artwork.
-JPEG is already lossy; converting JPEG to lossless WebP preserves
-the source's currently decoded pixels (verified byte-for-byte RGBA)
-but cannot restore detail lost during original JPEG compression.
-Lossless WebP might be *larger* than JPEG; console reports actual size.
-
-## Install (Windows)
+## Converting
 ```powershell
-cd C:\active_projects\camideyiz-biz
-git switch feat/widgets-and-prayer-alerts-2
-git pull --ff-only origin feat/widgets-and-prayer-alerts-2
-npm install
-powershell -ExecutionPolicy Bypass -File .\scripts\install-kerahat-posters.ps1 `
-  -ArchivePath "C:\Users\Yiğit\Downloads\camideyiz-kerahat-orijinal-gorseller.zip" `
-  -Publish
+node scripts/convert-kerahat-posters.mjs <folder with agir-kerahat.png and hafif-kerahat.png>
 npm run verify:kerahat-posters
 ```
-
-The installer converts to lossless WebP, verifies **both** source pixels,
-and publishes only the WebP assets + poster-integrity.json on the feature
-branch. It never merges to main or deploys.
+or, from a ZIP (nested folders allowed), with `-Publish` to commit and push
+only the posters and their manifest on the feature branch:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install-kerahat-posters.ps1 -ArchivePath <zip> -Publish
+```
+The converter refuses a PNG whose SHA-256 differs from the spec and writes
+nothing unless both WebPs decode to exactly the PNGs' RGBA pixels.
 
 ## Release quality gates
-- `poster-integrity.json` must list both real WebPs, valid type, 1126×2000,
-  source metadata, file SHA-256 and decoded RGBA pixel SHA-256.
-- Release script runs `npm run verify:kerahat-posters` after dependency install.
-- Mobile device QA still required for tab switching, zooming, safe areas,
-  accessibility and readability.
-- Religious-content editorial verification is separate from pixel integrity.
+- `poster-integrity.json` (version 3) must list both WebPs at the spec size
+  with the original PNG hashes, file SHA-256 and decoded RGBA pixel SHA-256.
+- The APK build runs `verify-kerahat-posters.mjs`.
+- On a device: tab switching, zooming, safe areas and readability.
