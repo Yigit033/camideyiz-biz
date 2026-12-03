@@ -246,7 +246,11 @@ if (Test-Path -LiteralPath $sourceAudio -PathType Leaf) {
 
 Push-Location $CheckoutPath
 try {
-  Invoke-Checked 'Install workspace dependencies' { & npm.cmd install --package-lock=false --no-audit --no-fund }
+  # Exactly the committed package-lock.json: a package published upstream
+  # tomorrow can never change or break this APK (03.12.2026: a fresh resolve
+  # picked expo-router 58.0.34, whose peer @expo/ui ^58.1.0 failed with
+  # ERESOLVE). npm ci also refuses a lockfile out of sync with package.json.
+  Invoke-Checked 'Install workspace dependencies from the lockfile' { & npm.cmd ci --no-audit --no-fund }
   if ($Configuration -eq 'Release') {
     Invoke-Checked 'Verify exact user-approved launcher icon and adaptive foreground' {
       & node scripts/verify-app-icon.mjs
