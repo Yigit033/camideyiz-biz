@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
@@ -148,7 +149,61 @@ public final class WidgetBoundaryScheduler {
   }
   private static String themeKey(Context context){
     Look value=look(context);
-    return value.auto?"auto":(value.light?"light":"dark");
+    // The person's prayer colours are part of the look: a new palette
+    // changes every render key, so every widget repaints.
+    return (value.auto?"auto":(value.light?"light":"dark"))+"|"+palette(context).key;
+  }
+
+  /**
+   * Vakit Renkleri (owner, 04.12.2026): the app hands over its palette
+   * (core widgetPrayerPalette). The app's own colours are stored as nothing.
+   */
+  public static synchronized boolean setPrayerPalette(Context context,String json){
+    WidgetPalette parsed=WidgetPalette.parse(json);
+    if(parsed==null)throw new IllegalArgumentException("Unsupported prayer palette");
+    String stored=parsed.isDefault()?"":json;
+    SharedPreferences local=prefs(context);
+    if(stored.equals(local.getString("prayerPalette","")))return false;
+    local.edit().putString("prayerPalette",stored).apply();
+    return true;
+  }
+  private static String paletteRaw="";
+  private static WidgetPalette paletteCached=WidgetPalette.DEFAULT;
+  static synchronized WidgetPalette palette(Context context){
+    String raw=prefs(context).getString("prayerPalette","");
+    if(!raw.equals(paletteRaw)){
+      WidgetPalette parsed=WidgetPalette.parse(raw);
+      paletteCached=parsed==null?WidgetPalette.DEFAULT:parsed;
+      paletteRaw=raw;
+    }
+    return paletteCached;
+  }
+  /**
+   * A prayer box: the app's own colour keeps its drawn art; a chosen colour
+   * (Android 12+, where RemoteViews can tint) paints a neutral box with it,
+   * filled for the current prayer, outlined for the others. The tint is
+   * cleared whenever the drawn art returns, since a launcher may reapply
+   * these actions onto the same view.
+   */
+  private static void cellBackground(RemoteViews card,Look look,WidgetPalette palette,
+      int viewId,int i,boolean on){
+    boolean tintable=Build.VERSION.SDK_INT>=Build.VERSION_CODES.S;
+    if(tintable&&palette.custom[i]){
+      card.setInt(viewId,"setBackgroundResource",on?R.drawable.widget_cell_on_tint:R.drawable.widget_cell_line_tint);
+      if(on){
+        card.setColorStateList(viewId,"setBackgroundTintList",ColorStateList.valueOf(palette.colors[i]));
+      }else if(look.auto){
+        card.setColorStateList(viewId,"setBackgroundTintList",
+            ColorStateList.valueOf(palette.accentLight[i]),ColorStateList.valueOf(palette.accentDark[i]));
+      }else{
+        card.setColorStateList(viewId,"setBackgroundTintList",
+            ColorStateList.valueOf(look.light?palette.accentLight[i]:palette.accentDark[i]));
+      }
+      return;
+    }
+    card.setInt(viewId,"setBackgroundResource",on?ACTIVE_CELLS[i]
+        :look.pick(CELL_LINES[i][0],CELL_LINES[i][1],CELL_LINES[i][2]));
+    if(tintable)card.setColorStateList(viewId,"setBackgroundTintList",(ColorStateList)null);
   }
   private static void ink(RemoteViews card,Look look,int viewId,int lightColor,int darkColor){
     if(look.auto&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
@@ -691,6 +746,7 @@ public final class WidgetBoundaryScheduler {
         props.optString("dateISO","").equals(isoDate(nextAt));
     long now=System.currentTimeMillis();
     Look look=look(context);
+    WidgetPalette tints=palette(context);
     boolean kerahat=ready&&props.optBoolean("kerahat",false);
     int count=0;
     // "17 Cemaziyelahir 1448" and "26 Kasım 2026 Perşembe" for the date
@@ -750,8 +806,7 @@ public final class WidgetBoundaryScheduler {
           String clock=value==null?"--:--":value.optString("time","--:--");
           boolean selected=ready && (nextInCurrentDay?label.equals(next):i==5);
           card.setTextViewText(icons[i],symbols[i]);
-          ink(card,look,icons[i],Color.parseColor(PRAYER_ACCENT_LIGHT[i]),
-              Color.parseColor(PRAYER_ACCENT_DARK[i]));
+          ink(card,look,icons[i],tints.accentLight[i],tints.accentDark[i]);
           card.setTextViewText(labels[i],label);
           card.setTextViewText(clocks[i],clock);
           ink(card,look,labels[i],selected?highlightLight:normalLight,
@@ -957,7 +1012,7 @@ public final class WidgetBoundaryScheduler {
     // bucket map (12+) or the options size (older) is used.
     int[] row=widgetIds[9];
     if(row.length>0&&dirty[9]&&isCurrentGeneration(generation)){
-      Strip data=new Strip(props,times,ready,next,nextInCurrentDay,nextAt,now);
+      Strip data=new Strip(props,times,ready,next,nextInCurrentDay,nextAt,now,tints);
       for(int id:row){
         List<SizeF> reported=Build.VERSION.SDK_INT>=Build.VERSION_CODES.S
             ?reportedSizes(manager,id):new ArrayList<>();
@@ -985,7 +1040,7 @@ public final class WidgetBoundaryScheduler {
     }
     int[] column=widgetIds[10];
     if(column.length>0&&dirty[10]&&isCurrentGeneration(generation)){
-      Strip data=new Strip(props,times,ready,next,nextInCurrentDay,nextAt,now);
+      Strip data=new Strip(props,times,ready,next,nextInCurrentDay,nextAt,now,tints);
       for(int id:column){
         List<SizeF> reported=Build.VERSION.SDK_INT>=Build.VERSION_CODES.S
             ?reportedSizes(manager,id):new ArrayList<>();
@@ -1092,6 +1147,7 @@ public final class WidgetBoundaryScheduler {
    */
   private static RemoteViews dialCard(Context context,Look look,JSONObject props,SizeF size,
       boolean listed,Bitmap art,int requestCode)throws JSONException{
+    WidgetPalette tints=palette(context);
     boolean ready=props.optBoolean("ready",false);
     String city=props.optString("city","Konum seçilmedi");
     String next=props.optString("nextName","");
@@ -1150,9 +1206,9 @@ public final class WidgetBoundaryScheduler {
           card.setViewLayoutHeight(DIAL_ICONS[i],list[0],TypedValue.COMPLEX_UNIT_PX);
         }
         boolean on=i==current;
-        int onInk=Color.parseColor(PRAYER_FILL_INK[i]);
-        tint(card,look,DIAL_ICONS[i],on?onInk:Color.parseColor(PRAYER_ACCENT_LIGHT[i]),
-            on?onInk:Color.parseColor(PRAYER_ACCENT_DARK[i]));
+        int onInk=tints.inks[i];
+        tint(card,look,DIAL_ICONS[i],on?onInk:tints.accentLight[i],
+            on?onInk:tints.accentDark[i]);
       }
     }else{
       // The six names below the dial: one size, fitted to this card.
@@ -1161,13 +1217,12 @@ public final class WidgetBoundaryScheduler {
     }
     for(int i=0;i<6;i++){
       boolean on=i==current;
-      int fill=Color.parseColor(PRAYER_FILL_INK[i]);
+      int fill=tints.inks[i];
       card.setTextViewText(DIAL_LABELS[i],names[i]);
       card.setTextViewText(DIAL_CLOCKS[i],clocks[i]);
       ink(card,look,DIAL_LABELS[i],on?fill:mainLight,on?fill:mainDark);
       ink(card,look,DIAL_CLOCKS[i],on?fill:mainLight,on?fill:mainDark);
-      card.setInt(DIAL_CELLS[i],"setBackgroundResource",on?ACTIVE_CELLS[i]
-          :look.pick(CELL_LINES[i][0],CELL_LINES[i][1],CELL_LINES[i][2]));
+      cellBackground(card,look,tints,DIAL_CELLS[i],i,on);
     }
     setCountdown(card,R.id.widget_ring_premium_countdown,nextAt,now);
     card.setOnClickPendingIntent(R.id.widget_ring_premium_root,launchAction(context,requestCode));
@@ -1315,9 +1370,11 @@ public final class WidgetBoundaryScheduler {
      * "26 Kasım 2026 Perşembe". */
     final String hijriFull,civilFull;
     final long nextAt,now;
+    /** The person's prayer colours for this pass. */
+    final WidgetPalette palette;
     Strip(JSONObject props,JSONArray times,boolean ready,String next,
-        boolean nextInCurrentDay,long nextAt,long now){
-      this.ready=ready;this.nextAt=nextAt;this.now=now;
+        boolean nextInCurrentDay,long nextAt,long now,WidgetPalette palette){
+      this.ready=ready;this.nextAt=nextAt;this.now=now;this.palette=palette;
       int nextIndex=-1;
       for(int i=0;i<6;i++){
         JSONObject value=i<times.length()?times.optJSONObject(i):null;
@@ -1464,9 +1521,8 @@ public final class WidgetBoundaryScheduler {
    * box has its prayer's colour as outline and icon (a lighter shade on
    * navy, a deeper one on ivory); the current prayer is filled with it, its
    * text in that colour's own tint, as on the home dial (prayerBadgeInk). */
-  private static final String[] PRAYER_ACCENT_DARK={"#89B0E1","#EFD9A7","#6FCEF0","#E6B980","#D69E82","#788CBB"};
-  private static final String[] PRAYER_ACCENT_LIGHT={"#38649D","#AC935A","#1A87AE","#A26E2C","#90502E","#233A70"};
-  private static final String[] PRAYER_FILL_INK={"#081A26","#343C36","#0D394D","#32322A","#081A26","#D5DCEA"};
+  static final String[] PRAYER_ACCENT_DARK={"#89B0E1","#EFD9A7","#6FCEF0","#E6B980","#D69E82","#788CBB"};
+  static final String[] PRAYER_ACCENT_LIGHT={"#38649D","#AC935A","#1A87AE","#A26E2C","#90502E","#233A70"};
   private static final int[][] CELL_LINES={
     {R.drawable.widget_cell_line_imsak_light,R.drawable.widget_cell_line_imsak_dark,R.drawable.widget_cell_line_imsak_auto},
     {R.drawable.widget_cell_line_gunes_light,R.drawable.widget_cell_line_gunes_dark,R.drawable.widget_cell_line_gunes_auto},
@@ -1480,15 +1536,15 @@ public final class WidgetBoundaryScheduler {
       int[] cells,int[] icons,int[] labels,int[] clocks){
     // Same inks as the layouts (scripts/sync-widget-light-layouts.mjs tokens).
     int textLight=Color.parseColor("#163045"),textDark=Color.parseColor("#F1F7F8");
+    WidgetPalette tints=data.palette;
     for(int i=0;i<6;i++){
       boolean on=i==data.current;
-      int onInk=Color.parseColor(PRAYER_FILL_INK[i]);
-      int accentLight=Color.parseColor(PRAYER_ACCENT_LIGHT[i]);
-      int accentDark=Color.parseColor(PRAYER_ACCENT_DARK[i]);
+      int onInk=tints.inks[i];
+      int accentLight=tints.accentLight[i];
+      int accentDark=tints.accentDark[i];
       card.setTextViewText(labels[i],data.labels[i]);
       card.setTextViewText(clocks[i],data.clocks[i]);
-      card.setInt(cells[i],"setBackgroundResource",on?ACTIVE_CELLS[i]
-          :look.pick(CELL_LINES[i][0],CELL_LINES[i][1],CELL_LINES[i][2]));
+      cellBackground(card,look,tints,cells[i],i,on);
       ink(card,look,labels[i],on?onInk:textLight,on?onInk:textDark);
       ink(card,look,clocks[i],on?onInk:textLight,on?onInk:textDark);
       tint(card,look,icons[i],on?onInk:accentLight,on?onInk:accentDark);

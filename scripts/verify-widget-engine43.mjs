@@ -81,7 +81,7 @@ for(const name of ['widget_ring_mini','widget_ring_premium','widget_ring_square'
 }
 assert.doesNotMatch(sched,/R\.drawable\.widget_strip_selected_dark:R\.drawable\.widget_row_clear/,
   'premium ring must not hard-code the dark highlight');
-assert.match(ring,/render\(JSONArray times,long nowMs,int size\)/);
+assert.match(ring,/render\(JSONArray times,long nowMs,int size,WidgetPalette palette\)/);
 assert.doesNotMatch(ring,/light\?/,'ring bitmap must be theme-neutral');
 
 // 4. Picker previews show prayer NAMES only, never fabricated clocks.

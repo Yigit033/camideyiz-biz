@@ -82,6 +82,18 @@ public final class CamideyizWidgetBridge extends ReactContextBaseJavaModule {
     });
   }
 
+  /** Vakit Renkleri: the person's prayer colours (core widgetPrayerPalette
+   * JSON). Unchanged colours cost nothing; a change repaints every widget. */
+  @ReactMethod
+  public void setPrayerPalette(String json,Promise promise){
+    submit(promise,"WIDGET_PALETTE",()->{
+      ReactApplicationContext context=getReactApplicationContext();
+      boolean changed=WidgetBoundaryScheduler.setPrayerPalette(context,json);
+      if(changed)WidgetBoundaryAsyncRefresh.dispatchAppEvent(context,"palette:changed");
+      promise.resolve(changed);
+    });
+  }
+
   @ReactMethod
   public void getStatus(Promise promise){
     // Status is read-only and must not wait for a calendar publish or bitmap

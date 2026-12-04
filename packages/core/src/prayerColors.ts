@@ -107,3 +107,39 @@ export function prayerColorHueTone(hex:string):{hue:number;tone:number}{
   if(d>0)hue=max===r?60*(((g-b)/d)%6):max===g?60*((b-r)/d+2):60*((r-g)/d+4);
   return {hue:(hue+360)%360,tone:Math.min(1,Math.max(0,(l-TONE_DARKEST)/(TONE_LIGHTEST-TONE_DARKEST)))};
 }
+
+// ---------------------------------------------------------- the widgets
+
+/** The widgets' shades of a prayer colour: brighter on their navy cards,
+ * deeper on ivory (the boxes' outlines and icons). */
+function mixHex(hex:string,target:number,t:number):string{
+  return '#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-t)+target*t)
+    .toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+export function prayerWidgetAccent(hex:string,card:'dark'|'light'):string{
+  if(!isHexColor(hex))throw new RangeError('Invalid colour');
+  return card==='dark'?mixHex(hex,255,.35):mixHex(hex,0,.25);
+}
+/**
+ * Everything the Android widgets paint with, worked out here once (owner,
+ * 04.12.2026: the widgets follow the person's colours too). In prayer
+ * order: the colour, the ink on it (icons and filled boxes), the dial
+ * badge's text, and the outline/icon shades on navy and ivory cards.
+ * `custom` marks the prayers whose colour differs from the app's own, the
+ * only ones the widgets repaint from this; the rest keep their drawn art.
+ */
+export type WidgetPrayerPalette={
+  v:1;colors:string[];inks:string[];badgeInks:string[];
+  accentDark:string[];accentLight:string[];custom:boolean[];
+};
+export function widgetPrayerPalette(palette:PrayerPalette):WidgetPrayerPalette{
+  return {
+    v:1,
+    colors:KEYS.map(key=>palette[key]),
+    inks:KEYS.map(key=>prayerBadgeInk(palette[key])),
+    badgeInks:KEYS.map(key=>prayerDialBadgeInkFor(key,palette[key])),
+    accentDark:KEYS.map(key=>prayerWidgetAccent(palette[key],'dark')),
+    accentLight:KEYS.map(key=>prayerWidgetAccent(palette[key],'light')),
+    custom:KEYS.map(key=>palette[key]!==DEFAULT_PRAYER_PALETTE[key]),
+  };
+}

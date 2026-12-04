@@ -35,7 +35,7 @@ import java.util.TimeZone;
 public final class PrayerRingBitmapRenderer {
   // The home dial's PRAYER_COLORS: İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı
   // (the logo's blues for night and sky, gold for the sun's path).
-  private static final int[] COLORS={
+  static final int[] COLORS={
       0xFF4A86D1,0xFFE6C478,0xFF22B4E8,0xFFD8933B,0xFFC06A3E,0xFF2F4E96
   };
   // Every turn is a new bitmap; the cache only shares one pass between the
@@ -119,7 +119,7 @@ public final class PrayerRingBitmapRenderer {
 
   /** A single theme-neutral SMALL / LARGE bitmap per installed ring host,
    * turned to the current minute. */
-  public static synchronized Bitmap render(JSONArray times,long nowMs,int size)
+  public static synchronized Bitmap render(JSONArray times,long nowMs,int size,WidgetPalette palette)
       throws JSONException{
     if(size!=SMALL&&size!=LARGE)throw new IllegalArgumentException("Invalid ring size");
     int[] boundaries=new int[6];
@@ -138,7 +138,7 @@ public final class PrayerRingBitmapRenderer {
     if(ready){
       for(int i=0;i<6;i++)if(minuteNow>=boundaries[i])current=i;
     }
-    String key=size+"|"+ready+"|"+current+"|"+minuteNow+"|"+Arrays.toString(boundaries);
+    String key=size+"|"+ready+"|"+current+"|"+minuteNow+"|"+Arrays.toString(boundaries)+"|"+palette.key;
     Bitmap cached=CACHE.get(key);
     if(cached!=null&&!cached.isRecycled()){
       cacheHits++;
@@ -172,10 +172,10 @@ public final class PrayerRingBitmapRenderer {
 
     if(ready){
       // Yatsı runs across midnight into the next İmsak: one continuous arc.
-      sector(canvas,pen,ring,0,boundaries[0],COLORS[5],current==5,size,minuteNow);
+      sector(canvas,pen,ring,0,boundaries[0],palette.colors[5],current==5,size,minuteNow);
       for(int i=0;i<5;i++)
-        sector(canvas,pen,ring,boundaries[i],boundaries[i+1],COLORS[i],current==i,size,minuteNow);
-      sector(canvas,pen,ring,boundaries[5],1440,COLORS[5],current==5,size,minuteNow);
+        sector(canvas,pen,ring,boundaries[i],boundaries[i+1],palette.colors[i],current==i,size,minuteNow);
+      sector(canvas,pen,ring,boundaries[5],1440,palette.colors[5],current==5,size,minuteNow);
       // Crisp ivory separators at every published prayer boundary.
       pen.setStrokeCap(Paint.Cap.BUTT);
       pen.setStrokeWidth(size*.006f);
@@ -271,12 +271,13 @@ public final class PrayerRingBitmapRenderer {
   /** core KERAHAT_APPROACH_SECONDS. */
   static final int KERAHAT_APPROACH_SECONDS=20*60;
   private static final String[] NAMES={"İmsak","Güneş","Öğle","İkindi","Akşam","Yatsı"};
-  /** core prayerBadgeInk for each prayer colour (the icons). */
-  private static final int[] BADGE_INK={
+  /** core prayerBadgeInk for each of the app's own colours (the icons);
+   * a chosen palette brings its own (WidgetPalette). */
+  static final int[] BADGE_INK={
       0xFF081A26,0xFF343C36,0xFF0D394D,0xFF32322A,0xFF081A26,0xFFD5DCEA
   };
   /** core prayerDialBadgeInk (the badges' text): dark on all six, Yatsı too. */
-  private static final int[] BADGE_TEXT_INK={
+  static final int[] BADGE_TEXT_INK={
       0xFF081A26,0xFF343C36,0xFF0D394D,0xFF32322A,0xFF081A26,0xFF081A26
   };
   private static final int[] ICONS={R.drawable.widget_ic_imsak,R.drawable.widget_ic_gunes,
@@ -326,7 +327,7 @@ public final class PrayerRingBitmapRenderer {
   }
 
   public static synchronized Bitmap renderDial(Context context,JSONArray times,JSONArray kerahat,
-      long nowMs,int size,boolean dark)throws JSONException{
+      long nowMs,int size,boolean dark,WidgetPalette palette)throws JSONException{
     if(size!=SMALL&&size!=LARGE)throw new IllegalArgumentException("Invalid ring size");
     int[] boundaries=new int[6];
     boolean ready=times!=null&&times.length()==6;
@@ -359,7 +360,8 @@ public final class PrayerRingBitmapRenderer {
       active|=inside;approaching|=soon;
     }
     StringBuilder key=new StringBuilder("dial|").append(size).append('|').append(dark).append('|')
-        .append(ready).append('|').append(nowSeconds).append('|').append(Arrays.toString(boundaries));
+        .append(ready).append('|').append(nowSeconds).append('|').append(Arrays.toString(boundaries))
+        .append('|').append(palette.key);
     for(int[] pair:window)key.append('|').append(pair[0]).append('-').append(pair[1]);
     Bitmap cached=CACHE.get(key.toString());
     if(cached!=null&&!cached.isRecycled()){cacheHits++;lastBitmapMs=0;return cached;}
@@ -418,7 +420,7 @@ public final class PrayerRingBitmapRenderer {
       float boost=normal?.12f:remaining>15*60?.45f:.8f;
       float strength=.12f+.5f*boost;
       for(int i=0;i<6;i++){
-        int c=COLORS[i];
+        int c=palette.colors[i];
         if(i==next){
           pen.setColor(opacity(warning!=null?warning:c,strength*.46f));
           pen.setStrokeWidth((normal?80f:88f)*u);
@@ -451,7 +453,7 @@ public final class PrayerRingBitmapRenderer {
         for(int i=0;i<6;i++)if(angle>from[i]+.8f&&angle<to[i]-.8f)sector=i;
         if(sector<0)continue;
         boolean major=hour%3==0;
-        pen.setColor(opacity(blend(COLORS[sector],0xFFE9D09B,.54f),major?.95f:.73f));
+        pen.setColor(opacity(blend(palette.colors[sector],0xFFE9D09B,.54f),major?.95f:.73f));
         pen.setStrokeWidth((major?1.75f:1.05f)*u);
         float r0=major?167f:170f,r1=major?177f:175f;
         canvas.drawLine(px(mid,u,angle,r0),py(mid,u,angle,r0),px(mid,u,angle,r1),py(mid,u,angle,r1),pen);
@@ -510,7 +512,7 @@ public final class PrayerRingBitmapRenderer {
         Drawable icon=context.getDrawable(ICONS[i]);
         if(icon==null)continue;
         icon=icon.mutate();
-        icon.setTint(BADGE_INK[i]);
+        icon.setTint(palette.inks[i]);
         float half=DIAL_ICON*u/2;
         icon.setBounds(Math.round(cx-half),Math.round(cy-half),Math.round(cx+half),Math.round(cy+half));
         icon.draw(canvas);
@@ -531,14 +533,14 @@ public final class PrayerRingBitmapRenderer {
         float angle=from[i]+turn;
         float cx=px(mid,u,angle,DIAL_BADGE_RADIUS),cy=py(mid,u,angle,DIAL_BADGE_RADIUS);
         RectF box=new RectF(cx-bw*u/2,cy-h*u/2,cx+bw*u/2,cy+h*u/2);
-        fill.setStyle(Paint.Style.FILL);fill.setColor(COLORS[i]);
+        fill.setStyle(Paint.Style.FILL);fill.setColor(palette.colors[i]);
         canvas.drawRoundRect(box,h*.3f*u,h*.3f*u,fill);
         fill.setStyle(Paint.Style.STROKE);
         // One dark outline on all six (owner, 03.12.2026: no white frame).
         fill.setStrokeWidth(.8f*u);
         fill.setColor(0x8F081A26);
         canvas.drawRoundRect(box,h*.3f*u,h*.3f*u,fill);
-        text.setColor(BADGE_TEXT_INK[i]);
+        text.setColor(palette.badgeInks[i]);
         text.setTypeface(heavy);
         text.setTextSize(timeFont*u);
         float top=box.top+padTop*u;

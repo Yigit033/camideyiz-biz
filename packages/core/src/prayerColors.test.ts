@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_PRAYER_PALETTE,PRAYER_COLOR_SWATCHES,PRAYER_PALETTE_PRESETS,choosePrayerColor,isHexColor,
   parsePrayerColorChoice,prayerColorFromHueTone,prayerColorHueTone,prayerDialBadgeInkFor,resolvePrayerPalette,
+  prayerWidgetAccent,widgetPrayerPalette,
 } from './prayerColors.ts';
 import {PRAYER_BADGE_DARK_INK,prayerDialBadgeInk} from './prayerWheelPresentation.ts';
 
@@ -77,4 +78,26 @@ test('a colour of one’s own from two sliders, and back',()=>{
     assert.ok(Math.abs(back.hue-hue)<1.5&&Math.abs(back.tone-tone)<.02,hue+'/'+tone+' round trip');
   }
   assert.throws(()=>prayerColorHueTone('blue'));
+});
+
+test('the widgets paint with the same colours, inks and shades',()=>{
+  // The app's own palette gives exactly what the widgets draw today.
+  const own=widgetPrayerPalette(DEFAULT_PRAYER_PALETTE);
+  assert.deepEqual(own.colors,['#4A86D1','#E6C478','#22B4E8','#D8933B','#C06A3E','#2F4E96']);
+  assert.deepEqual(own.inks,['#081A26','#343C36','#0D394D','#32322A','#081A26','#D5DCEA'],'PRAYER_FILL_INK / BADGE_INK');
+  assert.deepEqual(own.badgeInks,['#081A26','#343C36','#0D394D','#32322A','#081A26','#081A26'],'BADGE_TEXT_INK');
+  const java={dark:['#89B0E1','#EFD9A7','#6FCEF0','#E6B980','#D69E82','#788CBB'],
+    light:['#38649D','#AC935A','#1A87AE','#A26E2C','#90502E','#233A70']};
+  const near=(a:string,b:string)=>[1,3,5].every(i=>Math.abs(parseInt(a.slice(i,i+2),16)-parseInt(b.slice(i,i+2),16))<=1);
+  own.accentDark.forEach((hex,i)=>assert.ok(near(hex,java.dark[i]),'navy shade '+i));
+  own.accentLight.forEach((hex,i)=>assert.ok(near(hex,java.light[i]),'ivory shade '+i));
+  assert.deepEqual(own.custom,[false,false,false,false,false,false]);
+  // A chosen colour: only that prayer is marked, with its own inks.
+  const mine=widgetPrayerPalette(resolvePrayerPalette({aksam:'#5B3F8C'}));
+  assert.deepEqual(mine.custom,[false,false,false,false,true,false]);
+  assert.equal(mine.colors[4],'#5B3F8C');
+  assert.ok(contrast(mine.badgeInks[4],'#5B3F8C')>=4.5,'a dark choice gets a light badge text');
+  // 0x5B + .35×(255−0x5B) = 0x94 …
+  assert.equal(prayerWidgetAccent('#5B3F8C','dark'),'#9482B4');
+  assert.throws(()=>prayerWidgetAccent('purple','dark'));
 });

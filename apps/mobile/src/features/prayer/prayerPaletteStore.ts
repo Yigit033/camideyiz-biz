@@ -1,14 +1,16 @@
 import {useEffect,useSyncExternalStore} from 'react';
+import {NativeModules,Platform} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  choosePrayerColor,parsePrayerColorChoice,resolvePrayerPalette,
+  choosePrayerColor,parsePrayerColorChoice,resolvePrayerPalette,widgetPrayerPalette,
   type PrayerColorChoice,type PrayerKey,type PrayerPalette,
 } from '@camideyiz/core';
 
 /**
  * The person's prayer colours (owner, 04.12.2026), one state for the whole
  * app: the dial, the prayer cards, the 30-day calendar and the weather's
- * prayer marks all repaint the moment a colour is chosen.
+ * prayer marks all repaint the moment a colour is chosen; the Android
+ * widgets get them once the choice settles (core widgetPrayerPalette).
  */
 const KEY='@camideyiz/prayer-colors/v1';
 type State={choice:PrayerColorChoice;palette:PrayerPalette};
@@ -26,7 +28,18 @@ function set(choice:PrayerColorChoice,persist=true){
   saveTimer=setTimeout(()=>{
     saveTimer=null;
     AsyncStorage.setItem(KEY,JSON.stringify(state.choice)).catch(()=>undefined);
+    sendToWidgets(state.palette);
   },300);
+}
+/** The Android widgets paint with the same colours; the bridge skips an
+ * unchanged palette, so this is free when nothing changed. */
+function sendToWidgets(palette:PrayerPalette){
+  if(Platform.OS!=='android')return;
+  const bridge=NativeModules.CamideyizWidgetBridge as {
+    setPrayerPalette?:(json:string)=>Promise<boolean>;
+  }|undefined;
+  if(typeof bridge?.setPrayerPalette!=='function')return;
+  bridge.setPrayerPalette(JSON.stringify(widgetPrayerPalette(palette))).catch(()=>undefined);
 }
 function load(){
   loading??=(async()=>{
@@ -34,6 +47,8 @@ function load(){
       const raw=await AsyncStorage.getItem(KEY);
       if(raw)set(parsePrayerColorChoice(JSON.parse(raw) as unknown),false);
     }catch{/* unreadable: the app's own colours */}
+    // A reinstalled or updated app tells the widgets once at start.
+    sendToWidgets(state.palette);
   })();
   return loading;
 }

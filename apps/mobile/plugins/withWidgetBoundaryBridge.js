@@ -91,6 +91,7 @@ const RESOURCES={
     'widget_chip_kerahet_dark.xml','widget_chip_kerahet_light.xml',
     'widget_cell_on_imsak.xml','widget_cell_on_gunes.xml','widget_cell_on_ogle.xml',
     'widget_cell_on_ikindi.xml','widget_cell_on_aksam.xml','widget_cell_on_yatsi.xml',
+    'widget_cell_on_tint.xml','widget_cell_line_tint.xml',
     'widget_ic_imsak.xml','widget_ic_gunes.xml','widget_ic_ogle.xml',
     'widget_ic_ikindi.xml','widget_ic_aksam.xml','widget_ic_yatsi.xml',
     'widget_minaret_dark.xml','widget_minaret_light.xml',

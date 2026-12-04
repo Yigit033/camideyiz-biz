@@ -195,10 +195,10 @@ assert.match(scheduler,/nextInCurrentDay\?label\.equals\(next\):i==5/,
   'After Yatsı do not highlight today’s expired İmsak');
 assert.match(scheduler,/BRAND_VERSION=6;/);
 assert.match(pipe,/dirty\[8\]&&installed\[8\]\.length>0/);
-assert.match(pipe,/PrayerRingBitmapRenderer\.render\(times,now,PrayerRingBitmapRenderer\.SMALL\)/);
+assert.match(pipe,/PrayerRingBitmapRenderer\.render\(times,now,PrayerRingBitmapRenderer\.SMALL,\s*WidgetBoundaryScheduler\.palette\(app\)\)/);
 assert.match(pipe,/\(dirty\[6\]&&installed\[6\]\.length>0\)\|\|\(dirty\[12\]&&installed\[12\]\.length>0\)/,
   'the 4×4 and the listed dial share one dial bitmap');
-assert.match(pipe,/PrayerRingBitmapRenderer\.renderDial\(app,times,\s*snapshot\.optJSONArray\("kerahatWindows"\),now,PrayerRingBitmapRenderer\.LARGE,\s*WidgetBoundaryScheduler\.darkDial\(app\)\)/,
+assert.match(pipe,/PrayerRingBitmapRenderer\.renderDial\(app,times,\s*snapshot\.optJSONArray\("kerahatWindows"\),now,PrayerRingBitmapRenderer\.LARGE,\s*WidgetBoundaryScheduler\.darkDial\(app\),WidgetBoundaryScheduler\.palette\(app\)\)/,
   'the dial is drawn with the day\'s kerahet windows in the card\'s theme');
 const ring=read(p+'PrayerRingBitmapRenderer.java');
 // Widget Design 12 — owner (29.11.2026): the 4×4 is the home dial. Its art
@@ -241,8 +241,11 @@ const ring=read(p+'PrayerRingBitmapRenderer.java');
   assert.match(ring,/second\+nameLine\*u\/2-\(m\.ascent\+m\.descent\)\/2/);
   assert.doesNotMatch(ring,/gap=h\*\.1f/);
   const hexes=name=>[...ring.match(new RegExp(name+'=\\{([^}]*)\\}'))[1].matchAll(/0xFF([0-9A-F]{6})/g)].map(m=>'#'+m[1]);
-  const fillInk=[...scheduler.match(/PRAYER_FILL_INK=\{([^}]*)\}/)[1].matchAll(/"(#[0-9A-F]{6})"/g)].map(m=>m[1]);
-  assert.deepEqual(hexes('BADGE_INK'),fillInk,'dial icons and filled cells share the badge inks');
+  // Filled cells take the same inks as the dial icons: the app's own are
+  // BADGE_INK (WidgetPalette.DEFAULT), a chosen palette brings core's.
+  assert.deepEqual(hexes('BADGE_INK'),hexes('COLORS').map(dial.prayerBadgeInk),'dial icons and filled cells share the badge inks');
+  assert.doesNotMatch(scheduler,/PRAYER_FILL_INK/,'one ink table, not two');
+  assert.match(scheduler,/int onInk=tints\.inks\[i\];/);
   assert.deepEqual(hexes('BADGE_TEXT_INK'),hexes('COLORS').map(dial.prayerDialBadgeInk),
     'badge text is core prayerDialBadgeInk: dark on all six');
   assert.match(ring,/fill\.setStrokeWidth\(\.8f\*u\);\n\s*fill\.setColor\(0x8F081A26\);/,'one dark outline on every badge');
@@ -327,7 +330,7 @@ for(const name of ['widget_ring_mini','widget_ring_square','widget_ring_premium'
   assert.ok((xml.match(/android:layout_weight="\d*\.?\d+" android:text=""\/>/g)??[]).length>=4,
     name+' needs proportional horizontal and vertical spacers around the centre text');
 }
-assert.match(ring,/sector\(canvas,pen,ring,0,boundaries\[0\],COLORS\[5\]/);
+assert.match(ring,/sector\(canvas,pen,ring,0,boundaries\[0\],palette\.colors\[5\]/);
 assert.doesNotMatch(ring,/fetch\(|HttpURLConnection|WebView/);
 // Widget Design 9.0 — owner-approved: large mark, outlined 1×1, kerahet outline,
 // resizable six-prayer row and column.
@@ -901,7 +904,7 @@ for(const pattern of [
   /canvas\.rotate\(turn,mid,mid\)/,
   /new LinearGradient\(\s*box\.left\+\.12f\*box\.width\(\),box\.top\+\.05f\*box\.height\(\)/,
   /strength=\.12f\+\.5f\*boost/,
-  /blend\(COLORS\[sector\],0xFFE9D09B,\.54f\)/,
+  /blend\(palette\.colors\[sector\],0xFFE9D09B,\.54f\)/,
   /dialArc\(canvas,mid,u,a,b,161f,pen\)/,
   /dialArc\(canvas,mid,u,a,b,102\.5f,pen\)/,
   /canvas\.drawCircle\(mid,mid,108f\*k,medallion\)/,
@@ -914,7 +917,7 @@ for(const pattern of [
   /for\(int gap:DIAL_GAPS\)card\.setViewVisibility\(gap,kerahat\?View\.GONE:View\.VISIBLE\);/,
   /card\.setViewVisibility\(R\.id\.widget_ring_premium_kerahet,kerahat\?View\.VISIBLE:View\.GONE\);/,
   /String title=ready\?remainingTitle\(next\):"Takvim";/,
-  /:look\.pick\(CELL_LINES\[i\]\[0\],CELL_LINES\[i\]\[1\],CELL_LINES\[i\]\[2\]\)\);\s*\}\s*setCountdown\(card,R\.id\.widget_ring_premium_countdown/,
+  /cellBackground\(card,look,tints,DIAL_CELLS\[i\],i,on\);\s*\}\s*setCountdown\(card,R\.id\.widget_ring_premium_countdown/,
 ])assert.match(scheduler,pattern);
 assert.match(scheduler,/city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+turn\+"\|"\+kerahat,next,/,
   '4×4 repaints when kerahet starts or ends');
@@ -1070,5 +1073,37 @@ console.log('Widget Design 10.1: '+blueCountdowns+' countdowns and '+blueLabels+
   ' "Kalan" labels blue in both themes');
 console.log('Widget Design 10.0: one system typeface in every widget, '+boxes+
   ' boxes with exactly centred text and symmetric insets, ring chrome constants follow the layouts');
+// Vakit Renkleri on the widgets (owner, 04.12.2026: "widgetlerde de görünmesi
+// gerekmez mi"): the app sends core's widgetPrayerPalette; the ring art
+// paints with it on every Android; a chosen colour's boxes are tinted on
+// Android 12+; the app's own colours keep their drawn art; a new palette
+// changes every render key.
+{
+  const ringSrc=read(p+'PrayerRingBitmapRenderer.java');
+  const paletteSrc=read(p+'WidgetPalette.java');
+  const bridge=read(p+'CamideyizWidgetBridge.java');
+  const store=read('apps/mobile/src/features/prayer/prayerPaletteStore.ts');
+  assert.match(store,/bridge\.setPrayerPalette\(JSON\.stringify\(widgetPrayerPalette\(palette\)\)\)/);
+  assert.match(bridge,/boolean changed=WidgetBoundaryScheduler\.setPrayerPalette\(context,json\);\n\s*if\(changed\)WidgetBoundaryAsyncRefresh\.dispatchAppEvent\(context,"palette:changed"\);/);
+  assert.match(scheduler,/return \(value\.auto\?"auto":\(value\.light\?"light":"dark"\)\)\+"\|"\+palette\(context\)\.key;/,
+    'a new palette changes every render key');
+  assert.match(paletteSrc,/PrayerRingBitmapRenderer\.COLORS\.clone\(\),PrayerRingBitmapRenderer\.BADGE_INK\.clone\(\),/,
+    'the defaults are the colours the widgets always drew');
+  assert.match(paletteSrc,/catch\(Exception malformed\)\{\n\s*return null;/,'a bad palette never breaks a widget');
+  assert.doesNotMatch(ringSrc,/[^.]COLORS\[|BADGE_INK\[|BADGE_TEXT_INK\[/,'the ring paints only with the palette');
+  for(const use of ['palette.colors[i]','palette.inks[i]','palette.badgeInks[i]'])
+    assert.ok(ringSrc.includes(use),'ring: '+use);
+  assert.match(ringSrc,/\.append\('\|'\)\.append\(palette\.key\);/,'dial bitmap cache keyed by palette');
+  assert.match(ringSrc,/Arrays\.toString\(boundaries\)\+"\|"\+palette\.key;/,'ring bitmap cache keyed by palette');
+  // Boxes: a chosen colour tinted (12+), the app's own drawn art, tint cleared.
+  assert.match(scheduler,/if\(tintable&&palette\.custom\[i\]\)\{/);
+  assert.match(scheduler,/card\.setColorStateList\(viewId,"setBackgroundTintList",ColorStateList\.valueOf\(palette\.colors\[i\]\)\);/);
+  assert.match(scheduler,/if\(tintable\)card\.setColorStateList\(viewId,"setBackgroundTintList",\(ColorStateList\)null\);/);
+  assert.equal((scheduler.match(/cellBackground\(card,look,tints,/g)??[]).length,2,'every prayer box goes through cellBackground');
+  for(const file of ['widget_cell_on_tint.xml','widget_cell_line_tint.xml']){
+    assert.ok(plugin.includes("'"+file+"'"),'CNG copies '+file);
+    assert.match(read(p+file),/android:color="#FFFFFF"/,file+' is white, tinted at render time');
+  }
+}
 console.log('Widget Design 9.0: large brand mark, outlined 1×1 with kerahet outline, resizable six-prayer row and column');
 console.log('Widget Design 8.0: 11 variants, countdown-first hierarchy, autosized content that fills the launcher cell, ring-proportional centre text and light/dark parity validated');
