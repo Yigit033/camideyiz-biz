@@ -252,6 +252,36 @@ public final class WidgetBoundaryScheduler {
     return remaining>=HOUR_MS?1:2;
   }
 
+  /** The widest text a countdown shows until its next repaint ("05:12:09",
+   * "5:12:09" or "12:09"): the size it is fitted to. A countdown only falls
+   * until the boundary that repaints it, so it never outgrows the fit. */
+  private static String countdownSample(long nextAt,long now){
+    long remaining=nextAt-now;
+    if(nextAt<=now)return "00:00";
+    if(Build.VERSION.SDK_INT<Build.VERSION_CODES.N)return ((remaining+59_999)/60_000)+" dk";
+    if(remaining>=10*HOUR_MS||padBand(nextAt,now)==1)return "00:00:00";
+    return remaining>=HOUR_MS?"0:00:00":"00:00";
+  }
+
+  /**
+   * A caption over its countdown, evenly spaced in their box (owner,
+   * 04.12.2026: the space above, between and below the same; WidgetEvenStack).
+   */
+  private static void countdownStack(Context context,RemoteViews card,int box,float[] pad,
+      WidgetTypeScale.Box room,float maxCaptionSp,float maxSp,int caption,String captionText,
+      int countdown,long nextAt,long now){
+    String sample=countdownSample(nextAt,now);
+    WidgetTypeScale.Pair type=WidgetTypeScale.countdownBox(context,room,maxCaptionSp,maxSp,
+        sample,captionText);
+    WidgetEvenStack.apply(context,card,box,pad,room.height,
+        WidgetEvenStack.Line.text(caption,type.name,true,captionText),
+        WidgetEvenStack.Line.text(countdown,type.clock,true,sample));
+  }
+  /** Paddings (dp) of the 40dp countdown chips: 12 sideways, 2 above and below. */
+  private static final float[] CHIP_PADS={WidgetTypeScale.CHIP_PAD_X,WidgetTypeScale.CHIP_PAD_Y,
+      WidgetTypeScale.CHIP_PAD_X,WidgetTypeScale.CHIP_PAD_Y};
+  private static final String KERAHET_CAPTION="Kerahet Vakti";
+
   private static JSONObject parseAndValidate(String raw, long now) throws JSONException {
     JSONObject root = new JSONObject(raw);
     if (root.optInt("version") != 1 || root.optInt("cityId") <= 0 ||
@@ -759,6 +789,7 @@ public final class WidgetBoundaryScheduler {
     // 2×2: published prayer clock and a native, launcher-driven countdown.
     int[] small=widgetIds[0];
     if(small.length>0&&dirty[0]&&isCurrentGeneration(generation)){
+      updateSized(manager,small,size->{
       RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
           R.layout.widget_next_prayer_light,R.layout.widget_next_prayer,
           R.layout.widget_next_prayer_auto));
@@ -769,9 +800,15 @@ public final class WidgetBoundaryScheduler {
       // views sized the name and the clock differently and sat off-centre).
       card.setTextViewText(R.id.widget_next_name,ready?next+"  "+time:"—");
       setCountdown(card,R.id.widget_next_countdown,nextAt,now);
+      countdownStack(context,card,R.id.widget_next_countdown_row,
+          new float[]{WidgetTypeScale.NEXT_CHIP_PAD_X,WidgetTypeScale.CHIP_PAD_Y,
+              WidgetTypeScale.NEXT_CHIP_PAD_X,WidgetTypeScale.CHIP_PAD_Y},
+          WidgetTypeScale.nextChip(size),11f,48f,R.id.widget_next_kalan,"KALAN",
+          R.id.widget_next_countdown,nextAt,now);
       card.setViewVisibility(R.id.widget_next_countdown_row,ready?View.VISIBLE:View.GONE);
       card.setOnClickPendingIntent(R.id.widget_root,launchAction(context,41018));
-      manager.updateAppWidget(small,card);
+      return card;
+      });
       count+=small.length;
     }
 
@@ -822,9 +859,13 @@ public final class WidgetBoundaryScheduler {
         // The six names: one size, fitted to this card.
         float nameSize=WidgetTypeScale.dayNames(context,size,stripNames(times));
         for(int label:labels)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,nameSize);
+        String caption=ready?next+" vaktine kalan":"Takvim bekleniyor";
         kerahetFooter(card,look,kerahat,R.id.widget_day_remaining_row,true,
-            R.id.widget_day_footer,ready?next+" vaktine kalan":"Takvim bekleniyor");
+            R.id.widget_day_footer,caption);
         setCountdown(card,R.id.widget_day_countdown,nextAt,now);
+        countdownStack(context,card,R.id.widget_day_remaining_row,CHIP_PADS,
+            WidgetTypeScale.dayFooter(size),14f,44f,R.id.widget_day_footer,
+            kerahat?KERAHET_CAPTION:caption,R.id.widget_day_countdown,nextAt,now);
         card.setOnClickPendingIntent(R.id.widget_day_root,launchAction(context,41019));
         return card;
       });
@@ -834,12 +875,25 @@ public final class WidgetBoundaryScheduler {
     // 1×1: compact, native system countdown without waking React.
     int[] compact=widgetIds[2];
     if(compact.length>0&&dirty[2]&&isCurrentGeneration(generation)){
+      updateSized(manager,compact,size->{
       RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
           R.layout.widget_compact_prayer_light,R.layout.widget_compact_prayer,
           R.layout.widget_compact_prayer_auto));
-      // One line, one autosize pass: "İmsak 06:24" never splits or clips.
+      // One line, one fitted size: "İmsak 06:24" never splits or clips.
       card.setTextViewText(R.id.widget_compact_name,ready?next+" "+time:"Takvim");
+      WidgetTypeScale.Box line=WidgetTypeScale.compactNext(size);
+      WidgetEvenStack.apply(context,card,R.id.widget_compact_next_row,
+          new float[]{WidgetTypeScale.COMPACT_NEXT_PAD_X,WidgetTypeScale.COMPACT_NEXT_PAD_Y,
+              WidgetTypeScale.COMPACT_NEXT_PAD_X,WidgetTypeScale.COMPACT_NEXT_PAD_Y},line.height,
+          WidgetEvenStack.Line.text(R.id.widget_compact_name,
+              WidgetTypeScale.fit(context,line.width,line.height,6f,20f,true,
+                  ready?next+" "+time:"Takvim"),true,ready?next+" "+time:"Takvim"));
       setCountdown(card,R.id.widget_compact_countdown,nextAt,now);
+      countdownStack(context,card,R.id.widget_compact_remaining_row,
+          new float[]{WidgetTypeScale.COMPACT_REST_PAD_X,WidgetTypeScale.COMPACT_REST_PAD_Y,
+              WidgetTypeScale.COMPACT_REST_PAD_X,WidgetTypeScale.COMPACT_REST_PAD_Y},
+          WidgetTypeScale.compactRest(size),16f,30f,R.id.widget_compact_remaining_label,"Kalan",
+          R.id.widget_compact_countdown,nextAt,now);
       card.setViewVisibility(R.id.widget_compact_remaining_row,
           ready?View.VISIBLE:View.GONE);
       // Kerahet: only the "Kalan" box outline turns orange; nothing else moves.
@@ -849,7 +903,8 @@ public final class WidgetBoundaryScheduler {
           :look.pick(R.drawable.widget_box_light,R.drawable.widget_box_dark,
               R.drawable.widget_box_auto));
       card.setOnClickPendingIntent(R.id.widget_compact_root,launchAction(context,41020));
-      manager.updateAppWidget(compact,card);
+      return card;
+      });
       count+=compact.length;
     }
 
@@ -920,14 +975,28 @@ public final class WidgetBoundaryScheduler {
         // The six names: one size, fitted to this card.
         float labelSize=WidgetTypeScale.strip(context,size,stripNames(times));
         for(int label:labels)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,labelSize);
+        // Name over clock, evenly spaced in each cell (owner, 04.12.2026).
+        String[] names=stripNames(times),hours=stripClocks(times);
+        float clockSize=WidgetTypeScale.stripClock(context,size,hours);
+        WidgetTypeScale.Box cell=WidgetTypeScale.stripCell(size);
+        float[] cellPads={WidgetTypeScale.STRIP_CELL_PAD_X,WidgetTypeScale.STRIP_CELL_PAD_Y,
+            WidgetTypeScale.STRIP_CELL_PAD_X,WidgetTypeScale.STRIP_CELL_PAD_Y};
+        for(int i=0;i<6;i++)
+          WidgetEvenStack.apply(context,card,cells[i],cellPads,cell.height,
+              WidgetEvenStack.Line.text(labels[i],labelSize,false,names),
+              WidgetEvenStack.Line.text(clocks[i],clockSize,true,hours));
         card.setTextViewText(R.id.widget_strip_city,ready?city:"");
         dateHeader(card,context,size,dates,R.id.widget_strip_dates,R.id.widget_strip_hijri,
             R.id.widget_strip_civil,WidgetTypeScale.STRIP_PAD,42f,WidgetTypeScale.STRIP_HEADER);
+        String caption=ready?next+" vaktine kalan":"Takvim bekleniyor";
         kerahetFooter(card,look,kerahat,R.id.widget_strip_remaining_row,true,
-            R.id.widget_strip_next,ready?next+" vaktine kalan":"Takvim bekleniyor");
+            R.id.widget_strip_next,caption);
         // Keep the footer visible even before the validated calendar arrives:
         // show "Takvim bekleniyor" and a neutral dash rather than an empty area.
         setCountdown(card,R.id.widget_strip_countdown,nextAt,now);
+        countdownStack(context,card,R.id.widget_strip_remaining_row,CHIP_PADS,
+            WidgetTypeScale.stripFooter(size),15f,44f,R.id.widget_strip_next,
+            kerahat?KERAHET_CAPTION:caption,R.id.widget_strip_countdown,nextAt,now);
         card.setOnClickPendingIntent(R.id.widget_strip_root,launchAction(context,41022));
         return card;
       });
@@ -952,6 +1021,9 @@ public final class WidgetBoundaryScheduler {
         card.setTextViewText(R.id.widget_ring_mini_next,ready?next:"Takvim");
         card.setTextViewText(R.id.widget_ring_mini_time,ready?time:"--:--");
         setCountdown(card,R.id.widget_ring_mini_countdown,nextAt,now);
+        countdownStack(context,card,R.id.widget_ring_mini_chip,CHIP_PADS,
+            WidgetTypeScale.miniChip(size),10f,34f,R.id.widget_ring_mini_kalan,"KALAN",
+            R.id.widget_ring_mini_countdown,nextAt,now);
         card.setOnClickPendingIntent(R.id.widget_ring_mini_root,launchAction(context,41023));
         return card;
       });
@@ -977,14 +1049,24 @@ public final class WidgetBoundaryScheduler {
     // countdown into the 1×1 minimum launcher footprint.
     int[] slim=widgetIds[7];
     if(slim.length>0&&dirty[7]&&isCurrentGeneration(generation)){
+      updateSized(manager,slim,size->{
       RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
           R.layout.widget_slim_prayer_light,R.layout.widget_slim_prayer,
           R.layout.widget_slim_prayer_auto));
       card.setTextViewText(R.id.widget_slim_name,ready?next:"Takvim");
       card.setTextViewText(R.id.widget_slim_time,ready?time:"--:--");
       setCountdown(card,R.id.widget_slim_countdown,nextAt,now);
+      // One line in its chip: as much room above it as below.
+      String sample=countdownSample(nextAt,now);
+      WidgetTypeScale.Box chip=WidgetTypeScale.slimChip(size);
+      WidgetEvenStack.apply(context,card,R.id.widget_slim_chip,
+          new float[]{WidgetTypeScale.SLIM_CHIP_PAD_X,0f,WidgetTypeScale.SLIM_CHIP_PAD_X,0f},chip.height,
+          WidgetEvenStack.Line.text(R.id.widget_slim_countdown,
+              WidgetTypeScale.fit(context,chip.width,chip.height,9f,23f,true,sample),
+              true,sample));
       card.setOnClickPendingIntent(R.id.widget_slim_root,launchAction(context,41025));
-      manager.updateAppWidget(slim,card);
+      return card;
+      });
       count+=slim.length;
     }
 
@@ -1081,8 +1163,9 @@ public final class WidgetBoundaryScheduler {
             R.layout.widget_next_wide_auto));
         String name=ready?next:"Takvim",clock=ready?time:"--:--";
         String place=ready?city:"Takvim bekleniyor";
+        String sample=countdownSample(nextAt,now);
         WidgetTypeScale.WideType type=WidgetTypeScale.wide(context,size,name,clock,place,
-            dates[0],dates[1]);
+            dates[0],dates[1],sample);
         card.setTextViewText(R.id.widget_wide_name,name);
         card.setTextViewText(R.id.widget_wide_time,clock);
         for(int text:WIDE_PRAYER_TEXTS)
@@ -1090,6 +1173,16 @@ public final class WidgetBoundaryScheduler {
         card.setTextViewText(R.id.widget_wide_city,place);
         card.setTextViewTextSize(R.id.widget_wide_city,TypedValue.COMPLEX_UNIT_PX,type.city);
         card.setTextViewTextSize(R.id.widget_wide_kalan,TypedValue.COMPLEX_UNIT_PX,type.kalan);
+        // Both boxes: two lines, evenly spaced (owner, 04.12.2026).
+        float y=WidgetTypeScale.WIDE_BOX_PAD_Y;
+        WidgetEvenStack.apply(context,card,R.id.widget_wide_prayer,
+            new float[]{WidgetTypeScale.WIDE_PRAYER_PAD,y,WidgetTypeScale.WIDE_PRAYER_PAD,y},type.box,
+            WidgetEvenStack.Line.text(R.id.widget_wide_name,type.prayer,true,name,clock),
+            WidgetEvenStack.Line.text(R.id.widget_wide_time,type.prayer,true,name,clock));
+        WidgetEvenStack.apply(context,card,R.id.widget_wide_remaining,
+            new float[]{WidgetTypeScale.WIDE_KALAN_PAD,y,WidgetTypeScale.WIDE_KALAN_PAD,y},type.box,
+            WidgetEvenStack.Line.text(R.id.widget_wide_kalan,type.kalan,true,"Kalan"),
+            WidgetEvenStack.Line.text(R.id.widget_wide_countdown,type.countdown,true,sample));
         boolean dated=!(dates[0].isEmpty()&&dates[1].isEmpty());
         card.setViewVisibility(R.id.widget_wide_dates,dated?View.VISIBLE:View.GONE);
         card.setTextViewText(R.id.widget_wide_hijri,dates[0]);
@@ -1229,10 +1322,12 @@ public final class WidgetBoundaryScheduler {
       for(int i=0;i<6;i++){
         card.setTextViewTextSize(DIAL_LABELS[i],TypedValue.COMPLEX_UNIT_PX,list[0]);
         card.setTextViewTextSize(DIAL_CLOCKS[i],TypedValue.COMPLEX_UNIT_PX,list[1]);
+        float fit=listedCell(context,card,DIAL_CELLS[i],DIAL_ICONS[i],DIAL_LABELS[i],DIAL_CLOCKS[i],
+            list[0],list[1],list[2],names,clocks);
         if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
           // Icons as tall as the names.
-          card.setViewLayoutWidth(DIAL_ICONS[i],list[0],TypedValue.COMPLEX_UNIT_PX);
-          card.setViewLayoutHeight(DIAL_ICONS[i],list[0],TypedValue.COMPLEX_UNIT_PX);
+          card.setViewLayoutWidth(DIAL_ICONS[i],list[0]*fit,TypedValue.COMPLEX_UNIT_PX);
+          card.setViewLayoutHeight(DIAL_ICONS[i],list[0]*fit,TypedValue.COMPLEX_UNIT_PX);
         }
         boolean on=i==current;
         int onInk=tints.inks[i];
@@ -1243,6 +1338,15 @@ public final class WidgetBoundaryScheduler {
       // The six names below the dial: one size, fitted to this card.
       float labelSize=WidgetTypeScale.premium(context,size,names);
       for(int label:DIAL_LABELS)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,labelSize);
+      // Name over clock, evenly spaced in each cell (owner, 04.12.2026).
+      float clockSize=WidgetTypeScale.premiumClock(context,size,clocks);
+      WidgetTypeScale.Box cell=WidgetTypeScale.premiumCell(size);
+      float[] cellPads={WidgetTypeScale.PREMIUM_CELL_PAD_X,WidgetTypeScale.PREMIUM_CELL_PAD_Y,
+          WidgetTypeScale.PREMIUM_CELL_PAD_X,WidgetTypeScale.PREMIUM_CELL_PAD_Y};
+      for(int i=0;i<6;i++)
+        WidgetEvenStack.apply(context,card,DIAL_CELLS[i],cellPads,cell.height,
+            WidgetEvenStack.Line.text(DIAL_LABELS[i],labelSize,false,names),
+            WidgetEvenStack.Line.text(DIAL_CLOCKS[i],clockSize,true,clocks));
     }
     for(int i=0;i<6;i++){
       boolean on=i==current;
@@ -1256,6 +1360,21 @@ public final class WidgetBoundaryScheduler {
     setCountdown(card,R.id.widget_ring_premium_countdown,nextAt,now);
     card.setOnClickPendingIntent(R.id.widget_ring_premium_root,launchAction(context,requestCode));
     return card;
+  }
+
+  /**
+   * A listed prayer box (the column's and the listed dial's): the icon and
+   * name as one row over the clock, evenly spaced (owner, 04.12.2026).
+   * @return the scale the texts took; the icon follows it
+   */
+  private static float listedCell(Context context,RemoteViews card,int cell,int icon,int label,
+      int clock,float labelPx,float clockPx,float heightDp,String[] names,String[] clocks){
+    boolean sized=Build.VERSION.SDK_INT>=Build.VERSION_CODES.S;
+    float iconPx=sized?labelPx:12f*context.getResources().getDisplayMetrics().density;
+    float x=WidgetTypeScale.COL_CELL_PAD;
+    return WidgetEvenStack.apply(context,card,cell,new float[]{x,0f,x,0f},heightDp,
+        WidgetEvenStack.Line.row(label,labelPx,true,iconPx,sized,names),
+        WidgetEvenStack.Line.text(clock,clockPx,true,clocks));
   }
 
   private interface SizedCard{RemoteViews build(SizeF size)throws JSONException;}
@@ -1609,10 +1728,23 @@ public final class WidgetBoundaryScheduler {
     // One format at every width (owner, 29.11.2026): district and dates,
     // the mark, the "… Kalan" box; the six prayers below.
     String place=data.ready?data.city:"Takvim bekleniyor";
-    WidgetTypeScale.RowType type=WidgetTypeScale.row(context,size,data.labels,data.title,
-        place,data.hijriFull,data.civilFull);
+    String sample=countdownSample(data.nextAt,data.now);
+    WidgetTypeScale.RowType type=WidgetTypeScale.row(context,size,data.labels,data.clocks,data.title,
+        place,data.hijriFull,data.civilFull,sample);
     for(int label:ROW_LABELS)
       card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,type.caption);
+    // Icon, name and clock evenly spaced in each cell, as on the home
+    // prayer cards (owner, 04.12.2026); the icon follows the names.
+    boolean sized=Build.VERSION.SDK_INT>=Build.VERSION_CODES.S;
+    float iconPx=sized?type.icon:14f*context.getResources().getDisplayMetrics().density;
+    float cellPad=WidgetTypeScale.ROW_CELL_PAD;
+    for(int i=0;i<6;i++){
+      float fit=WidgetEvenStack.apply(context,card,ROW_CELLS[i],cellPad,type.cell.height,
+          WidgetEvenStack.Line.icon(ROW_ICONS[i],iconPx,sized),
+          WidgetEvenStack.Line.text(ROW_LABELS[i],type.caption,true,data.labels),
+          WidgetEvenStack.Line.text(ROW_TIMES[i],type.clock,true,data.clocks));
+      if(sized)card.setViewLayoutHeight(ROW_ICONS[i],iconPx*fit,TypedValue.COMPLEX_UNIT_PX);
+    }
     card.setTextViewText(R.id.widget_row_city,place);
     card.setTextViewText(R.id.widget_row_hijri,data.hijriFull);
     card.setTextViewText(R.id.widget_row_date,data.civilFull);
@@ -1622,6 +1754,11 @@ public final class WidgetBoundaryScheduler {
       card.setTextViewTextSize(line,TypedValue.COMPLEX_UNIT_PX,type.info);
     card.setTextViewText(R.id.widget_row_next,data.title);
     card.setTextViewTextSize(R.id.widget_row_next,TypedValue.COMPLEX_UNIT_PX,type.title);
+    float boxX=WidgetTypeScale.ROW_BOX_PAD_X,boxY=WidgetTypeScale.ROW_BOX_PAD_Y;
+    WidgetEvenStack.apply(context,card,R.id.widget_row_remaining,new float[]{boxX,boxY,boxX,boxY},
+        type.box.height,
+        WidgetEvenStack.Line.text(R.id.widget_row_next,type.title,true,data.title),
+        WidgetEvenStack.Line.text(R.id.widget_row_countdown,type.countdown,true,sample));
     // Kerahet: the box outline turns orange and "Kerahet" shows under the mark.
     card.setViewVisibility(R.id.widget_row_kerahet,data.kerahat?View.VISIBLE:View.GONE);
     card.setTextViewTextSize(R.id.widget_row_kerahet,TypedValue.COMPLEX_UNIT_PX,type.kerahet);
@@ -1659,19 +1796,24 @@ public final class WidgetBoundaryScheduler {
     // "Akşama kalan" (owner, 04.12.2026) splits to "Akşama" over a "Kalan" line.
     String nextName=data.title.endsWith(" kalan")
         ?data.title.substring(0,data.title.length()-" kalan".length()):"";
+    String sample=countdownSample(data.nextAt,data.now);
     WidgetTypeScale.ColumnType type=WidgetTypeScale.column(context,size,dates,remaining,gap,
-        data.city,dateLines,data.labels,data.clocks,nextName,"Kalan","Kerahet");
+        data.city,dateLines,data.labels,data.clocks,sample,nextName,"Kalan","Kerahet");
     card.setTextViewTextSize(R.id.widget_col_city,TypedValue.COMPLEX_UNIT_PX,type.city);
     if(dates)for(int line:COL_DATE_LINES)
       card.setTextViewTextSize(line,TypedValue.COMPLEX_UNIT_PX,type.date);
     for(int label:COL_LABELS)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,type.label);
     for(int clock:COL_TIMES)card.setTextViewTextSize(clock,TypedValue.COMPLEX_UNIT_PX,type.time);
     for(int text:COL_BOX_TEXTS)card.setTextViewTextSize(text,TypedValue.COMPLEX_UNIT_PX,type.box);
+    float fit=1f;
+    for(int i=0;i<6;i++)
+      fit=listedCell(context,card,COL_CELLS[i],COL_ICONS[i],COL_LABELS[i],COL_TIMES[i],
+          type.label,type.time,type.cell.height,data.labels,data.clocks);
     if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
       // Icons as tall as the names; more air between the boxes from 1×5.
       for(int icon:COL_ICONS){
-        card.setViewLayoutWidth(icon,type.icon,TypedValue.COMPLEX_UNIT_PX);
-        card.setViewLayoutHeight(icon,type.icon,TypedValue.COMPLEX_UNIT_PX);
+        card.setViewLayoutWidth(icon,type.icon*fit,TypedValue.COMPLEX_UNIT_PX);
+        card.setViewLayoutHeight(icon,type.icon*fit,TypedValue.COMPLEX_UNIT_PX);
       }
       for(int cell:COL_CELLS)
         card.setViewLayoutMargin(cell,RemoteViews.MARGIN_TOP,gap,TypedValue.COMPLEX_UNIT_DIP);
@@ -1682,9 +1824,20 @@ public final class WidgetBoundaryScheduler {
     // Countdown box: "İmsağa" / "Kalan" in blue, or during kerahet an orange
     // outline with "Kalan" / countdown / "Kerahet".
     card.setTextViewText(R.id.widget_col_next,nextName);
-    card.setViewVisibility(R.id.widget_col_next,
-        data.kerahat||nextName.isEmpty()?View.GONE:View.VISIBLE);
+    boolean named=!data.kerahat&&!nextName.isEmpty();
+    card.setViewVisibility(R.id.widget_col_next,named?View.VISIBLE:View.GONE);
+    card.setViewVisibility(R.id.widget_col_gap_next,named?View.VISIBLE:View.GONE);
+    card.setTextViewText(R.id.widget_col_kerahet,"Kerahet");
     card.setViewVisibility(R.id.widget_col_kerahet,data.kerahat?View.VISIBLE:View.GONE);
+    card.setViewVisibility(R.id.widget_col_gap_kerahet,data.kerahat?View.VISIBLE:View.GONE);
+    // The lines shown, evenly spaced (owner, 04.12.2026).
+    List<WidgetEvenStack.Line> boxLines=new ArrayList<>();
+    if(named)boxLines.add(WidgetEvenStack.Line.text(R.id.widget_col_next,type.box,true,nextName));
+    boxLines.add(WidgetEvenStack.Line.text(R.id.widget_col_kalan,type.box,true,"Kalan"));
+    boxLines.add(WidgetEvenStack.Line.text(R.id.widget_col_countdown,type.countdown,true,sample));
+    if(data.kerahat)boxLines.add(WidgetEvenStack.Line.text(R.id.widget_col_kerahet,type.box,true,"Kerahet"));
+    WidgetEvenStack.apply(context,card,R.id.widget_col_remaining,WidgetTypeScale.COL_BOX_PAD,
+        type.remaining.height,boxLines.toArray(new WidgetEvenStack.Line[0]));
     card.setInt(R.id.widget_col_remaining,"setBackgroundResource",data.kerahat
         ?look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
             R.drawable.widget_box_kerahet_auto)

@@ -116,8 +116,8 @@ assert.match(scheduler,/R\.id\.widget_compact_name,ready\?next\+" "\+time/);
   const find=(root,id)=>[...walk(root)].find(n=>attr(n,'id')==='@+id/'+id);
   const c=tree(comp),nameRow=find(c,'widget_compact_next_row');
   assert.ok(pad(nameRow,'Start')<=4,'1×1 name box keeps slim insets');
-  const kalan=find(c,'widget_compact_remaining_label');
-  assert.ok(Number(attr(kalan,'layout_weight'))>=0.36,'1×1 "Kalan" keeps its larger share');
+  // "Kalan" over its countdown: an even stack (Widget Design 13 below).
+  find(c,'widget_compact_remaining_label');
 }
 // Countdowns read HH:MM:SS from one hour, MM:SS below ("09:14:33", "10:35"),
 // repainted at the 10 h and 1 h crossings, only under exact alarms.
@@ -290,14 +290,26 @@ assert.match(ring,/SMALL=448,LARGE=720/);
 // Ring + outer rim (r+.043) and active halo must stay inside the bitmap.
 
 // Widget Design 8.0 — adaptive space: content scales with the launcher cell.
+// Countdowns in outlined boxes and chips are fitted by the scheduler (an even
+// stack, Widget Design 13); the ring centres' and the focus card's autosize.
+const FITTED_COUNTDOWNS=new Set(['widget_compact_countdown','widget_next_countdown','widget_day_countdown',
+  'widget_strip_countdown','widget_ring_mini_countdown','widget_slim_countdown','widget_row_countdown',
+  'widget_col_countdown','widget_wide_countdown']);
 for(const kind of variants){
   for(const suffix of ['','_light']){
     const xml=read(p+kind+suffix+'.xml');
     // Every countdown autosizes into a definite box: a wrap_content
     // Chronometer was what ellipsized "7:58:…" in the 1×2 widget.
     const hero=element(xml,clocks[kind]);
-    assert.match(hero,/android:autoSizeTextType="uniform"/,kind+suffix+' countdown must autosize');
     assert.match(hero,/android:layout_width="(match_parent|0dp)"/,kind+suffix+' countdown needs a definite width');
+    if(FITTED_COUNTDOWNS.has(clocks[kind])){
+      // In an evenly spaced box (Widget Design 13) the scheduler fits the
+      // countdown to the box and to the text it shows until its next repaint.
+      assert.doesNotMatch(hero,/autoSizeTextType/,kind+suffix+' countdown takes the fitted size');
+      assert.match(hero,/android:layout_height="wrap_content"/,kind+suffix+' countdown is a line of its stack');
+      continue;
+    }
+    assert.match(hero,/android:autoSizeTextType="uniform"/,kind+suffix+' countdown must autosize');
     assert.match(hero,/android:layout_height="(match_parent|0dp)"/,kind+suffix+' countdown needs a definite height');
     const max=Number(hero.match(/autoSizeMaxTextSize="(\d+)sp"/)[1]);
     assert.ok(max>font(xml,clocks[kind]),kind+suffix+' countdown must be able to grow');
@@ -352,9 +364,9 @@ for(const suffix of ['','_light']){
   const blue=suffix?'#0C76B4':'#3CC8F5';
   assert.ok(label.includes('android:textColor="'+blue+'"'),'1×1 "Kalan" is blue');
   assert.ok(element(compact,'widget_compact_countdown').includes('android:textColor="'+blue+'"'));
+  // The optical centring is measured now (WidgetEvenStack): symmetric insets.
   assert.match(element(compact,'widget_compact_remaining_row'),
-    /android:paddingTop="4dp" android:paddingBottom="0dp"/,
-    '1×1 "Kalan" + countdown sit 2dp lower (optical centre), countdown size unchanged');
+    /android:paddingTop="2dp" android:paddingBottom="2dp"/,'1×1 "Kalan" box insets');
   assert.doesNotMatch(compact,/android:text="[^"]*(?:[Kk]erahet|KERAHET)/);
   for(const name of ['widget_prayer_row','widget_prayer_column']){
     const xml=read(p+name+suffix+'.xml');
@@ -380,7 +392,7 @@ assert.match(read(p+'widget_prayer_column_info.xml'),/resizeMode="vertical"/);
   const literals=block.replace(/\/\/[^\n]*/g,'').match(/"(?:[^"\\\n]|\\.)*"/g)??[];
   assert.ok(literals.length>0&&!literals.some(text=>/kerahet/i.test(text)),
     'the 1×1 never writes kerahet text');
-  assert.doesNotMatch(block,/widget_compact_remaining_label/,'the "Kalan" label never changes at runtime');
+  assert.doesNotMatch(block,/setTextViewText\(R\.id\.widget_compact_remaining_label/,'the "Kalan" label never changes at runtime');
 }
 assert.match(scheduler,/setInt\(R\.id\.widget_compact_remaining_row,"setBackgroundResource",kerahat/);
 assert.match(scheduler,/boolean kerahat=ready&&props\.optBoolean\("kerahat",false\)/);
@@ -405,6 +417,9 @@ assert.match(scheduler,/current=!ready\?-1:!nextInCurrentDay\?5:nextIndex<0\?-1:
 // Boxes = outlined/filled chips, boxes and cells, plus the strip and premium
 // hour cells (highlighted at runtime). The daily rows are table rows (name
 // left, clock right), not boxes.
+/** An even stack's spacer: an empty weighted line (Widget Design 13). */
+const isStackSpacer=node=>node.tag==='TextView'&&attr(node,'text')===''&&attr(node,'layout_height')==='0dp'&&
+  attr(node,'layout_weight')==='1'&&!attr(node,'textSize');
 const isBox=node=>/@drawable\/widget_(chip|box|cell)_(dark|light)"/.test(node.attrs)||
   /android:id="@\+id\/widget_(strip|ring_premium)_cell_\d"/.test(node.attrs);
 const centresX=gravity=>gravity==='center'||(gravity??'').split('|').includes('center_horizontal');
@@ -418,16 +433,13 @@ for(const kind of variants){
       if(!isBox(box))continue;
       boxes++;
       assert.equal(pad(box,'Start'),pad(box,'End'),'box insets must be symmetric (start/end): '+file);
-      // The one optical exception (owner feedback): the 1×1 "Kalan" box,
-      // whose descender-less pair sits 2dp lower; its total inset is kept.
-      if(attr(box,'id')==='@+id/widget_compact_remaining_row')
-        assert.ok(pad(box,'Top')===4&&pad(box,'Bottom')===0,'1×1 optical inset: '+file);
-      else assert.equal(pad(box,'Top'),pad(box,'Bottom'),'box insets must be symmetric (top/bottom): '+file);
+      assert.equal(pad(box,'Top'),pad(box,'Bottom'),'box insets must be symmetric (top/bottom): '+file);
       // Owner (29.11.2026): the column's prayer boxes start icon and clock
       // on one line (checked in Widget Design 11 below), not centred.
       if(/^@\+id\/widget_col_cell_\d$/.test(attr(box,'id')??''))continue;
       for(const text of walk(box)){
         if(!/^(TextView|Chronometer)$/.test(text.tag))continue;
+        if(isStackSpacer(text))continue;
         const label=file+' '+(attr(text,'id')??attr(text,'text'));
         const row=text.parent,siblings=row.children;
         if(attr(row,'orientation')==='horizontal'&&siblings.length>1){
@@ -661,9 +673,6 @@ for(const suffix of ['','_light']){
   near(dp(remaining,'layout_marginStart'),k('ROW_GAP'),'row remaining gap');
   near(pad(remaining,'Start'),k('ROW_BOX_PAD_X'),'row box inset');
   near(pad(remaining,'Top'),k('ROW_BOX_PAD_Y'),'row box inset (top)');
-  near(weight(byId(row,'widget_row_next')),k('ROW_BOX_TITLE'),'row box title');
-  near(weight(byId(row,'widget_row_countdown')),k('ROW_BOX_COUNTDOWN'),'row box countdown');
-  near(weight(remaining.children[0]),k('ROW_BOX_SPACE'),'row box spacing');
   near(dp(byId(row,'widget_row_hijri'),'layout_marginTop'),k('ROW_LINE_GAP'),'row date line gap');
   near(dp(byId(row,'widget_row_rule'),'layout_marginTop')+dp(byId(row,'widget_row_rule'),'layout_height'),
     k('ROW_RULE'),'row rule');
@@ -671,8 +680,8 @@ for(const suffix of ['','_light']){
   near(dp(cell,'layout_marginStart'),k('ROW_GAP'),'row cell gap');
   near(pad(cell,'Start'),k('ROW_CELL_PAD'),'row cell padding');
   near(pad(cell,'Top'),k('ROW_CELL_PAD'),'row cell padding (top)');
-  near(weight(byId(row,'widget_row_label_0'))/cell.children.reduce((s,n)=>s+weight(n),0),
-    k('ROW_LABEL_SHARE'),'row name share of a cell');
+  near(k('ROW_ICON_SHARE')+k('ROW_LABEL_SHARE')+k('ROW_TIME_SHARE'),1,'row cell shares');
+  near(dp(byId(row,'widget_row_icon_0'),'layout_height'),14,'row icon below Android 12');
   const ccell=byId(col,'widget_col_cell_0'),cremaining=byId(col,'widget_col_remaining');
   near(pad(col,'Start'),k('COL_PAD'),'column padding');
   near(weight(cmark),k('COL_LOGO'),'column logo weight');
@@ -688,7 +697,7 @@ for(const suffix of ['','_light']){
   near(pad(ccell,'Start'),k('COL_CELL_PAD'),'column box padding');
   near(dp(byId(col,'widget_col_label_0'),'layout_marginStart'),k('COL_ICON_GAP'),'column icon gap');
   near(pad(cremaining,'Start'),k('COL_BOX_PAD'),'column countdown box padding');
-  boxTexts.forEach(n=>near(weight(n),k('COL_BOX_LINE'),'column countdown box line'));
+  near(3*k('COL_BOX_LINE')+k('COL_BOX_COUNTDOWN'),1,'column countdown box shares');
   const [header,stripRule,cells]=strip.children;
   const stripCell=byId(strip,'widget_strip_cell_0'),stripTime=byId(strip,'widget_strip_time_0');
   const footer=byId(strip,'widget_strip_remaining_row');
@@ -701,9 +710,11 @@ for(const suffix of ['','_light']){
   near(weight(footer),k('STRIP_FOOTER_WEIGHT'),'strip footer weight');
   near(pad(stripCell,'Start'),k('STRIP_CELL_PAD_X'),'strip cell padding');
   near(pad(stripCell,'Top'),k('STRIP_CELL_PAD_Y'),'strip cell padding (top)');
-  near(dp(stripTime,'layout_marginTop'),k('STRIP_TIME_GAP'),'strip clock gap');
-  near(weight(stripNames[0])/(weight(stripNames[0])+weight(stripTime)),0.8/1.8,'strip name share');
-  assert.match(scale,/NAME_SHARE=0\.8f\/1\.8f;/);
+  assert.equal(attr(stripTime,'layout_height'),'wrap_content','strip clock: a line of its stack');
+  assert.match(scale,/NAME_SHARE=0\.8f\/1\.8f,TIME_SHARE=1f\/1\.8f;/);
+  near(dp(footer,'layout_height'),k('STRIP_FOOTER'),'strip footer');
+  near(pad(footer,'Start'),k('CHIP_PAD_X'),'strip chip inset');
+  near(pad(footer,'Top'),k('CHIP_PAD_Y'),'strip chip inset (top)');
   const ringCell=byId(ring,'widget_ring_premium_cell_0'),chip=ringCell.parent;
   const ringClock=byId(ring,'widget_ring_premium_clock_0');
   near(pad(ring,'Start'),k('PREMIUM_PAD'),'premium padding');
@@ -713,8 +724,7 @@ for(const suffix of ['','_light']){
   near(dp(ringCell,'layout_marginStart'),k('PREMIUM_CELL_GAP'),'premium cell gap (start)');
   near(dp(ringCell,'layout_marginEnd'),k('PREMIUM_CELL_GAP'),'premium cell gap (end)');
   near(pad(ringCell,'Top'),k('PREMIUM_CELL_PAD_Y'),'premium cell padding (top)');
-  near(dp(ringClock,'layout_marginTop'),k('PREMIUM_TIME_GAP'),'premium clock gap');
-  near(weight(ringNames[0])/(weight(ringNames[0])+weight(ringClock)),0.8/1.8,'premium name share');
+  assert.equal(attr(ringClock,'layout_height'),'wrap_content','premium clock: a line of its stack');
 }
 // The scheduler applies the fitted size to EVERY member of every group.
 for(const pattern of [
@@ -733,8 +743,8 @@ for(const pattern of [
   /float labelSize=WidgetTypeScale\.premium\(context,size,names\);\s*for\(int label:DIAL_LABELS\)card\.setTextViewTextSize\(label,TypedValue\.COMPLEX_UNIT_PX,labelSize\)/,
   /ROW_INFO_LINES=\{R\.id\.widget_row_city,R\.id\.widget_row_hijri,\s*R\.id\.widget_row_date\}/,
   /COL_BOX_TEXTS=\{R\.id\.widget_col_next,R\.id\.widget_col_kalan,\s*R\.id\.widget_col_kerahet\}/,
-  /WidgetTypeScale\.row\(context,size,data\.labels,data\.title,\s*place,data\.hijriFull,data\.civilFull\)/,
-  /WidgetTypeScale\.column\(context,size,dates,remaining,gap,\s*data\.city,dateLines,data\.labels,data\.clocks,nextName,"Kalan","Kerahet"\)/,
+  /WidgetTypeScale\.row\(context,size,data\.labels,data\.clocks,data\.title,\s*place,data\.hijriFull,data\.civilFull,sample\)/,
+  /WidgetTypeScale\.column\(context,size,dates,remaining,gap,\s*data\.city,dateLines,data\.labels,data\.clocks,sample,nextName,"Kalan","Kerahet"\)/,
 ])assert.match(scheduler,pattern);
 // One measured size for the whole group: the widest member decides.
 assert.match(scale,/widest=Math\.max\(widest,paint\.measureText\(text\)\)/);
@@ -1040,11 +1050,9 @@ for(const suffix of ['','_light']){
   }
   near(pad(prayerBox,'Start'),k('WIDE_PRAYER_PAD'),'2×1 prayer inset');
   near(pad(kalanBox,'Start'),k('WIDE_KALAN_PAD'),'2×1 Kalan inset');
-  near(weight(byId(wide,'widget_wide_name')),k('WIDE_PRAYER_LINE'),'2×1 prayer line');
-  near(weight(byId(wide,'widget_wide_kalan')),k('WIDE_KALAN_LINE'),'2×1 Kalan line');
 }
 for(const pattern of [
-  /WidgetTypeScale\.WideType type=WidgetTypeScale\.wide\(context,size,name,clock,place,\s*dates\[0\],dates\[1\]\);/,
+  /WidgetTypeScale\.WideType type=WidgetTypeScale\.wide\(context,size,name,clock,place,\s*dates\[0\],dates\[1\],sample\);/,
   /for\(int text:WIDE_PRAYER_TEXTS\)\s*card\.setTextViewTextSize\(text,TypedValue\.COMPLEX_UNIT_PX,type\.prayer\)/,
   /for\(int line:WIDE_DATE_LINES\)\s*card\.setTextViewTextSize\(line,TypedValue\.COMPLEX_UNIT_PX,type\.date\)/,
   /card\.setInt\(R\.id\.widget_wide_remaining,"setBackgroundResource",kerahat/,
@@ -1151,5 +1159,110 @@ console.log('Widget Design 10.0: one system typeface in every widget, '+boxes+
     assert.match(read(p+file),/android:color="#FFFFFF"/,file+' is white, tinted at render time');
   }
 }
+// Widget Design 13 — owner (04.12.2026): "Genel prensip alan içindeki
+// yükseklik yönündeki bütün aralar eşit olacak. Tek satır ise alt ve üst. İki
+// satır ise alt, orta ve üst. … Bu prensip widgetlarda da geçerli olacak."
+// Every outlined box and chip stacks its lines between equal spacers, each
+// line as tall as its text (no font padding, no autosize, no weight); the
+// scheduler gives them fitted sizes and WidgetEvenStack the paddings that
+// even out the room above the letters and under the baselines.
+let stacks=0;
+{
+  const even=read(p+'WidgetEvenStack.java');
+  assert.ok(plugin.includes("'WidgetEvenStack.java'"),'CNG missing WidgetEvenStack.java');
+  // The shared gap is the largest room any gap already has; the ends go to
+  // the box's paddings, each inner gap to the line below (else above).
+  assert.match(even,/float gap=Math\.max\(rooms\[0\]\.top,rooms\[n-1\]\.bottom\);\n\s*for\(int i=0;i\+1<n;i\+\+\)gap=Math\.max\(gap,rooms\[i\]\.bottom\+rooms\[i\+1\]\.top\);/);
+  assert.match(even,/int extra=Math\.round\(gap-rooms\[i\]\.bottom-rooms\[i\+1\]\.top\);\n\s*if\(lines\[i\+1\]\.padded\)above\[i\+1\]\+=extra;\n\s*else if\(lines\[i\]\.padded\)below\[i\]\+=extra;/);
+  assert.match(even,/Math\.round\(pad\[1\]\*density\+gap-rooms\[0\]\.top\)/);
+  assert.match(even,/Math\.round\(pad\[3\]\*density\+gap-rooms\[n-1\]\.bottom\)/);
+  // Measured in the face the TextView draws with, from ascent to descent
+  // (includeFontPadding="false"), letters without accents or i/j dots.
+  assert.match(even,/paint\.setTypeface\(line\.bold\?Typeface\.DEFAULT_BOLD:Typeface\.DEFAULT\);/);
+  assert.match(even,/Paint\.FontMetricsInt font=paint\.getFontMetricsInt\(\);/);
+  assert.match(even,/float top=Math\.max\(0f,-font\.ascent\+bounds\.top\),bottom=font\.descent;/);
+  assert.match(even,/\.replaceAll\("\\\\p\{M\}\+",""\)\.replace\('i',DOTLESS_I\)\.replace\('j',DOTLESS_J\)/);
+  assert.match(even,/DOTLESS_I=\(char\)0x0131,DOTLESS_J=\(char\)0x0237;/);
+  // Countdowns are fitted to the widest text they show until their repaint.
+  assert.match(scheduler,/if\(remaining>=10\*HOUR_MS\|\|padBand\(nextAt,now\)==1\)return "00:00:00";\n\s*return remaining>=HOUR_MS\?"0:00:00":"00:00";/);
+  assert.match(scale,/return new Pair\(Math\.min\(caption,clock\),clock\);/,'a caption never outgrows its countdown');
+  // [file, box, lines]: every stacked box of every widget.
+  const STACKS=[
+    ['widget_compact_prayer','widget_compact_next_row',['widget_compact_name']],
+    ['widget_compact_prayer','widget_compact_remaining_row',['widget_compact_remaining_label','widget_compact_countdown']],
+    ['widget_next_prayer','widget_next_countdown_row',['widget_next_kalan','widget_next_countdown']],
+    ['widget_prayer_day','widget_day_remaining_row',['widget_day_footer','widget_day_countdown']],
+    ['widget_prayer_strip','widget_strip_remaining_row',['widget_strip_next','widget_strip_countdown']],
+    ['widget_ring_mini','widget_ring_mini_chip',['widget_ring_mini_kalan','widget_ring_mini_countdown']],
+    ['widget_slim_prayer','widget_slim_chip',['widget_slim_countdown']],
+    ['widget_prayer_row','widget_row_remaining',['widget_row_next','widget_row_countdown']],
+    ['widget_next_wide','widget_wide_prayer',['widget_wide_name','widget_wide_time']],
+    ['widget_next_wide','widget_wide_remaining',['widget_wide_kalan','widget_wide_countdown']],
+    ['widget_prayer_column','widget_col_remaining',['widget_col_next','widget_col_kalan','widget_col_countdown','widget_col_kerahet']],
+    ...[0,1,2,3,4,5].flatMap(i=>[
+      ['widget_ring_premium','widget_ring_premium_cell_'+i,['widget_ring_premium_label_'+i,'widget_ring_premium_clock_'+i]],
+      ['widget_prayer_strip','widget_strip_cell_'+i,['widget_strip_label_'+i,'widget_strip_time_'+i]],
+      ['widget_prayer_row','widget_row_cell_'+i,['widget_row_icon_'+i,'widget_row_label_'+i,'widget_row_time_'+i]],
+      ['widget_prayer_column','widget_col_cell_'+i,['row:widget_col_label_'+i,'widget_col_time_'+i]],
+      ['widget_ring_premium_wide','widget_ring_premium_cell_'+i,['row:widget_ring_premium_label_'+i,'widget_ring_premium_clock_'+i]],
+    ]),
+  ];
+  // Lines that come and go have their own spacer, shown and hidden with them:
+  // the column box's name ("Akşama") and its "Kerahet".
+  const GAPS={widget_col_remaining:{1:'widget_col_gap_next',3:'widget_col_gap_kerahet'}};
+  for(const [file,id,lines] of STACKS){
+    for(const suffix of ['','_light']){
+      const box=byId(tree(read(p+file+suffix+'.xml')),id);
+      const label=file+suffix+' '+id;
+      assert.equal(attr(box,'orientation'),'vertical',label+': a vertical stack');
+      const kids=box.children;
+      assert.equal(kids.length,2*lines.length+1,label+': spacer, line, spacer, …, spacer');
+      lines.forEach((line,i)=>{
+        const node=kids[2*i+1];
+        if(line.startsWith('row:')){
+          // An icon and its name as one centred row (no id of its own).
+          assert.equal(node.tag,'LinearLayout',label+': the icon and name row');
+          assert.ok(node.children.some(n=>attr(n,'id')==='@+id/'+line.slice(4)),label+': '+line);
+          assert.equal(attr(node,'layout_height'),'wrap_content');
+        }else{
+          assert.equal(attr(node,'id'),'@+id/'+line,label+': line '+i);
+          if(node.tag==='ImageView')assert.match(attr(node,'layout_height'),/^\d+dp$/,label+': the icon');
+          else{
+            assert.equal(attr(node,'layout_height'),'wrap_content',label+': '+line+' as tall as its text');
+            assert.equal(attr(node,'includeFontPadding'),'false',label+': '+line+' measured without font padding');
+            assert.equal(attr(node,'autoSizeTextType'),undefined,label+': '+line+' takes the fitted size');
+            assert.equal(attr(node,'gravity'),'center',label+': '+line+' centred');
+            assert.equal(attr(node,'paddingTop')??attr(node,'padding'),undefined,label+': its padding is measured');
+          }
+          assert.equal(attr(node,'layout_weight'),undefined,label+': '+line+' takes no weight');
+          assert.equal(attr(node,'layout_marginTop'),undefined,label+': '+line+' keeps no fixed gap');
+        }
+      });
+      for(let i=0;i<=lines.length;i++){
+        const node=kids[2*i],gap=GAPS[id]?.[i];
+        assert.ok(isStackSpacer(node),label+': spacer '+i);
+        assert.equal(attr(node,'id'),gap?'@+id/'+gap:undefined,label+': spacer '+i+' id');
+      }
+    }
+    stacks++;
+    // The scheduler evens out every one of them.
+    const cells={widget_ring_premium_cell_:'DIAL_CELLS[i]',widget_strip_cell_:'cells[i]',
+      widget_row_cell_:'ROW_CELLS[i]',widget_col_cell_:'COL_CELLS[i]'};
+    const prefix=Object.keys(cells).find(k=>id.startsWith(k));
+    const target=prefix?cells[prefix]:'R.id.'+id;
+    const call=prefix==='widget_col_cell_'||file==='widget_ring_premium_wide'
+      ?new RegExp('listedCell\\(context,card,'+target.replace(/[[\]]/g,'\\$&'))
+      :new RegExp('(WidgetEvenStack\\.apply|countdownStack)\\(context,card,'+target.replace(/[[\]]/g,'\\$&')+',');
+    assert.match(scheduler,call,'the scheduler evens out '+file+' '+id);
+  }
+  assert.match(scheduler,/return WidgetEvenStack\.apply\(context,card,cell,new float\[\]\{x,0f,x,0f\},heightDp,\n\s*WidgetEvenStack\.Line\.row\(label,labelPx,true,iconPx,sized,names\),/);
+  // The column box shows two or three lines: their spacers come and go too.
+  assert.match(scheduler,/card\.setViewVisibility\(R\.id\.widget_col_gap_next,named\?View\.VISIBLE:View\.GONE\);/);
+  assert.match(scheduler,/card\.setViewVisibility\(R\.id\.widget_col_gap_kerahet,data\.kerahat\?View\.VISIBLE:View\.GONE\);/);
+  // A box sized to its launcher cell: the families that had none now do.
+  for(const family of ['small','compact','slim'])
+    assert.match(scheduler,new RegExp('updateSized\\(manager,'+family+',size->'),family+' is built per launcher size');
+}
+console.log('Widget Design 13: '+stacks+' boxes stack their lines between equal spacers; the scheduler fits and measures each, so the room above, between and below the letters is one');
 console.log('Widget Design 9.0: large brand mark, outlined 1×1 with kerahet outline, resizable six-prayer row and column');
 console.log('Widget Design 8.0: 11 variants, countdown-first hierarchy, autosized content that fills the launcher cell, ring-proportional centre text and light/dark parity validated');

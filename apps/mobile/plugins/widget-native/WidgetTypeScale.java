@@ -33,16 +33,17 @@ final class WidgetTypeScale{
   // padding; a header (.9) over the six prayers (1), 4dp apart. Header:
   // the district and two dates (2dp apart) over a 1dp rule (4dp above),
   // weight 1.6 after 2dp; the mark (.9) and the countdown box (1.4), each
-  // 4dp after the last. The box: 6/2dp insets, title .3 and countdown .52
-  // between three .06 spacers. A prayer cell: 2dp padding, icon .28, name
-  // .32, clock .40; cells 4dp apart.
+  // 4dp after the last. The box: 6/2dp insets, the title over the
+  // countdown. A prayer cell: 2dp padding, icon, name and clock evenly
+  // spaced (the home prayer card's three lines); cells 4dp apart.
   static final float ROW_PAD=6f,ROW_GAP=4f,ROW_CELL_PAD=2f;
   static final float ROW_HEADER=0.9f,ROW_INFO=1.6f,ROW_INFO_START=2f,ROW_LOGO=0.9f,ROW_REMAINING=1.4f;
   static final float ROW_LINE_GAP=2f,ROW_RULE=5f;
   static final float ROW_BOX_PAD_X=6f,ROW_BOX_PAD_Y=2f,ROW_BOX_STROKE=2f;
-  static final float ROW_BOX_TITLE=0.3f,ROW_BOX_SPACE=0.06f,ROW_BOX_COUNTDOWN=0.52f;
-  /** Label share of a cell: icon .28, label .32, clock .40. */
-  static final float ROW_LABEL_SHARE=0.32f;
+  /** A cell's three lines share ROW_STACK of its height: icon .28, name
+   * .32, clock .40; the icon at most 18/13 of the name, as on the home card. */
+  static final float ROW_STACK=0.7f,ROW_ICON_SHARE=0.28f,ROW_LABEL_SHARE=0.32f,ROW_TIME_SHARE=0.40f;
+  static final float ROW_ICON=18f/13f;
 
   // Six-prayer column (widget_prayer_column.xml): 6dp padding; the mark
   // (weight 1.1), a fading rule (1dp + 3/3dp), the district (.42), from 1×4
@@ -58,66 +59,175 @@ final class WidgetTypeScale{
    * spacers the rest (above, between, below). */
   static final float COL_CELL_PAD=3f,COL_ICON_GAP=3f,COL_NAME_SHARE=0.36f,COL_TIME_SHARE=0.42f;
   static final float COL_NAME_MAX=24f,COL_TIME_MAX=26f;
-  /** Countdown box: 3dp padding inside a 2dp outline; three text lines of
-   * .25 and the countdown .5. */
-  static final float COL_BOX_PAD=3f,COL_BOX_STROKE=2f,COL_BOX_LINE=0.25f;
+  /** Countdown box: 3dp padding inside a 2dp outline; up to three lines
+   * (.2 each) and the countdown (.4) evenly spaced in .7 of its height. */
+  static final float COL_BOX_PAD=3f,COL_BOX_STROKE=2f,COL_BOX_STACK=0.7f,COL_BOX_LINE=0.2f,COL_BOX_COUNTDOWN=0.4f;
+
+  // Evenly spaced boxes (owner, 04.12.2026: "alan içindeki yükseklik
+  // yönündeki bütün aralar eşit olacak"): a box's lines stand between equal
+  // spacers and WidgetEvenStack evens out their gaps. Two lines share
+  // STACK_LINES of the box's height, the gaps the rest; a name and its clock
+  // split the lines' share .8 : 1. A single line is fitted to the whole box
+  // and the stack shrinks it by the little its two gaps need.
+  static final float STACK_LINES=0.76f;
+  static final float NAME_SHARE=0.8f/1.8f,TIME_SHARE=1f/1.8f;
+  /** A caption over its countdown split the lines' share .3 : .7. */
+  static final float CAPTION_SHARE=0.3f,COUNTDOWN_SHARE=0.7f;
 
   // Six-prayer strip (widget_prayer_strip.xml): header 36dp, rule 1dp with
   // 4/2dp margins, cells (weight 1, 5dp bottom margin) and a 40dp footer
-  // that also takes weight .2; cells pad 2dp sideways and 3dp vertically,
-  // and the clock sits 3dp under the name (name .8 : clock 1).
+  // that also takes weight .2; cells pad 2dp sideways and 3dp vertically.
+  // The footer chip pads 12dp sideways and 2dp vertically.
   static final float STRIP_PAD=8f,STRIP_HEADER=36f,STRIP_RULE=7f,STRIP_CELLS_BOTTOM=5f;
   static final float STRIP_FOOTER=40f,STRIP_FOOTER_WEIGHT=0.2f;
-  static final float STRIP_CELL_PAD_X=2f,STRIP_CELL_PAD_Y=3f,STRIP_TIME_GAP=3f;
-  static final float NAME_SHARE=0.8f/1.8f;
+  static final float STRIP_CELL_PAD_X=2f,STRIP_CELL_PAD_Y=3f;
+  static final float CHIP_PAD_X=12f,CHIP_PAD_Y=2f;
   static final float NOMINAL_STRIP_WIDTH=300f,NOMINAL_STRIP_HEIGHT=160f;
   // Premium ring footer (widget_ring_premium.xml): 10dp card padding, a 50dp
   // chip with 3dp side padding, cells padding 1dp sideways and 4dp vertically.
   static final float PREMIUM_PAD=10f,PREMIUM_CHIP=50f,PREMIUM_CHIP_PAD=3f;
-  static final float PREMIUM_CELL_PAD_X=1f,PREMIUM_CELL_PAD_Y=4f,PREMIUM_TIME_GAP=3f;
+  static final float PREMIUM_CELL_PAD_X=1f,PREMIUM_CELL_PAD_Y=4f;
   static final float PREMIUM_CELL_GAP=1.5f;
   static final float NOMINAL_PREMIUM_WIDTH=300f;
 
-  /** Strip: one size for the six prayer names (regular face). */
-  static float strip(Context context,SizeF size,String... names){
+  /** A box's width and height (dp) inside its paddings. */
+  static final class Box{
+    final float width,height;
+    Box(float width,float height){this.width=Math.max(0f,width);this.height=Math.max(0f,height);}
+  }
+  /** Name and clock sizes (px) of a two-line prayer box. */
+  static final class Pair{
+    final float name,clock;
+    Pair(float name,float clock){this.name=name;this.clock=clock;}
+  }
+  /** Caption and countdown sizes (px) of a countdown box. */
+  static Pair countdownBox(Context context,Box box,float maxCaptionSp,float maxSp,
+      String countdown,String... captions){
+    float lines=box.height*STACK_LINES;
+    float clock=fit(context,box.width,lines*COUNTDOWN_SHARE,8f,maxSp,true,countdown);
+    float caption=fit(context,box.width,lines*CAPTION_SHARE,6f,maxCaptionSp,true,captions);
+    return new Pair(Math.min(caption,clock),clock);
+  }
+
+  /** Strip: a prayer box (dp, inside its paddings). */
+  static Box stripCell(SizeF size){
     float width=size==null?NOMINAL_STRIP_WIDTH:size.getWidth();
     float height=size==null?NOMINAL_STRIP_HEIGHT:size.getHeight();
     float leftover=height-2*STRIP_PAD-STRIP_HEADER-STRIP_RULE-STRIP_CELLS_BOTTOM-STRIP_FOOTER;
     float cells=Math.max(0f,leftover)/(1f+STRIP_FOOTER_WEIGHT);
-    float cell=(width-2*STRIP_PAD)/6f;
-    return fit(context,cell-2*STRIP_CELL_PAD_X,
-        (cells-2*STRIP_CELL_PAD_Y-STRIP_TIME_GAP)*NAME_SHARE,8f,15f,false,names);
+    return new Box((width-2*STRIP_PAD)/6f-2*STRIP_CELL_PAD_X,cells-2*STRIP_CELL_PAD_Y);
+  }
+  /** Strip: the countdown chip (dp, inside its paddings). */
+  static Box stripFooter(SizeF size){
+    float width=size==null?NOMINAL_STRIP_WIDTH:size.getWidth();
+    float height=size==null?NOMINAL_STRIP_HEIGHT:size.getHeight();
+    float leftover=height-2*STRIP_PAD-STRIP_HEADER-STRIP_RULE-STRIP_CELLS_BOTTOM-STRIP_FOOTER;
+    float cells=Math.max(0f,leftover)/(1f+STRIP_FOOTER_WEIGHT);
+    return new Box(width-2*STRIP_PAD-2*CHIP_PAD_X,STRIP_FOOTER+STRIP_FOOTER_WEIGHT*cells-2*CHIP_PAD_Y);
+  }
+  /** Strip: one size for the six prayer names (regular face). */
+  static float strip(Context context,SizeF size,String... names){
+    Box cell=stripCell(size);
+    return fit(context,cell.width,cell.height*STACK_LINES*NAME_SHARE,8f,15f,false,names);
+  }
+  /** Strip: one size for the six clocks. */
+  static float stripClock(Context context,SizeF size,String... clocks){
+    Box cell=stripCell(size);
+    return fit(context,cell.width,cell.height*STACK_LINES*TIME_SHARE,8f,21f,true,clocks);
   }
 
-  /** Premium ring footer: one size for the six prayer names (regular face). */
-  static float premium(Context context,SizeF size,String... names){
+  /** Premium ring footer: a prayer box (dp, inside its paddings). */
+  static Box premiumCell(SizeF size){
     float width=size==null?NOMINAL_PREMIUM_WIDTH:size.getWidth();
     float cell=(width-2*PREMIUM_PAD-2*PREMIUM_CHIP_PAD)/6f-2*PREMIUM_CELL_GAP;
-    return fit(context,cell-2*PREMIUM_CELL_PAD_X,
-        (PREMIUM_CHIP-2*PREMIUM_CELL_PAD_Y-PREMIUM_TIME_GAP)*NAME_SHARE,8f,13f,false,names);
+    return new Box(cell-2*PREMIUM_CELL_PAD_X,PREMIUM_CHIP-2*PREMIUM_CELL_PAD_Y);
+  }
+  /** Premium ring footer: one size for the six prayer names (regular face). */
+  static float premium(Context context,SizeF size,String... names){
+    Box cell=premiumCell(size);
+    return fit(context,cell.width,cell.height*STACK_LINES*NAME_SHARE,8f,13f,false,names);
+  }
+  /** Premium ring footer: one size for the six clocks. */
+  static float premiumClock(Context context,SizeF size,String... clocks){
+    Box cell=premiumCell(size);
+    return fit(context,cell.width,cell.height*STACK_LINES*TIME_SHARE,8f,17f,true,clocks);
+  }
+
+  // 1×1 (widget_compact_prayer.xml): 5dp padding; the mark (.32), the prayer
+  // box (.26) and the "Kalan" box (.42), each box 3dp below the last. The
+  // prayer box pads 4dp sideways and 1dp vertically, the "Kalan" box 8 and 2.
+  static final float COMPACT_PAD=5f,COMPACT_GAP=3f,COMPACT_MARK=0.32f,COMPACT_NEXT=0.26f,COMPACT_REST=0.42f;
+  static final float COMPACT_NEXT_PAD_X=4f,COMPACT_NEXT_PAD_Y=1f,COMPACT_REST_PAD_X=8f,COMPACT_REST_PAD_Y=2f;
+  static final float NOMINAL_COMPACT=64f;
+  static Box compactNext(SizeF size){
+    float width=size==null?NOMINAL_COMPACT:size.getWidth(),height=size==null?NOMINAL_COMPACT:size.getHeight();
+    float unit=(height-2*COMPACT_PAD-2*COMPACT_GAP)/(COMPACT_MARK+COMPACT_NEXT+COMPACT_REST);
+    return new Box(width-2*COMPACT_PAD-2*COMPACT_NEXT_PAD_X,unit*COMPACT_NEXT-2*COMPACT_NEXT_PAD_Y);
+  }
+  static Box compactRest(SizeF size){
+    float width=size==null?NOMINAL_COMPACT:size.getWidth(),height=size==null?NOMINAL_COMPACT:size.getHeight();
+    float unit=(height-2*COMPACT_PAD-2*COMPACT_GAP)/(COMPACT_MARK+COMPACT_NEXT+COMPACT_REST);
+    return new Box(width-2*COMPACT_PAD-2*COMPACT_REST_PAD_X,unit*COMPACT_REST-2*COMPACT_REST_PAD_Y);
+  }
+
+  // 2×2 (widget_next_prayer.xml): 9dp padding; a 36dp header, the date
+  // line (12dp, weight .18, 4dp above), the prayer (20dp, weight .5) and the
+  // countdown chip (36dp, weight .8, 6dp above) padding 10dp sideways, 2dp
+  // vertically.
+  static final float NEXT_PAD=9f,NEXT_HEADER=36f,NEXT_LABEL=12f,NEXT_LABEL_GAP=4f,NEXT_NAME=20f;
+  static final float NEXT_CHIP=36f,NEXT_CHIP_GAP=6f,NEXT_LABEL_WEIGHT=0.18f,NEXT_NAME_WEIGHT=0.5f,NEXT_CHIP_WEIGHT=0.8f;
+  static final float NEXT_CHIP_PAD_X=10f;
+  static final float NOMINAL_NEXT=150f;
+  static Box nextChip(SizeF size){
+    float width=size==null?NOMINAL_NEXT:size.getWidth(),height=size==null?NOMINAL_NEXT:size.getHeight();
+    float leftover=Math.max(0f,height-2*NEXT_PAD-NEXT_HEADER-NEXT_LABEL_GAP-NEXT_LABEL-NEXT_NAME-NEXT_CHIP_GAP-NEXT_CHIP);
+    float chip=NEXT_CHIP+leftover*NEXT_CHIP_WEIGHT/(NEXT_LABEL_WEIGHT+NEXT_NAME_WEIGHT+NEXT_CHIP_WEIGHT);
+    return new Box(width-2*NEXT_PAD-2*NEXT_CHIP_PAD_X,chip-2*CHIP_PAD_Y);
+  }
+
+  // Mini ring (widget_ring_mini.xml): 6dp padding, a 40dp countdown chip.
+  static final float MINI_PAD=6f,MINI_CHIP=40f;
+  static final float NOMINAL_MINI=150f;
+  static Box miniChip(SizeF size){
+    float width=size==null?NOMINAL_MINI:size.getWidth();
+    return new Box(width-2*MINI_PAD-2*CHIP_PAD_X,MINI_CHIP-2*CHIP_PAD_Y);
+  }
+
+  // 1×2 (widget_slim_prayer.xml): 6dp padding; two halves (weight 1 each)
+  // around a 1dp rule with 4dp margins. The lower half: "KALAN SÜRE" (weight
+  // .45) over the countdown chip (30dp, weight 1.6, 4dp above, 3dp side pad).
+  static final float SLIM_PAD=6f,SLIM_RULE=9f,SLIM_CAPTION=0.45f,SLIM_CHIP=30f,SLIM_CHIP_WEIGHT=1.6f;
+  static final float SLIM_CHIP_GAP=4f,SLIM_CHIP_PAD_X=3f;
+  static final float NOMINAL_SLIM_WIDTH=64f,NOMINAL_SLIM_HEIGHT=140f;
+  static Box slimChip(SizeF size){
+    float width=size==null?NOMINAL_SLIM_WIDTH:size.getWidth();
+    float height=size==null?NOMINAL_SLIM_HEIGHT:size.getHeight();
+    float half=(height-2*SLIM_PAD-SLIM_RULE)/2f;
+    float leftover=Math.max(0f,half-SLIM_CHIP-SLIM_CHIP_GAP);
+    return new Box(width-2*SLIM_PAD-2*SLIM_CHIP_PAD_X,
+        SLIM_CHIP+leftover*SLIM_CHIP_WEIGHT/(SLIM_CAPTION+SLIM_CHIP_WEIGHT));
   }
 
   // 2×1 (widget_next_wide.xml): 6dp padding; the top (1) over the dates
   // (.36), 4dp apart. Left (1): the mark (.32) over the prayer box (.68),
   // 4dp apart; right (1.3, 4dp after): the district (.32) over the "Kalan"
   // box (.68). Boxes: 4dp (prayer) or 6dp (Kalan) side insets, 2dp above
-  // and below, a 2dp outline; blocks .44/.44 (prayer) and .34/.54 (title,
-  // countdown) between three .04 spacers. The countdown is the largest
-  // text; the district never outgrows the prayer.
+  // and below, a 2dp outline; two evenly spaced lines each (name and
+  // clock of one size; "Kalan" over the countdown). The countdown is the
+  // largest text; the district never outgrows the prayer.
   static final float WIDE_PAD=6f,WIDE_GAP=4f,WIDE_DATES=0.36f,WIDE_LEFT=1f,WIDE_RIGHT=1.3f;
   static final float WIDE_HEAD=0.32f,WIDE_BOX=0.68f,WIDE_BOX_STROKE=2f,WIDE_BOX_PAD_Y=2f;
   static final float WIDE_PRAYER_PAD=4f,WIDE_KALAN_PAD=6f;
-  static final float WIDE_PRAYER_LINE=0.44f,WIDE_KALAN_LINE=0.34f;
   static final float NOMINAL_WIDE_WIDTH=150f,NOMINAL_WIDE_HEIGHT=80f;
-  /** Text sizes (px) for one 2×1 card at one launcher size. */
+  /** Text sizes (px) for one 2×1 card at one launcher size; the boxes' height (dp). */
   static final class WideType{
-    final float prayer,city,kalan,date;
-    WideType(float prayer,float city,float kalan,float date){
-      this.prayer=prayer;this.city=city;this.kalan=kalan;this.date=date;
+    final float prayer,city,kalan,countdown,date,box;
+    WideType(float prayer,float city,float kalan,float countdown,float date,float box){
+      this.prayer=prayer;this.city=city;this.kalan=kalan;this.countdown=countdown;this.date=date;this.box=box;
     }
   }
   static WideType wide(Context context,SizeF size,String name,String clock,String city,
-      String hijri,String civil){
+      String hijri,String civil,String countdown){
     float width=(size==null?NOMINAL_WIDE_WIDTH:size.getWidth())-2*WIDE_PAD;
     float height=(size==null?NOMINAL_WIDE_HEIGHT:size.getHeight())-2*WIDE_PAD;
     boolean dated=!(hijri.isEmpty()&&civil.isEmpty());
@@ -127,13 +237,13 @@ final class WidgetTypeScale{
     float right=(width-WIDE_GAP)*WIDE_RIGHT/(WIDE_LEFT+WIDE_RIGHT);
     float column=top-WIDE_GAP;
     float box=column*WIDE_BOX-2*WIDE_BOX_PAD_Y-2*WIDE_BOX_STROKE;
-    float prayer=fit(context,left-2*WIDE_PRAYER_PAD-2*WIDE_BOX_STROKE,box*WIDE_PRAYER_LINE,
+    float prayer=fit(context,left-2*WIDE_PRAYER_PAD-2*WIDE_BOX_STROKE,box*STACK_LINES/2f,
         7f,22f,true,name,clock);
     float place=Math.min(prayer,fit(context,right,column*WIDE_HEAD,7f,16f,false,city));
-    float kalan=fit(context,right-2*WIDE_KALAN_PAD-2*WIDE_BOX_STROKE,box*WIDE_KALAN_LINE,
-        7f,18f,true,"Kalan");
+    Pair kalan=countdownBox(context,new Box(right-2*WIDE_KALAN_PAD-2*WIDE_BOX_STROKE,box),18f,40f,
+        countdown,"Kalan");
     float date=dated?fit(context,width,dates/2f,7f,15f,true,hijri,civil):prayer;
-    return new WideType(prayer,place,kalan,date);
+    return new WideType(prayer,place,kalan.name,kalan.clock,date,box);
   }
 
   // The dial with its prayers listed on the left (widget_ring_premium_wide.xml:
@@ -149,7 +259,8 @@ final class WidgetTypeScale{
     float stage=(size.getWidth()-2*LIST_PAD-LIST_GAP)/(1f+LIST);
     return Math.min(stage,size.getHeight()-2*LIST_PAD);
   }
-  /** The list's names (one size, icon as tall as the name) and clocks (one size). */
+  /** The list's names (one size, icon as tall as the name) and clocks (one
+   * size), and a box's height (dp). */
   static float[] dialList(Context context,SizeF size,String[] names,String[] clocks){
     float density=context.getResources().getDisplayMetrics().density;
     float width=(size.getWidth()-2*LIST_PAD-LIST_GAP)*LIST/(1f+LIST);
@@ -159,7 +270,7 @@ final class WidgetTypeScale{
     float labelPx=fit(context,inner-COL_ICON_GAP-12f,unit*COL_NAME_SHARE,7f,COL_NAME_MAX,true,names);
     for(int pass=0;pass<2;pass++)
       labelPx=fit(context,inner-COL_ICON_GAP-labelPx/density,unit*COL_NAME_SHARE,7f,COL_NAME_MAX,true,names);
-    return new float[]{labelPx,timePx};
+    return new float[]{labelPx,timePx,unit};
   }
 
   // The home dial's centre (the premium frame) at 360 units: the app's
@@ -242,6 +353,14 @@ final class WidgetTypeScale{
   static final float DAY_PAD=8f,DAY_HEADER=36f,DAY_RULE=8f;
   static final float DAY_FOOTER=40f,DAY_FOOTER_WEIGHT=0.2f,DAY_FOOTER_GAP=5f;
   static final float DAY_COLUMN_GAP=6f,DAY_ROW_PAD=11f,DAY_BULLET=15f,DAY_NAME_SHARE=1f/1.9f;
+  /** Daily list: the countdown chip (dp, inside its paddings). */
+  static Box dayFooter(SizeF size){
+    float width=size==null?NOMINAL_STRIP_WIDTH:size.getWidth();
+    float height=size==null?NOMINAL_STRIP_HEIGHT:size.getHeight();
+    float body=Math.max(0f,height-2*DAY_PAD-DAY_HEADER-DAY_RULE-DAY_FOOTER-DAY_FOOTER_GAP)
+        /(1f+DAY_FOOTER_WEIGHT);
+    return new Box(width-2*DAY_PAD-2*CHIP_PAD_X,DAY_FOOTER+DAY_FOOTER_WEIGHT*body-2*CHIP_PAD_Y);
+  }
   /** Daily list: one size for the six prayer names (regular face). */
   static float dayNames(Context context,SizeF size,String... names){
     float width=size==null?NOMINAL_STRIP_WIDTH:size.getWidth();
@@ -252,18 +371,26 @@ final class WidgetTypeScale{
     return fit(context,(column-DAY_ROW_PAD-DAY_BULLET)*DAY_NAME_SHARE,body/3f,9f,16f,false,names);
   }
 
-  /** Text sizes (px) for one row card at one launcher size. */
+  /** Text sizes (px) for one row card at one launcher size; the icon (px),
+   * a prayer box and the countdown box (dp, inside their paddings). */
   static final class RowType{
-    final float caption,info,title,kerahet;
-    RowType(float caption,float info,float title,float kerahet){
-      this.caption=caption;this.info=info;this.title=title;this.kerahet=kerahet;
+    final float caption,clock,icon,info,title,countdown,kerahet;
+    final Box cell,box;
+    RowType(float caption,float clock,float icon,float info,float title,float countdown,float kerahet,
+        Box cell,Box box){
+      this.caption=caption;this.clock=clock;this.icon=icon;this.info=info;this.title=title;
+      this.countdown=countdown;this.kerahet=kerahet;this.cell=cell;this.box=box;
     }
   }
-  /** Text sizes (px) for one column card at one launcher size. */
+  /** Text sizes (px) for one column card at one launcher size; a prayer box
+   * and the countdown box (dp, inside their paddings). */
   static final class ColumnType{
-    final float city,date,label,icon,time,box;
-    ColumnType(float city,float date,float label,float icon,float time,float box){
+    final float city,date,label,icon,time,box,countdown;
+    final Box cell,remaining;
+    ColumnType(float city,float date,float label,float icon,float time,float box,float countdown,
+        Box cell,Box remaining){
       this.city=city;this.date=date;this.label=label;this.icon=icon;this.time=time;this.box=box;
+      this.countdown=countdown;this.cell=cell;this.remaining=remaining;
     }
   }
 
@@ -272,25 +399,28 @@ final class WidgetTypeScale{
    * another (the widest line decides); the box title and the mark's
    * "Kerahet" fit their rooms.
    */
-  static RowType row(Context context,SizeF size,String[] labels,String title,
-      String city,String hijri,String civil){
+  static RowType row(Context context,SizeF size,String[] labels,String[] clocks,String title,
+      String city,String hijri,String civil,String countdown){
     float width=size.getWidth()-2*ROW_PAD,height=size.getHeight()-2*ROW_PAD;
     float header=(height-ROW_GAP)*ROW_HEADER/(ROW_HEADER+1f);
     float prayers=(height-ROW_GAP)/(ROW_HEADER+1f);
     float cell=(width-5*ROW_GAP)/6f;
-    float caption=fit(context,cell-2*ROW_CELL_PAD,
-        (prayers-2*ROW_CELL_PAD)*ROW_LABEL_SHARE,7f,15f,true,labels);
+    Box cellBox=new Box(cell-2*ROW_CELL_PAD,prayers-2*ROW_CELL_PAD);
+    float caption=fit(context,cellBox.width,cellBox.height*ROW_STACK*ROW_LABEL_SHARE,7f,15f,true,labels);
+    float clock=fit(context,cellBox.width,cellBox.height*ROW_STACK*ROW_TIME_SHARE,7f,18f,true,clocks);
+    float icon=Math.min(caption*ROW_ICON,cellBox.height*ROW_STACK*ROW_ICON_SHARE*
+        context.getResources().getDisplayMetrics().density);
     float unit=(width-ROW_INFO_START-2*ROW_GAP)/(ROW_INFO+ROW_LOGO+ROW_REMAINING);
     float line=(header-2*ROW_LINE_GAP-ROW_RULE)/3f;
     // The rule's 14dp end inset is optical; text keeps 4% more room still.
     float room=unit*ROW_INFO*.96f;
     float info=Math.min(fit(context,room,line,6.5f,15f,true,hijri,civil),
         fit(context,room,line,6.5f,15f,false,city));
-    float box=header-2*ROW_BOX_PAD_Y-2*ROW_BOX_STROKE;
-    float heading=fit(context,unit*ROW_REMAINING-2*ROW_BOX_PAD_X-2*ROW_BOX_STROKE,
-        box*ROW_BOX_TITLE,6.5f,16f,true,title);
+    Box box=new Box(unit*ROW_REMAINING-2*ROW_BOX_PAD_X-2*ROW_BOX_STROKE,
+        header-2*ROW_BOX_PAD_Y-2*ROW_BOX_STROKE);
+    Pair heading=countdownBox(context,box,16f,30f,countdown,title);
     float kerahet=fit(context,unit*ROW_LOGO,header*.24f,6f,13f,true,"Kerahet");
-    return new RowType(caption,info,heading,kerahet);
+    return new RowType(caption,clock,icon,info,heading.name,heading.clock,kerahet,cellBox,box);
   }
 
   /**
@@ -300,7 +430,7 @@ final class WidgetTypeScale{
    */
   static ColumnType column(Context context,SizeF size,boolean dates,boolean remaining,
       float gap,String city,String[] dateLines,String[] labels,String[] clocks,
-      String... boxTexts){
+      String countdown,String... boxTexts){
     float density=context.getResources().getDisplayMetrics().density;
     float width=size.getWidth()-2*COL_PAD,height=size.getHeight()-2*COL_PAD;
     float weights=COL_LOGO+COL_CITY+(dates?COL_DATES:0f)+6f+(remaining?COL_REMAINING:0f);
@@ -314,9 +444,14 @@ final class WidgetTypeScale{
     float labelPx=fit(context,inner-COL_ICON_GAP-12f,unit*COL_NAME_SHARE,7f,COL_NAME_MAX,true,labels);
     for(int pass=0;pass<2;pass++)
       labelPx=fit(context,inner-COL_ICON_GAP-labelPx/density,unit*COL_NAME_SHARE,7f,COL_NAME_MAX,true,labels);
-    float boxInner=width-2*(COL_BOX_PAD+COL_BOX_STROKE);
-    float boxPx=fit(context,boxInner,unit*COL_REMAINING*COL_BOX_LINE-2f,6f,13f,true,boxTexts);
-    return new ColumnType(cityPx,datePx,labelPx,labelPx,timePx,boxPx);
+    Box remainingBox=new Box(width-2*(COL_BOX_PAD+COL_BOX_STROKE),unit*COL_REMAINING-2*COL_BOX_PAD);
+    // Up to three lines and the countdown: each line a quarter of the lines' share.
+    float lines=remainingBox.height*COL_BOX_STACK;
+    float countdownPx=fit(context,remainingBox.width,lines*COL_BOX_COUNTDOWN,8f,22f,true,countdown);
+    float boxPx=Math.min(countdownPx,
+        fit(context,remainingBox.width,lines*COL_BOX_LINE,6f,13f,true,boxTexts));
+    return new ColumnType(cityPx,datePx,labelPx,labelPx,timePx,boxPx,countdownPx,
+        new Box(inner,unit),remainingBox);
   }
 
   /**

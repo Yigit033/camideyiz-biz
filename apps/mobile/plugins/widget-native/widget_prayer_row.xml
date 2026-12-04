@@ -4,8 +4,10 @@
      fading gold rule, the mark (orange "Kerahet" under it during kerahet)
      and the "… Kalan" box with the countdown; below, the six prayers in the
      dial colours. District, dates, names and the box title take sizes the
-     scheduler fits to the launcher size (WidgetTypeScale.row); clocks and
-     the countdown autosize. Every box spaces its blocks evenly. -->
+     scheduler fits to the launcher size (WidgetTypeScale.row), the clocks
+     and the countdown too. Every box stacks its lines between equal spacers
+     and the scheduler evens out the room above, between and below the
+     letters (WidgetEvenStack, owner 04.12.2026). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
  android:id="@+id/widget_row_root" android:layout_width="match_parent" android:layout_height="match_parent"
  android:background="@drawable/widget_bg" android:padding="6dp" android:orientation="vertical">
@@ -30,13 +32,12 @@
   android:layout_weight="1.4" android:layout_marginStart="4dp" android:paddingStart="6dp" android:paddingEnd="6dp"
   android:paddingTop="2dp" android:paddingBottom="2dp" android:orientation="vertical"
   android:gravity="center" android:background="@drawable/widget_box_dark">
- <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.06" android:gravity="center" android:text=""/>
- <TextView android:id="@+id/widget_row_next" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.3" android:text="Kalan" android:textSize="11sp" android:textColor="#3CC8F5" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.06" android:gravity="center" android:text=""/>
- <Chronometer android:id="@+id/widget_row_countdown" android:layout_width="match_parent" android:layout_height="0dp"
-  android:layout_weight="0.52" android:text="--:--" android:textSize="16sp" android:textColor="#3CC8F5"
-  android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="30sp" android:autoSizeStepGranularity="1sp"/>
- <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.06" android:gravity="center" android:text=""/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_next" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Kalan" android:textSize="11sp" android:textColor="#3CC8F5" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <Chronometer android:id="@+id/widget_row_countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="16sp" android:textColor="#3CC8F5"
+  android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
  </LinearLayout>
  <LinearLayout android:id="@+id/widget_row_main" android:layout_width="match_parent" android:layout_height="0dp"
@@ -45,56 +46,74 @@
  <LinearLayout android:id="@+id/widget_row_cell_0" android:layout_width="0dp" android:layout_height="match_parent"
   android:layout_weight="1" android:padding="2dp" android:orientation="vertical"
   android:gravity="center" android:background="@drawable/widget_cell_dark">
- <ImageView android:id="@+id/widget_row_icon_0" android:layout_width="match_parent" android:layout_height="0dp"
-  android:layout_weight="0.28" android:src="@drawable/widget_ic_imsak" android:tint="#F0C97F"
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <ImageView android:id="@+id/widget_row_icon_0" android:layout_width="match_parent" android:layout_height="14dp" android:src="@drawable/widget_ic_imsak" android:tint="#F0C97F"
   android:scaleType="fitCenter" android:contentDescription="İmsak"/>
- <TextView android:id="@+id/widget_row_label_0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.32" android:text="İmsak" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <TextView android:id="@+id/widget_row_time_0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.40" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="18sp" android:autoSizeStepGranularity="1sp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_label_0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="İmsak" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_time_0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
  <LinearLayout android:id="@+id/widget_row_cell_1" android:layout_width="0dp" android:layout_height="match_parent"
   android:layout_weight="1" android:layout_marginStart="4dp" android:padding="2dp" android:orientation="vertical"
   android:gravity="center" android:background="@drawable/widget_cell_dark">
- <ImageView android:id="@+id/widget_row_icon_1" android:layout_width="match_parent" android:layout_height="0dp"
-  android:layout_weight="0.28" android:src="@drawable/widget_ic_gunes" android:tint="#F0C97F"
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <ImageView android:id="@+id/widget_row_icon_1" android:layout_width="match_parent" android:layout_height="14dp" android:src="@drawable/widget_ic_gunes" android:tint="#F0C97F"
   android:scaleType="fitCenter" android:contentDescription="Güneş"/>
- <TextView android:id="@+id/widget_row_label_1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.32" android:text="Güneş" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <TextView android:id="@+id/widget_row_time_1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.40" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="18sp" android:autoSizeStepGranularity="1sp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_label_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Güneş" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_time_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
  <LinearLayout android:id="@+id/widget_row_cell_2" android:layout_width="0dp" android:layout_height="match_parent"
   android:layout_weight="1" android:layout_marginStart="4dp" android:padding="2dp" android:orientation="vertical"
   android:gravity="center" android:background="@drawable/widget_cell_dark">
- <ImageView android:id="@+id/widget_row_icon_2" android:layout_width="match_parent" android:layout_height="0dp"
-  android:layout_weight="0.28" android:src="@drawable/widget_ic_ogle" android:tint="#F0C97F"
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <ImageView android:id="@+id/widget_row_icon_2" android:layout_width="match_parent" android:layout_height="14dp" android:src="@drawable/widget_ic_ogle" android:tint="#F0C97F"
   android:scaleType="fitCenter" android:contentDescription="Öğle"/>
- <TextView android:id="@+id/widget_row_label_2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.32" android:text="Öğle" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <TextView android:id="@+id/widget_row_time_2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.40" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="18sp" android:autoSizeStepGranularity="1sp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_label_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Öğle" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_time_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
  <LinearLayout android:id="@+id/widget_row_cell_3" android:layout_width="0dp" android:layout_height="match_parent"
   android:layout_weight="1" android:layout_marginStart="4dp" android:padding="2dp" android:orientation="vertical"
   android:gravity="center" android:background="@drawable/widget_cell_dark">
- <ImageView android:id="@+id/widget_row_icon_3" android:layout_width="match_parent" android:layout_height="0dp"
-  android:layout_weight="0.28" android:src="@drawable/widget_ic_ikindi" android:tint="#F0C97F"
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <ImageView android:id="@+id/widget_row_icon_3" android:layout_width="match_parent" android:layout_height="14dp" android:src="@drawable/widget_ic_ikindi" android:tint="#F0C97F"
   android:scaleType="fitCenter" android:contentDescription="İkindi"/>
- <TextView android:id="@+id/widget_row_label_3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.32" android:text="İkindi" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <TextView android:id="@+id/widget_row_time_3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.40" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="18sp" android:autoSizeStepGranularity="1sp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_label_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="İkindi" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_time_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
  <LinearLayout android:id="@+id/widget_row_cell_4" android:layout_width="0dp" android:layout_height="match_parent"
   android:layout_weight="1" android:layout_marginStart="4dp" android:padding="2dp" android:orientation="vertical"
   android:gravity="center" android:background="@drawable/widget_cell_dark">
- <ImageView android:id="@+id/widget_row_icon_4" android:layout_width="match_parent" android:layout_height="0dp"
-  android:layout_weight="0.28" android:src="@drawable/widget_ic_aksam" android:tint="#F0C97F"
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <ImageView android:id="@+id/widget_row_icon_4" android:layout_width="match_parent" android:layout_height="14dp" android:src="@drawable/widget_ic_aksam" android:tint="#F0C97F"
   android:scaleType="fitCenter" android:contentDescription="Akşam"/>
- <TextView android:id="@+id/widget_row_label_4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.32" android:text="Akşam" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <TextView android:id="@+id/widget_row_time_4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.40" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="18sp" android:autoSizeStepGranularity="1sp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_label_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Akşam" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_time_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
  <LinearLayout android:id="@+id/widget_row_cell_5" android:layout_width="0dp" android:layout_height="match_parent"
   android:layout_weight="1" android:layout_marginStart="4dp" android:padding="2dp" android:orientation="vertical"
   android:gravity="center" android:background="@drawable/widget_cell_dark">
- <ImageView android:id="@+id/widget_row_icon_5" android:layout_width="match_parent" android:layout_height="0dp"
-  android:layout_weight="0.28" android:src="@drawable/widget_ic_yatsi" android:tint="#F0C97F"
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <ImageView android:id="@+id/widget_row_icon_5" android:layout_width="match_parent" android:layout_height="14dp" android:src="@drawable/widget_ic_yatsi" android:tint="#F0C97F"
   android:scaleType="fitCenter" android:contentDescription="Yatsı"/>
- <TextView android:id="@+id/widget_row_label_5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.32" android:text="Yatsı" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <TextView android:id="@+id/widget_row_time_5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.40" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="18sp" android:autoSizeStepGranularity="1sp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_label_5" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Yatsı" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_row_time_5" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#F1F7F8" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
  </LinearLayout>
 </LinearLayout>

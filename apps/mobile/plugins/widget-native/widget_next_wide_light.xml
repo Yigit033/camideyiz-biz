@@ -3,8 +3,9 @@
      with the next prayer's name and clock (white). Right: the district (grey)
      over the "Kalan" box, the countdown the largest text of the card. Both
      dates (gold) across the bottom. Every text is as large as its room allows
-     (WidgetTypeScale.wide; the countdown autosizes); each box spaces its two
-     blocks evenly. Kerahet turns the "Kalan" outline orange, as on the 1×1. -->
+     (WidgetTypeScale.wide); each box stacks its two lines between equal
+     spacers, the room above, between and below the letters evened out
+     (WidgetEvenStack, owner 04.12.2026). Kerahet turns the "Kalan" outline orange, as on the 1×1. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
  android:id="@+id/widget_wide_root" android:layout_width="match_parent" android:layout_height="match_parent"
  android:background="@drawable/widget_bg_light" android:padding="6dp" android:orientation="vertical">
@@ -19,11 +20,11 @@
   android:layout_weight="0.68" android:layout_marginTop="4dp" android:paddingStart="4dp" android:paddingEnd="4dp"
   android:paddingTop="2dp" android:paddingBottom="2dp" android:orientation="vertical" android:gravity="center"
   android:background="@drawable/widget_box_light">
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.04" android:gravity="center" android:text=""/>
-  <TextView android:id="@+id/widget_wide_name" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.44" android:text="Sıradaki" android:textSize="12sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.04" android:gravity="center" android:text=""/>
-  <TextView android:id="@+id/widget_wide_time" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.44" android:text="--:--" android:textSize="12sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.04" android:gravity="center" android:text=""/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_wide_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Sıradaki" android:textSize="12sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_wide_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="12sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
  </LinearLayout>
  <LinearLayout android:id="@+id/widget_wide_right" android:layout_width="0dp" android:layout_height="match_parent"
@@ -35,14 +36,12 @@
   android:layout_weight="0.68" android:layout_marginTop="4dp" android:paddingStart="6dp" android:paddingEnd="6dp"
   android:paddingTop="2dp" android:paddingBottom="2dp" android:orientation="vertical" android:gravity="center"
   android:background="@drawable/widget_box_light">
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.04" android:gravity="center" android:text=""/>
-  <TextView android:id="@+id/widget_wide_kalan" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.34" android:text="Kalan" android:textSize="11sp" android:textColor="#0C76B4" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.04" android:gravity="center" android:text=""/>
-  <Chronometer android:id="@+id/widget_wide_countdown" android:layout_width="match_parent" android:layout_height="0dp"
-   android:layout_weight="0.54" android:text="--:--" android:textSize="20sp" android:textColor="#0C76B4" android:textStyle="bold"
-   android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform"
-   android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="40sp" android:autoSizeStepGranularity="1sp"/>
-  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.04" android:gravity="center" android:text=""/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_wide_kalan" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Kalan" android:textSize="11sp" android:textColor="#0C76B4" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <Chronometer android:id="@+id/widget_wide_countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="20sp" android:textColor="#0C76B4" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
  </LinearLayout>
  </LinearLayout>

@@ -133,11 +133,15 @@
  <LinearLayout android:id="@+id/widget_col_remaining" android:layout_width="match_parent" android:layout_height="0dp"
   android:layout_weight="1.1" android:layout_marginTop="4dp" android:padding="3dp" android:orientation="vertical"
   android:gravity="center" android:background="@drawable/widget_box_light" android:visibility="gone">
- <TextView android:id="@+id/widget_col_next" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.25" android:text="" android:textSize="10sp" android:textColor="#0C76B4" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <TextView android:id="@+id/widget_col_kalan" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.25" android:text="Kalan" android:textSize="10sp" android:textColor="#0C76B4" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
- <Chronometer android:id="@+id/widget_col_countdown" android:layout_width="match_parent" android:layout_height="0dp"
-  android:layout_weight="0.5" android:text="--:--" android:textSize="16sp" android:textColor="#0C76B4"
-  android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="22sp" android:autoSizeStepGranularity="1sp"/>
- <TextView android:id="@+id/widget_col_kerahet" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.25" android:text="" android:textSize="10sp" android:textColor="#A64B0B" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:visibility="gone"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_col_next" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="10sp" android:textColor="#0C76B4" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:id="@+id/widget_col_gap_next" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_col_kalan" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Kalan" android:textSize="10sp" android:textColor="#0C76B4" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <Chronometer android:id="@+id/widget_col_countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="16sp" android:textColor="#0C76B4"
+  android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:id="@+id/widget_col_gap_kerahet" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_col_kerahet" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="10sp" android:textColor="#A64B0B" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:visibility="gone"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
 </LinearLayout>

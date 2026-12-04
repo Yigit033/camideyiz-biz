@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 1×2 vertical. Two equal halves; all text autosizes to the narrow column,
-     so "KALAN SÜRE" and a long HH:MM:SS countdown are never ellipsized. -->
+<!-- 1×2 vertical. Two equal halves; the text autosizes to the narrow column
+     and the countdown is fitted to its chip, so "KALAN SÜRE" and a long
+     HH:MM:SS countdown are never ellipsized; the chip keeps as much room
+     above the digits as below (WidgetEvenStack, owner 04.12.2026). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
  android:id="@+id/widget_slim_root" android:layout_width="match_parent" android:layout_height="match_parent"
  android:orientation="vertical" android:background="@drawable/widget_bg_light" android:padding="6dp">
@@ -32,14 +34,15 @@
   android:text="KALAN SÜRE" android:textSize="8sp" android:textColor="#0C76B4" android:textStyle="bold" android:gravity="center"
   android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform"
   android:autoSizeMinTextSize="6sp" android:autoSizeMaxTextSize="10sp" android:autoSizeStepGranularity="1sp"/>
- <LinearLayout android:layout_width="match_parent" android:layout_height="30dp" android:layout_weight="1.6"
+ <LinearLayout android:id="@+id/widget_slim_chip" android:layout_width="match_parent" android:layout_height="30dp" android:layout_weight="1.6"
   android:layout_marginTop="4dp" android:paddingStart="3dp" android:paddingEnd="3dp" android:gravity="center"
   android:orientation="vertical" android:background="@drawable/widget_chip_light">
- <Chronometer android:id="@+id/widget_slim_countdown" android:layout_width="match_parent"
-  android:layout_height="match_parent" android:text="--:--" android:textColor="#0C76B4" android:textSize="16sp"
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <Chronometer android:id="@+id/widget_slim_countdown" android:layout_width="match_parent"
+  android:layout_height="wrap_content" android:text="--:--" android:textColor="#0C76B4" android:textSize="16sp"
   android:textStyle="bold" android:includeFontPadding="false"
-  android:gravity="center" android:maxLines="1" android:autoSizeTextType="uniform"
-  android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="23sp" android:autoSizeStepGranularity="1sp"/>
+  android:gravity="center" android:maxLines="1"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
  </LinearLayout>
  </LinearLayout>
 </LinearLayout>

@@ -15,6 +15,7 @@ const FILES=[
   'WidgetRenderPipeline.java',
   'PrayerRingBitmapRenderer.java',
   'WidgetTypeScale.java',
+  'WidgetEvenStack.java',
   'WidgetBoundaryReceiver.java',
   'CamideyizWidgetBridge.java',
   'CamideyizWidgetPackage.java',

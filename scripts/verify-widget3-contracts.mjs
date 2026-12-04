@@ -31,7 +31,8 @@ assert.match(native,/Math\.min\(sourceAt\+MAX_AGE,calendarEndsAt\)/,
   'native scheduler must stop at the published calendar coverage boundary');
 assert.match(native,/getAppWidgetIds\(component\(context,NAMES\[0\]\)\)/);
 assert.match(native,/getAppWidgetIds\(component\(context,NAMES\[1\]\)\)/);
-assert.match(native,/manager\.updateAppWidget\(small,card\)/);
+assert.match(native,/updateSized\(manager,small,size->/,
+  'the 2×2 is built per launcher size (its countdown chip fitted and evenly spaced)');
 assert.match(native,/updateSized\(manager,day,size->/,
   'the daily card is built per launcher size (fitted dates and names)');
 assert.match(native,/setAndAllowWhileIdle\(AlarmManager\.RTC_WAKEUP/,
