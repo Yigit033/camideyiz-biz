@@ -1,5 +1,5 @@
 import {Linking,Pressable,Share,StyleSheet,Text,View} from 'react-native';
-import {METNO_LICENSE_URL} from '@camideyiz/core';
+import {METNO_LICENSE_URL,TANZIL_URL} from '@camideyiz/core';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import {Page,Panel} from '@/components/Page';
@@ -92,6 +92,17 @@ export default function MoreScreen(){
         <Feather name="cloud" color={colors.muted} size={14}/>
         <Text style={{flex:1,fontSize:11.5,lineHeight:17,color:colors.muted}}>
           Hava durumu verileri MET Norway'den alınır (CC BY 4.0) ve uygulamada düzenlenerek gösterilir.
+        </Text>
+      </Pressable>
+      {/* Tanzil's terms: its Quran text is used verbatim, with its source
+          named and linked (Âyetü'l-Kürsî in the tesbihat). */}
+      <Pressable accessibilityRole="link"
+        accessibilityLabel="Âyetü'l-Kürsî'nin Arapça metni Tanzil Projesi'nden. Siteyi açmak için dokun."
+        onPress={()=>{void Linking.openURL(TANZIL_URL).catch(()=>undefined);}}
+        style={styles.credit}>
+        <Feather name="book-open" color={colors.muted} size={14}/>
+        <Text style={{flex:1,fontSize:11.5,lineHeight:17,color:colors.muted}}>
+          Tesbihattaki Âyetü'l-Kürsî'nin Arapça metni Tanzil Projesi'nden (tanzil.net) değiştirilmeden alınmıştır.
         </Text>
       </Pressable>
     </Panel>

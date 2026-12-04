@@ -20,3 +20,4 @@ export * from './calendar30';
 export * from './religiousDays';
 export * from './religiousDayShare';
 export * from './weather';
+export * from './prayerDevotions';

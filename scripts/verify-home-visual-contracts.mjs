@@ -410,6 +410,43 @@ assert.match(reminders,/<Text \{\.\.\.SECTION_TITLE_FIT\}[^>]*>\s*Namaz Vakti Ha
   assert.match(favourites,/if\(!isWisdomItem\(item\)\|\|seen\.has\(item\.id\)\)return false;/);
 }
 
+// Zikir and Namaz Duaları (owner, 04.12.2026): a second Seçki row, Zikir
+// under the verse on its deep paper, Namaz Duaları under the hadith on its
+// ivory; every text quoted from Diyanet (core prayerDevotions, tested).
+{
+  const section=read('apps/mobile/src/features/wisdom/DailyWisdomSection.tsx');
+  const cards=read('apps/mobile/src/features/devotion/DevotionCards.tsx');
+  const store=read('apps/mobile/src/features/devotion/devotionStore.ts');
+  const zikir=read('apps/mobile/src/app/zikir.tsx');
+  const dualar=read('apps/mobile/src/app/namaz-dualari.tsx');
+  const layout=read('apps/mobile/src/app/_layout.tsx');
+  const more=read('apps/mobile/src/app/(tabs)/more.tsx');
+  const content=read('packages/core/src/prayerDevotions.ts');
+  assert.ok(section.indexOf("{card(wisdom?.hadith,'hadith')}")<section.indexOf('<DevotionRow dateISO={dateISO} isDark={dark} compact={compact}/>'),
+    'the devotion row sits under the verse and hadith');
+  assert.match(cards,/<ZikirCard isDark=\{isDark\}\/>\n\s*<DuaCard isDark=\{isDark\} dateISO=\{dateISO\}\/>/,'Zikir left, Namaz Duaları right');
+  assert.match(cards,/return <CardFrame kind="verse" isDark=\{isDark\}>/,'Zikir on the verse paper');
+  assert.match(cards,/return <CardFrame kind="hadith" isDark=\{isDark\}>/,'Namaz Duaları on the hadith paper');
+  assert.match(cards,/onPress=\{\(\)=>router\.push\('\/zikir'\)\}/);
+  assert.match(cards,/router\.push\(\{pathname:'\/namaz-dualari',params:\{dua:dua\.id\}\}\)/);
+  for(const name of ['zikir','namaz-dualari'])
+    assert.match(layout,new RegExp('<Stack\\.Screen name="'+name+'" options=\\{\\{presentation:\'card\'\\}\\}/>'));
+  // Kept on the phone; a new day starts fresh; every tap is felt.
+  assert.match(store,/const KEY='@camideyiz\/devotion\/v1';/);
+  assert.match(store,/return current\.dayISO===day\?current/);
+  assert.match(store,/Haptics\.selectionAsync\(\)/);
+  assert.match(zikir,/activateKeepAwakeAsync\(KEEP_AWAKE_TAG\)/,'the screen stays awake while counting');
+  for(const part of ['<Ring size={ring}','devotion.tap','devotion.zikirTap','ZIKIR_TARGETS.map'])
+    assert.ok(zikir.includes(part),'zikir screen: '+part);
+  for(const part of ['{dua.when}','{dua.arabic}','OKUNUŞU','{dua.reading}','ANLAMI','dua.meaning.split'])
+    assert.ok(dualar.includes(part),'namaz duaları screen: '+part);
+  // Sources: Diyanet's own publications; Tanzil credited, as its terms ask.
+  for(const source of ['Diyanet İşleri Başkanlığı Yayınları 22 / Cep Kitapları 96',
+    'Din İşleri Yüksek Kurulu, "Namazlardan sonra tesbîhât nasıl','Tanzil Quran Text (Simple)'])
+    assert.ok(content.includes(source),'content source: '+source);
+  assert.match(more,/Linking\.openURL\(TANZIL_URL\)/);
+}
+
 // Hava durumu (owner, 04.12.2026): MET Norway, free for any use, asked only
 // as its terms allow; the home tile opens the forecast screen.
 {

@@ -1,8 +1,9 @@
-import {memo,useState,type ReactNode} from 'react';
+import {memo,useState} from 'react';
 import {Linking,Modal,Pressable,ScrollView,Share,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
-import Svg,{Circle,Defs,LinearGradient,Path,Stop} from 'react-native-svg';
-import {ArabesqueCorner,GoldenLantern} from '@/components/LuxuryArtwork';
+import {GoldenLantern} from '@/components/LuxuryArtwork';
+import {DevotionRow} from '@/features/devotion/DevotionCards';
+import {CardFrame} from './WisdomCardFrame';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import type {WisdomItem,WisdomKind} from '@camideyiz/core';
 import {useDailyWisdom} from './useDailyWisdom';
@@ -16,30 +17,6 @@ const READ_MORE:Record<WisdomKind,string>={
   verse:'Kur’an-ı Kerim’de oku',hadith:'Hadislerle İslâm’da oku',
 };
 
-/** The card's paper: the verse on deep green/blue, the hadith on ivory/navy. */
-function CardFrame({kind,isDark,children}:{kind:WisdomKind;isDark:boolean;children:ReactNode}){
-  const verse=kind==='verse';
-  const paperColor=verse?(isDark?'#104263':'#0A6E55'):(isDark?'#142F44':'#FFF9EE');
-  return <View style={[styles.card,{
-      backgroundColor:paperColor,
-      borderColor:verse?(isDark?'#587F9E':'#D1B979'):(isDark?'#806B4D':'#E1C79B'),
-    }]}>
-    {verse?<Svg width="100%" height="100%" viewBox="0 0 230 170"
-      preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Defs>
-        <LinearGradient id="wisdomGreen" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor={isDark?'#176E9A':'#116F5E'}/>
-          <Stop offset="100%" stopColor={isDark?'#082E50':'#063529'}/>
-        </LinearGradient>
-      </Defs>
-      <Path d="M0 0H230V170H0Z" fill="url(#wisdomGreen)"/>
-      <Circle cx="16" cy="140" r="100" fill="none" stroke="#DBC189" strokeWidth=".6" strokeOpacity=".23"/>
-      <Circle cx="16" cy="140" r="83" fill="none" stroke="#DBC189" strokeWidth=".6" strokeOpacity=".18"/>
-      </Svg>:null}
-    <ArabesqueCorner dark width={78}/>
-    {children}
-  </View>;
-}
 function CardTitle({kind,color}:{kind:WisdomKind;color:string}){
   return <View style={styles.cardTop}>
     {kind==='verse'?<MaterialCommunityIcons name="book-open-page-variant-outline" size={21} color="#F1D292"/>
@@ -158,6 +135,9 @@ export const DailyWisdomSection=memo(function DailyWisdomSection({dateISO,dark}:
       {card(wisdom?.verse,'verse')}
       {card(wisdom?.hadith,'hadith')}
     </View>
+    {/* Owner (04.12.2026): under the verse the tesbihat, under the hadith
+        the prayers read in the salah, each in its column's paper. */}
+    <DevotionRow dateISO={dateISO} isDark={dark} compact={compact}/>
     <Modal visible={!!detail||savedOpen} transparent animationType="slide"
       onRequestClose={close}>
       <View style={[styles.backdrop,{backgroundColor:colors.isDark?'rgba(2,11,24,.72)':'rgba(0,15,13,.66)'}]}>
@@ -250,8 +230,6 @@ const styles=StyleSheet.create({
   savedButton:{minHeight:32,paddingHorizontal:8,borderRadius:12,borderWidth:1,
     flexDirection:'row',alignItems:'center',gap:6},
   row:{flexDirection:'row',gap:9,alignItems:'stretch',width:'100%'},
-  card:{flex:1,minWidth:0,minHeight:204,borderWidth:1,borderRadius:19,padding:13,overflow:'hidden',
-    shadowColor:'#0A2236',shadowOpacity:.09,shadowRadius:7,elevation:2},
   cardTop:{flexDirection:'row',gap:6,alignItems:'center',paddingRight:28},
   bookmark:{position:'absolute',right:8,top:8,width:30,height:30,borderRadius:11,
     justifyContent:'center',alignItems:'center'},
