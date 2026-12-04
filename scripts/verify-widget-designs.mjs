@@ -4,7 +4,7 @@
  * Structural QA only: physical launcher scaling and UI jank require APK tests.
  */
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 // Windows checkouts (core.autocrlf) carry CRLF: every contract reads LF text.
 const read=p=>readFileSync(resolve(import.meta.dirname,'..',p),'utf8').replace(/\r\n/g,'\n');
@@ -527,6 +527,15 @@ assert.ok(blueLabels>=variants.length*2,'every widget names its countdown');
 // calendar leaves under a gold rule: gold Hijri, white Gregorian, muted weekday.
 const scale=read(p+'WidgetTypeScale.java');
 assert.ok(plugin.includes("'WidgetTypeScale.java'"),'CNG missing WidgetTypeScale.java');
+// Every Java source of the widgets reaches the APK: copied as a support file
+// or as a provider. A source left out (WidgetPalette.java, 04.12.2026) only
+// fails in Gradle's javac, minutes into a release build.
+{
+  const providers=[...plugin.matchAll(/name:'(\w+)'/g)].map(m=>m[1]+'.java');
+  const files=[...plugin.match(/const FILES=\[([\s\S]*?)\];/)[1].matchAll(/'([\w.]+\.java)'/g)].map(m=>m[1]);
+  for(const source of readdirSync(resolve(import.meta.dirname,'..',p)).filter(f=>f.endsWith('.java')))
+    assert.ok(files.includes(source)||providers.includes(source),'CNG never copies '+source+' into the APK');
+}
 const k=name=>{
   const m=scale.match(new RegExp('\\b'+name+'=(-?[\\d.]+)f?[,;]'));
   assert.ok(m,'Missing WidgetTypeScale.'+name);

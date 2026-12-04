@@ -16,6 +16,7 @@ const FILES=[
   'PrayerRingBitmapRenderer.java',
   'WidgetTypeScale.java',
   'WidgetEvenStack.java',
+  'WidgetPalette.java',
   'WidgetBoundaryReceiver.java',
   'CamideyizWidgetBridge.java',
   'CamideyizWidgetPackage.java',

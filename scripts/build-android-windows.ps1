@@ -281,6 +281,9 @@ try {
     Invoke-Checked 'Verify all eleven native widget layouts, metadata and live countdowns' {
       & node scripts/verify-widget-designs.mjs
     }
+    Invoke-Checked 'Compile the widget Java the APK gets (seconds, before Gradle)' {
+      & node scripts/verify-widget-java.mjs
+    }
     Invoke-Checked 'Verify exact original 3D brand symbol and native CNG copy rule' {
       & node scripts/verify-brand-symbol.mjs
     }
