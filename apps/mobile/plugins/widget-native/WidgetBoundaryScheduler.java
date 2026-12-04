@@ -168,10 +168,13 @@ public final class WidgetBoundaryScheduler {
     return true;
   }
   private static String paletteRaw="";
-  private static WidgetPalette paletteCached=WidgetPalette.DEFAULT;
+  /** Filled on first use, never in this class's static initialiser: a class
+   * that reads another one's statics while that one is still being set up
+   * gets nulls (05.12.2026: the app closed on launch). */
+  private static WidgetPalette paletteCached=null;
   static synchronized WidgetPalette palette(Context context){
     String raw=prefs(context).getString("prayerPalette","");
-    if(!raw.equals(paletteRaw)){
+    if(paletteCached==null||!raw.equals(paletteRaw)){
       WidgetPalette parsed=WidgetPalette.parse(raw);
       paletteCached=parsed==null?WidgetPalette.DEFAULT:parsed;
       paletteRaw=raw;
@@ -631,7 +634,7 @@ public final class WidgetBoundaryScheduler {
   }
 
   static synchronized void renderFailed(Context context,long generation,
-      Exception failure){
+      Throwable failure){
     if(!isCurrentGeneration(generation))return;
     Log.e(TAG,"Native widget render/dispatch failed",failure);
     prefs(context).edit().putString("lastError",
@@ -1670,14 +1673,6 @@ public final class WidgetBoundaryScheduler {
     }
   }
 
-  /** Current period = the prayer's own colour; dark ink reads on every
-   * prayer colour except Yatsı's violet, which takes white. */
-  /** Owner (29.11.2026): the listed prayers wear the dial's colours. Each
-   * box has its prayer's colour as outline and icon (a lighter shade on
-   * navy, a deeper one on ivory); the current prayer is filled with it, its
-   * text in that colour's own tint, as on the home dial (prayerBadgeInk). */
-  static final String[] PRAYER_ACCENT_DARK={"#89B0E1","#EFD9A7","#6FCEF0","#E6B980","#D69E82","#788CBB"};
-  static final String[] PRAYER_ACCENT_LIGHT={"#38649D","#AC935A","#1A87AE","#A26E2C","#90502E","#233A70"};
   private static final int[][] CELL_LINES={
     {R.drawable.widget_cell_line_imsak_light,R.drawable.widget_cell_line_imsak_dark,R.drawable.widget_cell_line_imsak_auto},
     {R.drawable.widget_cell_line_gunes_light,R.drawable.widget_cell_line_gunes_dark,R.drawable.widget_cell_line_gunes_auto},

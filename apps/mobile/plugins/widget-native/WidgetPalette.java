@@ -27,11 +27,21 @@ final class WidgetPalette{
     this.accentDark=accentDark;this.accentLight=accentLight;this.custom=custom;this.key=key;
   }
 
+  /** Owner (29.11.2026): the listed prayers wear the dial's colours. Each
+   * box has its prayer's colour as outline and icon (a lighter shade on
+   * navy, a deeper one on ivory); the current prayer is filled with it, its
+   * text in that colour's own tint, as on the home dial (prayerBadgeInk).
+   * Kept here, not in the scheduler: the scheduler reads DEFAULT, so DEFAULT
+   * must never read the scheduler (a static initialisation cycle hands out
+   * nulls; 05.12.2026 the app closed on launch). */
+  static final String[] PRAYER_ACCENT_DARK={"#89B0E1","#EFD9A7","#6FCEF0","#E6B980","#D69E82","#788CBB"};
+  static final String[] PRAYER_ACCENT_LIGHT={"#38649D","#AC935A","#1A87AE","#A26E2C","#90502E","#233A70"};
+
   /** The app's own six, from the constants the widgets have always drawn with. */
   static final WidgetPalette DEFAULT=new WidgetPalette(
       PrayerRingBitmapRenderer.COLORS.clone(),PrayerRingBitmapRenderer.BADGE_INK.clone(),
       PrayerRingBitmapRenderer.BADGE_TEXT_INK.clone(),
-      parse(WidgetBoundaryScheduler.PRAYER_ACCENT_DARK),parse(WidgetBoundaryScheduler.PRAYER_ACCENT_LIGHT),
+      parse(PRAYER_ACCENT_DARK),parse(PRAYER_ACCENT_LIGHT),
       new boolean[6],"p0");
 
   /** The app's own colours AND inks: a person's text choice ("Kart yazısı")

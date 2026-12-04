@@ -5,7 +5,8 @@
  * forgets or a Java error fails here, not ten minutes into a release build
  * (04.12.2026: WidgetPalette.java was never copied; only Gradle's javac,
  * at the end of the build, noticed). R is stubbed from the ids the sources
- * use: verify-widget-designs.mjs checks those against the layouts.
+ * use: verify-widget-designs.mjs checks those against the layouts. Then
+ * every class's static initialiser runs on a JVM (see initialise below).
  * The React Native bridge (CamideyizWidgetBridge/Package) needs RN's jars
  * and is left to Gradle.
  *
@@ -14,7 +15,7 @@
 import {existsSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync,mkdirSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
-import {join,resolve} from 'node:path';
+import {basename,delimiter,join,resolve} from 'node:path';
 
 const root=resolve(import.meta.dirname,'..');
 const dir=join(root,'apps/mobile/plugins/widget-native');
@@ -56,6 +57,100 @@ for(const [type,names] of Object.entries(refs)){
   for(const name of [...names].sort())r+='  public static final int '+name+'=0x'+(++id).toString(16)+';\n';
   r+=' }\n';
 }
+/**
+ * Runs every widget class's static initialiser on a real JVM, each class
+ * first in a class loader of its own, so every initialisation order the
+ * phone can meet is tried (05.12.2026: the scheduler, initialised first,
+ * pulled in WidgetPalette, which read the scheduler's accent table before it
+ * existed: ExceptionInInitializerError, then NoClassDefFoundError on every
+ * use, and the app closed on launch). android.jar only has stubs, so the
+ * few framework classes static initialisers touch (Color, SizeF, LruCache)
+ * get plain stand-ins.
+ */
+const FAKES={
+  'android/util/LruCache.java':`package android.util;
+public class LruCache<K,V>{
+  private final java.util.LinkedHashMap<K,V> map=new java.util.LinkedHashMap<>(16,.75f,true);
+  public LruCache(int maxSize){if(maxSize<=0)throw new IllegalArgumentException("maxSize <= 0");}
+  protected int sizeOf(K key,V value){return 1;}
+  public synchronized V get(K key){return map.get(key);}
+  public synchronized V put(K key,V value){return map.put(key,value);}
+  public synchronized void evictAll(){map.clear();}
+}`,
+  'android/graphics/Color.java':`package android.graphics;
+public class Color{
+  public static int parseColor(String hex){
+    if(hex==null||!hex.matches("#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})"))throw new IllegalArgumentException("Unknown color: "+hex);
+    long v=Long.parseLong(hex.substring(1),16);
+    return (int)(hex.length()==7?0xFF000000L|v:v);
+  }
+  public static int argb(int a,int r,int g,int b){return a<<24|r<<16|g<<8|b;}
+  public static int rgb(int r,int g,int b){return argb(255,r,g,b);}
+  public static int alpha(int c){return c>>>24;}
+  public static int red(int c){return c>>16&255;}
+  public static int green(int c){return c>>8&255;}
+  public static int blue(int c){return c&255;}
+}`,
+  'android/util/SizeF.java':`package android.util;
+public final class SizeF{
+  private final float w,h;
+  public SizeF(float w,float h){this.w=w;this.h=h;}
+  public float getWidth(){return w;}
+  public float getHeight(){return h;}
+}`,
+  'StaticInitCheck.java':`import java.io.File;
+import java.net.URL;
+import java.net.URLClassLoader;
+public final class StaticInitCheck{
+  public static void main(String[] args)throws Exception{
+    String[] parts=args[0].split(File.pathSeparator);
+    URL[] urls=new URL[parts.length];
+    for(int i=0;i<parts.length;i++)urls[i]=new File(parts[i]).toURI().toURL();
+    int failed=0;
+    for(int i=1;i<args.length;i++){
+      try(URLClassLoader loader=new URLClassLoader(urls,ClassLoader.getPlatformClassLoader())){
+        Class.forName(args[i],true,loader);
+      }catch(Throwable error){
+        failed++;
+        Throwable cause=error;
+        while(cause.getCause()!=null)cause=cause.getCause();
+        System.err.println(args[i]+" fails to initialise when loaded first: "+error);
+        System.err.println("  cause: "+cause);
+        for(StackTraceElement frame:cause.getStackTrace())
+          if(frame.getClassName().startsWith("biz.camideyiz"))System.err.println("    at "+frame);
+      }
+    }
+    System.exit(failed==0?0:1);
+  }
+}`,
+};
+let initialised=0;
+function initialise(work){
+  const fakes=join(work,'fakes');
+  for(const [file,source] of Object.entries(FAKES)){
+    mkdirSync(join(fakes,'src',file,'..'),{recursive:true});
+    writeFileSync(join(fakes,'src',file),source);
+  }
+  const compiled=spawnSync(javac,['-nowarn','-d',join(fakes,'out'),
+    ...Object.keys(FAKES).map(f=>join(fakes,'src',f))],{encoding:'utf8'});
+  if(compiled.status!==0){console.error(compiled.stdout+compiled.stderr);process.exit(1);}
+  const classes=sources.map(f=>readFileSync(f,'utf8').match(/^package ([\w.]+);/m)[1]+'.'+basename(f,'.java'));
+  const java=javac.replace(/javac(\.exe)?$/,'java$1');
+  // Stand-ins first: they shadow android.jar's stubs.
+  const path=[join(fakes,'out'),join(work,'out'),jar].join(delimiter);
+  const run=spawnSync(java,['-cp',join(fakes,'out'),'StaticInitCheck',path,...classes],{encoding:'utf8'});
+  if(run.error){
+    console.error('java could not run ('+run.error.message+'): install a JDK 17+ or set JAVA_HOME.');
+    process.exit(1);
+  }
+  if(run.status!==0){
+    console.error(run.stdout+run.stderr);
+    console.error('Widget classes fail to initialise: the app or a widget would crash on first use.');
+    process.exit(1);
+  }
+  return classes.length;
+}
+
 const work=mkdtempSync(join(tmpdir(),'widget-java-'));
 try{
   mkdirSync(join(work,'src'));
@@ -72,8 +167,10 @@ try{
     console.error('\nWidget Java does not compile: fix it before Gradle spends minutes on it.');
     process.exit(1);
   }
+  initialised=initialise(work);
 }finally{
   rmSync(work,{recursive:true,force:true});
 }
 console.log('Widget Java: the '+sources.length+' sources the APK gets compile against '+
-  jar.split(/[\\/]/).slice(-2,-1)[0]+' (every widget source is copied by the config plugin)');
+  jar.split(/[\\/]/).slice(-2,-1)[0]+' (every widget source is copied by the config plugin); '+
+  initialised+' classes initialise on a JVM, each loaded first');

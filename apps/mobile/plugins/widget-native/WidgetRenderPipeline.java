@@ -34,7 +34,16 @@ final class WidgetRenderPipeline {
   private static final class Job implements Runnable{
     private final Runnable work,completed;
     Job(Runnable work,Runnable completed){this.work=work;this.completed=completed;}
-    @Override public void run(){work.run();}
+    /** The last guard of a bare executor thread: whatever escapes the work
+     * (even an Error) is logged and the batch released, never thrown on to
+     * close the app (05.12.2026). */
+    @Override public void run(){
+      try{work.run();}
+      catch(Throwable failure){
+        Log.e(TAG,"Widget render job failed",failure);
+        complete(completed);
+      }
+    }
     void evict(){
       evictedStaleJobs++;
       complete(completed);
@@ -93,7 +102,7 @@ final class WidgetRenderPipeline {
                 snapshot.optJSONArray("kerahatWindows"),now,PrayerRingBitmapRenderer.LARGE,
                 WidgetBoundaryScheduler.darkDial(app),WidgetBoundaryScheduler.palette(app),
                 WidgetBoundaryScheduler.dialDateLine(snapshot));
-        }catch(Exception failure){
+        }catch(Throwable failure){
           WidgetBoundaryScheduler.renderFailed(app,generation,failure);
           complete(completed);
           return;
@@ -113,7 +122,9 @@ final class WidgetRenderPipeline {
               long renderMs=SystemClock.elapsedRealtime()-renderAt;
               WidgetBoundaryScheduler.renderFinished(app,generation,
                   familyKeys,signature,dispatched,renderMs);
-            }catch(Exception failure){
+            }catch(Throwable failure){
+              // Render threads are bare executor threads: any Error escaping
+              // them closes the app, so every one is recorded and dropped.
               WidgetBoundaryScheduler.renderFailed(app,generation,failure);
             }finally{complete(completed);}
           },completed));

@@ -995,7 +995,7 @@ assert.match(scheduler,/dated\+"\|"\+city\+"\|"\+kerahat,city\+"\|"\+date\+"\|"\
   const mix=(hex,t,target)=>'#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-t)+target*t)
     .toString(16).padStart(2,'0')).join('').toUpperCase();
   const darkAccent=app.map(c=>mix(c,.35,255)),lightAccent=app.map(c=>mix(c,.25,0));
-  const list=name=>scheduler.match(new RegExp(name+'=\\{([^}]*)\\}'))[1].match(/#[0-9A-F]{6}/g);
+  const list=name=>read(p+'WidgetPalette.java').match(new RegExp(name+'=\\{([^}]*)\\}'))[1].match(/#[0-9A-F]{6}/g);
   // Same shade within rounding (±1 per channel).
   const sameShade=(a,b)=>[1,3,5].every(i=>Math.abs(parseInt(a.slice(i,i+2),16)-parseInt(b.slice(i,i+2),16))<=1);
   const javaDark=list('PRAYER_ACCENT_DARK'),javaLight=list('PRAYER_ACCENT_LIGHT');

@@ -27,7 +27,9 @@ public final class CamideyizWidgetBridge extends ReactContextBaseJavaModule {
   private void submit(Promise promise,String code,Work work){
     if(!WidgetBoundaryAsyncRefresh.executeBridge(()->{
       try{work.run();}
-      catch(Exception failure){promise.reject(code,failure);}
+      // Throwable: a widget Error (a class that failed to initialise) must
+      // reject the call, never leave it hanging or take the app down.
+      catch(Throwable failure){promise.reject(code,failure);}
     }))promise.reject(code,new IllegalStateException("Native widget coordinator unavailable"));
   }
 
@@ -103,7 +105,11 @@ public final class CamideyizWidgetBridge extends ReactContextBaseJavaModule {
         try{
           promise.resolve(WidgetBoundaryScheduler.status(
               getReactApplicationContext()).toString());
-        }catch(Exception error){promise.reject("WIDGET_NATIVE_STATUS",error);}
+        }catch(Throwable error){
+          // An Error here ran on a bare executor thread and closed the app
+          // (05.12.2026, NoClassDefFoundError): reject it like any failure.
+          promise.reject("WIDGET_NATIVE_STATUS",error);
+        }
       });
     }catch(RejectedExecutionException error){
       promise.reject("WIDGET_NATIVE_STATUS",error);
