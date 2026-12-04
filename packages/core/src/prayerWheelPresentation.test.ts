@@ -9,6 +9,7 @@ import {
   DIAL_BADGE_RADIUS,DIAL_INNER_RIM,DIAL_KERAHET_TRACK,
   kerahatRingWindows,KERAHAT_APPROACH_SECONDS,kerahatCountdown,KERAHAT_ACTIVE_LABEL,
   DIAL_BADGE_DIGIT_HEIGHT,DIAL_BADGE_NAME_HEIGHT,DIAL_BADGE_HALO,prayerDialBadgeHalo,
+  PRAYER_CARD,prayerCardLayout,
   prayerBadgeForeground,PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,
 } from './prayerWheelPresentation.ts';
 import {makeVisualDialSectors,clockSecondsToVisualAngle} from './visualDial.ts';
@@ -374,4 +375,24 @@ test('every dial badge reads in a dark ink, Yatsı included',()=>{
   assert.equal(prayerDialBadgeInk('#2F4E96'),'#081A26');
   for(const color of ['#4A86D1','#E9C98A','#5BB7E8','#E3A04F','#D9734A'])
     assert.equal(prayerDialBadgeInk(color),prayerBadgeInk(color),'unchanged where already dark');
+});
+
+test('the prayer cards: icon, name and clock with four equal spaces, a size larger',()=>{
+  const card=prayerCardLayout(56,'İkindi','15:21');
+  assert.equal(PRAYER_CARD.nameFont,13,'was 11.6');
+  assert.equal(PRAYER_CARD.timeFont,14,'was 12.2');
+  const top=card.iconTop;
+  const iconToName=card.nameBaseline-PRAYER_CARD.nameFont*DIAL_BADGE_NAME_HEIGHT-(card.iconTop+PRAYER_CARD.icon);
+  const nameToClock=card.timeBaseline-PRAYER_CARD.timeFont*DIAL_BADGE_DIGIT_HEIGHT-card.nameBaseline;
+  const bottom=PRAYER_CARD.height-card.timeBaseline;
+  for(const gap of [iconToName,nameToClock,bottom])assert.ok(Math.abs(gap-top)<1e-9,'equal: '+[top,iconToName,nameToClock,bottom]);
+  assert.ok(top>5,'room to breathe');
+  // ğ's tail fits the space under the name; the full sizes fit a 56pt card.
+  assert.ok(PRAYER_CARD.nameFont*.22<nameToClock);
+  assert.equal(card.nameFont,13);assert.equal(card.timeFont,14);
+  // A narrow card shrinks the long line to fit, never below 82%, and the
+  // rows stay where they are.
+  const narrow=prayerCardLayout(44,'İkindi','15:21');
+  assert.ok(narrow.nameFont<13&&narrow.nameFont>=13*.82-1e-9);
+  assert.equal(narrow.nameBaseline,card.nameBaseline);
 });

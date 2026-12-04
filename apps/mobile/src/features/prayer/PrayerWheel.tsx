@@ -158,8 +158,10 @@ function SectorIcon({sector,size,rotation,dark,narrowest,inks}:{
   const scale=size/DIAMETER;
   const width=layout.labelWidth*scale,height=layout.labelHeight*scale;
   // Icons take the badge ink: each prayer's own colour family.
-  // Otomatik, or the person's Kart yazısı choice (core resolvePrayerInks).
-  const contrastInk=inks[sector.key].icon;
+  // Owner (04.12.2026: Yatsı's moon "bu da siyah olmalı"): the icons follow
+  // the badges' rule, a dark ink on all six of the app's own colours, or
+  // the person's Kart yazısı choice (core resolvePrayerInks).
+  const contrastInk=inks[sector.key].badge;
   const unrotate=useAnimatedStyle(()=>({
     transform:[{rotateZ:-rotation.value+'deg'}],
   }));
@@ -205,8 +207,11 @@ function SectorStartClock({sector,size,rotation,narrowest,palette,inks,preview=f
   // round the letters: the stroke is drawn first, the ink over it.
   const halo=prayerDialBadgeHalo(ink);
   const timeFont=layout.timeFontSize*scale,nameFont=layout.fontSize*scale;
+  // Baselines are measured from the badge's outer edge; the SVG sits inside
+  // its border, so both offsets take the border off (no sideways drift).
+  const border=.8*scale,inner=width-2*border;
   const line=(text:string,y:number,font:number,family:string,weight:'900'|'700')=>
-    (['halo','ink'] as const).map(pass=><SvgText key={pass} x={width/2} y={y} textAnchor="middle"
+    (['halo','ink'] as const).map(pass=><SvgText key={pass} x={inner/2} y={y-border} textAnchor="middle"
       fontSize={font} fontFamily={family} fontWeight={weight}
       fill={pass==='ink'?ink:halo} stroke={pass==='ink'?'none':halo}
       strokeWidth={pass==='ink'?0:font*DIAL_BADGE_HALO} strokeLinejoin="round">{text}</SvgText>);
@@ -215,10 +220,10 @@ function SectorStartClock({sector,size,rotation,narrowest,palette,inks,preview=f
     style={[styles.sectorStartClock,{
       left:point.x*scale-width/2,top:point.y*scale-height/2,
       width,height,borderRadius:layout.clockCorner*scale,
-      borderWidth:.8*scale,
+      borderWidth:border,
       backgroundColor:badgeColor,borderColor:badgeBorder,
     },unrotate]}>
-    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+    <Svg width={inner} height={height-2*border} style={StyleSheet.absoluteFill}>
       {line(sector.time,layout.clockTimeBaseline*scale,timeFont,'sans-serif','900')}
       {line(sector.label,layout.clockNameBaseline*scale,nameFont,'serif','700')}
     </Svg>
@@ -579,6 +584,9 @@ export function PrayerWheel({
             fontSize:12*unit,lineHeight:CENTER_ROWS.location*unit}]}>
           {preview?'Konum takvimi bekleniyor':locationName??'İlçe seçilmedi'}
         </Text>
+        {/* Owner (04.12.2026: "sağa sola ortalamada bir kaçıklık"): the pin's
+            twin on the right, unseen, so the district itself is centred. */}
+        <View style={{width:13*unit,height:13*unit}}/>
       </View>
     </View>
     {/* Owner (29.11.2026): the inner kerahet marks moved from the band, where

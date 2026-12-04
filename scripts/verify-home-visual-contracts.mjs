@@ -357,7 +357,17 @@ assert.doesNotMatch(wheel,/'[^']+(a|e) Kalan'/);
 assert.match(wheel,/const ink=inks\[sector\.key\]\.badge;\n\s*const badgeBorder='rgba\(8,26,38,\.56\)';/);
 // Kart yazısı (owner, 04.12.2026): Otomatik, Koyu or Açık per prayer, only
 // what reads on the colour; every text on a prayer colour follows it.
-assert.match(wheel,/const contrastInk=inks\[sector\.key\]\.icon;/);
+// Owner (04.12.2026): the dial's icons follow the badges' rule (Yatsı's moon dark).
+assert.match(wheel,/const contrastInk=inks\[sector\.key\]\.badge;/);
+// The cards: four equal spaces round icon, name and clock, a size larger,
+// on baselines from the card's outer edge (the border taken off).
+assert.match(home,/const card=prayerCardLayout\(width,title,clock\);/);
+assert.match(home,/y=\{card\.nameBaseline-CHIP_BORDER\}/);
+assert.match(home,/y=\{card\.timeBaseline-CHIP_BORDER\}/);
+assert.match(home,/<View style=\{\[styles\.chipIcon,\{top:card\.iconTop-CHIP_BORDER\}\]\}>/);
+assert.match(wheel,/const border=\.8\*scale,inner=width-2\*border;/,'badge text centred inside its border');
+// The district centred on its own: the pin's unseen twin on the right.
+assert.match(wheel,/<View style=\{\{width:13\*unit,height:13\*unit\}\}\/>/);
 assert.match(home,/const finalInk=fillInk;/);
 assert.equal((home.match(/fillInk=\{prayerInks\[item\.key\]\.icon\}/g)??[]).length,2,'both prayer-card rows');
 assert.match(read('apps/mobile/src/app/calendar30.tsx'),/color=\{prayerInks\[t\.key\]\.icon\}/);
@@ -393,7 +403,7 @@ assert.match(read('apps/mobile/src/app/calendar30.tsx'),/color=\{prayerInks\[t\.
   assert.match(read('apps/mobile/src/app/_layout.tsx'),/<Stack\.Screen name="prayer-colors"/);
   assert.match(read('apps/mobile/src/features/prayer/prayerPaletteStore.ts'),/const KEY='@camideyiz\/prayer-colors\/v1';/);
 }
-assert.match(wheel,/borderWidth:\.8\*scale,/);
+assert.match(wheel,/borderWidth:border,\n\s*backgroundColor:badgeColor,borderColor:badgeBorder,/);
 assert.doesNotMatch(wheel,/next=\{!preview&&item\.key===nextKey\}|badgeBorder=next/,'no white frame on the next prayer');
 // "… Kalan" takes the countdown's blue.
 assert.match(wheel,/color:preview\|\|isManualSelection\?colors\.text:colors\.emerald/);

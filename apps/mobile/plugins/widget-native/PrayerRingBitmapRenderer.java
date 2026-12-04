@@ -538,7 +538,8 @@ public final class PrayerRingBitmapRenderer {
         Drawable icon=context.getDrawable(ICONS[i]);
         if(icon==null)continue;
         icon=icon.mutate();
-        icon.setTint(palette.inks[i]);
+        // The badges' rule (owner, 04.12.2026): Yatsı's moon dark too.
+        icon.setTint(palette.badgeInks[i]);
         float half=DIAL_ICON*u/2;
         icon.setBounds(Math.round(cx-half),Math.round(cy-half),Math.round(cx+half),Math.round(cy+half));
         icon.draw(canvas);

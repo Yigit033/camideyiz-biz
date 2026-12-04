@@ -202,12 +202,13 @@ final class WidgetTypeScale{
         label,"Kerahetin çıkmasına","Kerahete kalan");
     float clock=row(context,chord(side,DIAL_SAFE,DIAL_LABEL_TOP+DIAL_LABEL,DIAL_CLOCK),unit*DIAL_CLOCK,7f,16f,true,
         "0:00:00");
-    // The pin is as tall as the district's letters, 3dp before them.
+    // The pin is as tall as the district's letters, 3dp before them, with an
+    // unseen twin after them so the district itself is centred.
     float y=lines==2?DIAL_CITY_TOP_TWO:DIAL_CITY_TOP;
     float room=chord(side,DIAL_SAFE_CITY,y,DIAL_CITY),height=unit*DIAL_CITY;
-    float district=row(context,room-DIAL_PIN_GAP-height,height,7f,15f,false,city);
+    float district=row(context,room-2f*(DIAL_PIN_GAP+height),height,7f,15f,false,city);
     for(int pass=0;pass<2;pass++)
-      district=row(context,room-DIAL_PIN_GAP-district/density,height,7f,15f,false,city);
+      district=row(context,room-2f*(DIAL_PIN_GAP+district/density),height,7f,15f,false,city);
     return new DialType(heading,line,labelSize,clock,district,district/density);
   }
   /**

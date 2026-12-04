@@ -1136,7 +1136,7 @@ console.log('Widget Design 10.0: one system typeface in every widget, '+boxes+
     'the defaults are the colours the widgets always drew');
   assert.match(paletteSrc,/catch\(Exception malformed\)\{\n\s*return null;/,'a bad palette never breaks a widget');
   assert.doesNotMatch(ringSrc,/[^.]COLORS\[|BADGE_INK\[|BADGE_TEXT_INK\[/,'the ring paints only with the palette');
-  for(const use of ['palette.colors[i]','palette.inks[i]','palette.badgeInks[i]'])
+  for(const use of ['palette.colors[i]','icon.setTint(palette.badgeInks[i])','palette.badgeInks[i]'])
     assert.ok(ringSrc.includes(use),'ring: '+use);
   assert.match(ringSrc,/\.append\('\|'\)\.append\(palette\.key\)\.append\('\|'\)\.append\(dateLine\);/,
     'dial bitmap cache keyed by palette and the dates on its arc');

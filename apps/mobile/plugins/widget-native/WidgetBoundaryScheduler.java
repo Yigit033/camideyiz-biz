@@ -1214,6 +1214,10 @@ public final class WidgetBoundaryScheduler {
       // The pin as tall as the district's letters.
       card.setViewLayoutWidth(R.id.widget_ring_premium_pin,type.pin,TypedValue.COMPLEX_UNIT_DIP);
       card.setViewLayoutHeight(R.id.widget_ring_premium_pin,type.pin,TypedValue.COMPLEX_UNIT_DIP);
+      // The pin's unseen twin on the right centres the district itself
+      // (owner, 04.12.2026: "sağa sola ortalamada bir kaçıklık").
+      card.setViewLayoutWidth(R.id.widget_ring_premium_pin_twin,type.pin,TypedValue.COMPLEX_UNIT_DIP);
+      card.setViewLayoutHeight(R.id.widget_ring_premium_pin_twin,type.pin,TypedValue.COMPLEX_UNIT_DIP);
     }
     // Six prayers in the dial's colours: each cell outlined in its own
     // colour, the current prayer filled with it (prayerBadgeInk text).

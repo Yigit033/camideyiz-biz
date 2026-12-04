@@ -66,6 +66,8 @@
   <TextView android:id="@+id/widget_ring_premium_city" android:layout_width="wrap_content" android:layout_height="match_parent"
    android:text="Konum" android:textSize="10sp" android:textColor="#607481"
    android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <ImageView android:id="@+id/widget_ring_premium_pin_twin" android:layout_width="10dp" android:layout_height="10dp"
+   android:layout_marginStart="3dp" android:contentDescription="@null"/>
   </LinearLayout>
   <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="95.41" android:text=""/>
   </LinearLayout>

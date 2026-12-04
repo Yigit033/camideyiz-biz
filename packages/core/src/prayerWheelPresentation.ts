@@ -72,6 +72,27 @@ export const DIAL_BADGE_NAME_HEIGHT=.75;
 /** "Fontların etrafında ince bir beyaza yakın çizgi": a thin halo round
  * both lines, as a stroke this many em wide (half of it shows outside). */
 export const DIAL_BADGE_HALO=.14;
+/**
+ * The home's six prayer cards under the dial (owner, 04.12.2026: "ikon,
+ * metin ve vakit varsa 4 ara da eşit", and the name and clock "bir ya da
+ * iki font daha büyük"): the icon's box, the name (baseline to its
+ * capitals) and the clock's digits, with four equal spaces above, between
+ * and under them. Both lines sit on baselines. A narrow card shrinks a
+ * line to fit, never below 82%.
+ */
+export const PRAYER_CARD={height:66,icon:18,nameFont:13,timeFont:14,charWidth:.6,inset:4} as const;
+export function prayerCardLayout(width:number,name:string,clock:string){
+  const room=Math.max(1,width-2*PRAYER_CARD.inset);
+  const fit=(font:number,text:string)=>Math.max(font*.82,
+    Math.min(font,room/(Math.max(1,Array.from(text).length)*PRAYER_CARD.charWidth)));
+  const nameFont=fit(PRAYER_CARD.nameFont,name),timeFont=fit(PRAYER_CARD.timeFont,clock||'00:00');
+  // Laid out on the full sizes, so every card's rows line up across the row.
+  const space=(PRAYER_CARD.height-PRAYER_CARD.icon-PRAYER_CARD.nameFont*DIAL_BADGE_NAME_HEIGHT-
+    PRAYER_CARD.timeFont*DIAL_BADGE_DIGIT_HEIGHT)/4;
+  const nameBaseline=2*space+PRAYER_CARD.icon+PRAYER_CARD.nameFont*DIAL_BADGE_NAME_HEIGHT;
+  return {space,iconTop:space,nameBaseline,
+    timeBaseline:PRAYER_CARD.height-space,nameFont,timeFont};
+}
 /** The halo: near-white round a dark ink, deep navy round a light one. */
 export function prayerDialBadgeHalo(ink:string):string{
   if(!/^#[0-9a-f]{6}$/i.test(ink))throw new RangeError('Expected six-digit ink');

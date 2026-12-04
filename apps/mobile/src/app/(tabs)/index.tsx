@@ -5,9 +5,10 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
-import Animated,{Easing,interpolateColor,useAnimatedStyle,useReducedMotion,
+import Animated,{Easing,interpolateColor,useAnimatedProps,useAnimatedStyle,useReducedMotion,
   useSharedValue,withTiming} from 'react-native-reanimated';
-import {formatCountdown,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,type PrayerTime} from '@camideyiz/core';
+import {formatCountdown,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,PRAYER_CARD,prayerCardLayout,type PrayerTime} from '@camideyiz/core';
+import Svg,{Text as SvgText} from 'react-native-svg';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import {PrayerWheel} from '@/features/prayer/PrayerWheel';
 import {usePrayerInks,usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
@@ -23,6 +24,9 @@ import {useSharedPrayerSource} from '@/features/prayer/PrayerSourceProvider';
 import {LocationPicker} from '@/features/prayer/LocationPicker';
 import {markStartup,startStartupPerformanceMonitor} from '@/features/performance/startupMetrics';
 
+const CHIP_BORDER=1.2;
+/** The card's two lines take their ink from the card's fill animation. */
+const AnimatedSvgText=Animated.createAnimatedComponent(SvgText);
 const ICONS={
   imsak:'moon-waning-crescent',
   gunes:'weather-sunset-up',
@@ -92,11 +96,17 @@ const Pill=memo(function Pill({title,current,focused,icon,clock,accent,fillInk,w
     borderColor:interpolateColor(animatedActive.value,[0,1],
       [focused?colors.gold:idleBorder,accent]),
   }),[idleBg,idleBorder,focused,colors.gold,accent]);
-  const ink=useAnimatedStyle(()=>({
-    color:animatedActive.value>=.999?finalInk:
+  const ink=useAnimatedProps(()=>({
+    fill:animatedActive.value>=.999?finalInk:
       animatedActive.value<inkPalette.switchAt?
         inkPalette.startInk:inkPalette.endInk,
   }),[inkPalette,finalInk]);
+  // Owner (04.12.2026): icon, name and clock with four equal spaces, the
+  // name and clock a size larger, each line on its baseline (core
+  // prayerCardLayout).
+  const card=prayerCardLayout(width,title,clock);
+  // Measured from the card's outer edge; drawn inside its border.
+  const inner=width-2*CHIP_BORDER;
 
   return <Pressable accessibilityRole="button" onPress={()=>onSelect(index)}
     accessibilityState={{selected:focused}}
@@ -106,11 +116,16 @@ const Pill=memo(function Pill({title,current,focused,icon,clock,accent,fillInk,w
       shadowOpacity:current?.22:.045,shadowRadius:current?10:3,
       shadowOffset:{width:0,height:2},elevation:current?3:1}}>
     <Animated.View pointerEvents="none" style={[styles.prayerChip,surface]}>
-      <MaterialCommunityIcons name={icon} size={17}
-        color={current?finalInk:(dark?'#E4BF7D':'#B78D3D')}/>
-      <Animated.Text numberOfLines={1} adjustsFontSizeToFit
-        style={[styles.chipLabel,ink]}>{title}</Animated.Text>
-      <Animated.Text style={[styles.chipTime,ink]}>{clock}</Animated.Text>
+      <View style={[styles.chipIcon,{top:card.iconTop-CHIP_BORDER}]}>
+        <MaterialCommunityIcons name={icon} size={PRAYER_CARD.icon}
+          color={current?finalInk:(dark?'#E4BF7D':'#B78D3D')}/>
+      </View>
+      <Svg width={inner} height={PRAYER_CARD.height-2*CHIP_BORDER} style={StyleSheet.absoluteFill}>
+        <AnimatedSvgText animatedProps={ink} x={inner/2} y={card.nameBaseline-CHIP_BORDER} textAnchor="middle"
+          fontFamily="serif" fontWeight="700" fontSize={card.nameFont}>{title}</AnimatedSvgText>
+        <AnimatedSvgText animatedProps={ink} x={inner/2} y={card.timeBaseline-CHIP_BORDER} textAnchor="middle"
+          fontFamily="serif" fontWeight="700" fontSize={card.timeFont}>{clock}</AnimatedSvgText>
+      </Svg>
     </Animated.View>
   </Pressable>;
 });
@@ -545,9 +560,8 @@ const styles=StyleSheet.create({
   chipsContainer:{borderWidth:1.2,borderRadius:20,padding:3,shadowColor:'#746B5C',
     shadowOpacity:.1,shadowRadius:8,shadowOffset:{height:3,width:0},elevation:2},
   chipsRow:{flexDirection:'row',justifyContent:'space-between',gap:1},
-  prayerChip:{borderRadius:15,height:66,borderWidth:1.2,alignItems:'center',justifyContent:'center',gap:2,paddingHorizontal:2},
-  chipLabel:{fontFamily:'serif',fontSize:11.6,fontWeight:'700'},
-  chipTime:{fontFamily:'serif',fontWeight:'700',fontSize:12.2,fontVariant:['tabular-nums']},
+  prayerChip:{borderRadius:15,height:PRAYER_CARD.height,borderWidth:CHIP_BORDER,overflow:'hidden'},
+  chipIcon:{position:'absolute',left:0,right:0,alignItems:'center'},
   tickBar:{marginHorizontal:27,marginTop:0,marginBottom:2,height:10,flexDirection:'row',alignItems:'center'},
   tickTrack:{position:'absolute',left:'8%',right:'8%',top:4,height:1,zIndex:-1},
   dailyRow:{flexDirection:'row',gap:8,height:136,marginHorizontal:2,marginTop:6},
