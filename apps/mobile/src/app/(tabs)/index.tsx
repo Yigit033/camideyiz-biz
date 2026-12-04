@@ -350,9 +350,11 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
         <View style={[styles.tickTrack,{backgroundColor:colors.gold,opacity:.32}]}/>
       </View>
 
+      {/* Owner (04.12.2026): Günün Seçkisi (verse and hadith, then zikir and
+          the salah prayers) first, the kerahet times under it, then the rest. */}
+      <DailyWisdomSection dateISO={zoned.dateISO} dark={dark}/>
       <KerahatPanel view={kerahat} settings={kerahatSettings}
         locationName={SCHEDULE.locationName} secondsOfDay={previewSeconds}/>
-      <DailyWisdomSection dateISO={zoned.dateISO} dark={dark}/>
       <AdhanExperience/>
       <Pressable accessibilityRole="button"
         accessibilityLabel="Güncel zaman durumu ve kerahet açıklamasını oku"

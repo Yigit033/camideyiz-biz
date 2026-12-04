@@ -410,6 +410,10 @@ assert.match(reminders,/<Text \{\.\.\.SECTION_TITLE_FIT\}[^>]*>\s*Namaz Vakti Ha
   assert.match(favourites,/if\(!isWisdomItem\(item\)\|\|seen\.has\(item\.id\)\)return false;/);
 }
 
+// Owner (04.12.2026): Günün Seçkisi (with its zikir and prayers row) comes
+// first under the prayer cards, the kerahet panel right under it.
+assert.match(home,/<DailyWisdomSection dateISO=\{zoned\.dateISO\} dark=\{dark\}\/>\n\s*<KerahatPanel view=\{kerahat\}/);
+assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExperience/>'),'then the rest in order');
 // Zikir and Namaz Duaları (owner, 04.12.2026): a second Seçki row, Zikir
 // under the verse on its deep paper, Namaz Duaları under the hadith on its
 // ivory; every text quoted from Diyanet (core prayerDevotions, tested).
