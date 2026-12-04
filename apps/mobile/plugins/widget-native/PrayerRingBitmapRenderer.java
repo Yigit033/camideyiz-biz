@@ -347,8 +347,13 @@ public final class PrayerRingBitmapRenderer {
     canvas.drawText(value,x,baseline,text);
   }
 
+  /** core centerMedallionLayout at 360 units: the dates' arc (baseline
+   * radius, largest and smallest font, widest sweep in degrees) and core
+   * DATE_ARC.charWidth is not needed here: the canvas measures the line. */
+  static final float DATE_RADIUS=85.981f,DATE_FONT=9.344f,DATE_MIN_FONT=7.377f,DATE_SWEEP=140f;
+
   public static synchronized Bitmap renderDial(Context context,JSONArray times,JSONArray kerahat,
-      long nowMs,int size,boolean dark,WidgetPalette palette)throws JSONException{
+      long nowMs,int size,boolean dark,WidgetPalette palette,String dateLine)throws JSONException{
     if(size!=SMALL&&size!=LARGE)throw new IllegalArgumentException("Invalid ring size");
     int[] boundaries=new int[6];
     boolean ready=times!=null&&times.length()==6;
@@ -382,7 +387,7 @@ public final class PrayerRingBitmapRenderer {
     }
     StringBuilder key=new StringBuilder("dial|").append(size).append('|').append(dark).append('|')
         .append(ready).append('|').append(nowSeconds).append('|').append(Arrays.toString(boundaries))
-        .append('|').append(palette.key);
+        .append('|').append(palette.key).append('|').append(dateLine);
     for(int[] pair:window)key.append('|').append(pair[0]).append('-').append(pair[1]);
     Bitmap cached=CACHE.get(key.toString());
     if(cached!=null&&!cached.isRecycled()){cacheHits++;lastBitmapMs=0;return cached;}
@@ -584,6 +589,23 @@ public final class PrayerRingBitmapRenderer {
     for(int i=0;i<36;i++){
       double a=Math.toRadians(i*10);
       canvas.drawCircle(mid+101f*k*(float)Math.cos(a),mid+101f*k*(float)Math.sin(a),.68f*k,dot);
+    }
+    // Owner (04.12.2026): the day's dates along an arc under the gold dots,
+    // in the home dial's gold; shrunk to sweep no more than DATE_SWEEP.
+    if(dateLine!=null&&!dateLine.isEmpty()){
+      Paint date=new Paint(Paint.ANTI_ALIAS_FLAG);
+      date.setTypeface(Typeface.create(Typeface.SERIF,Typeface.BOLD));
+      date.setTextAlign(Paint.Align.CENTER);
+      date.setColor(dark?0xFFF4D392:0xFF91652D);
+      date.setLetterSpacing(.025f);
+      float radius=DATE_RADIUS*u;
+      date.setTextSize(DATE_FONT*u);
+      float room=radius*(float)Math.toRadians(DATE_SWEEP),width=date.measureText(dateLine);
+      if(width>room)date.setTextSize(Math.max(DATE_MIN_FONT*u,DATE_FONT*u*room/width));
+      Path arc=new Path();
+      arc.addArc(new RectF(mid-radius,mid-radius,mid+radius,mid+radius),180f,180f);
+      // CENTER aligns on hOffset: half the half-circle puts it at the top.
+      canvas.drawTextOnPath(dateLine,arc,(float)(Math.PI*radius/2.0),0f,date);
     }
     // Inner kerahet marks just inside the inner rim, turning with the dial.
     if(ready&&windows>0){

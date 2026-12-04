@@ -254,7 +254,26 @@ test('widget kerahet follows the home-screen rule and adds on-time boundaries',(
   const sunset=entries.find(e=>e.date===prayerInstant('2026-11-14','17:09'))!;
   assert.equal(sunset.snapshot.nextName,'Akşam');
   assert.equal(sunset.snapshot.nextAt,prayerInstant('2026-11-14','17:54'));
-  assert.equal(entries.length,plain.length+6,'three extra edges per remaining day');
+  // Six kerahet edges and, from 04.12.2026, the two "Kerahete kalan" starts
+  // (Öğle −30, İkindi −60) on each of the two days still ahead.
+  assert.equal(entries.length,plain.length+6+4,'kerahet edges and countdown starts');
+  // The dial centre's kerahet line, as on the home dial.
+  const line=(clock:string)=>entries.find(e=>e.date===prayerInstant('2026-11-14',clock))?.snapshot.kerahetLine;
+  assert.deepEqual(line('07:43'),{label:'Kerahetin çıkmasına',until:prayerInstant('2026-11-14','08:28')});
+  assert.equal(line('08:28'),null,'gone when the morning window ends');
+  assert.deepEqual(line('11:53'),{label:'Kerahete kalan',until:prayerInstant('2026-11-14','12:23')},'Öğle: 30 min before');
+  assert.deepEqual(line('12:23'),{label:'Kerahet vakti',until:null});
+  assert.deepEqual(line('16:09'),{label:'Kerahete kalan',until:prayerInstant('2026-11-14','17:09')},'İkindi: 60 min before');
+  assert.deepEqual(line('17:09'),{label:'Kerahet vakti',until:null});
+  assert.equal(line('17:54'),null);
+  // The person's own leads move the starts; a countdown turned off has none.
+  const mine=buildPrayerWidgetTimeline([base,next],now,160,
+    {...settings,countdown:{sunrise:false,zenith:true,zenithLead:20,sunset:false,sunsetLead:60}});
+  const mineAt=(clock:string)=>mine.find(e=>e.date===prayerInstant('2026-11-14',clock));
+  assert.deepEqual(mineAt('12:03')?.snapshot.kerahetLine,{label:'Kerahete kalan',until:prayerInstant('2026-11-14','12:23')});
+  assert.equal(mineAt('16:09'),undefined,'no İkindi countdown start');
+  assert.deepEqual(mineAt('07:43')?.snapshot.kerahetLine,{label:'Kerahet vakti',until:null},'morning countdown off');
+  assert.ok(plain.every(e=>e.snapshot.kerahetLine===null),'no settings: no line');
   // The dial marks the same three windows the home screen draws.
   const at=(clock:string)=>{const [h,m]=clock.split(':').map(Number);return h*3600+m*60;};
   assert.deepEqual(sunset.snapshot.kerahatWindows,[

@@ -3,7 +3,8 @@ import {
   type PrayerKey, type PrayerSchedule,
 } from './prayer.ts';
 import {assertISODate} from './diyanet.ts';
-import {getKerahatView,type KerahatSettings} from './kerahat.ts';
+import {DEFAULT_KERAHAT_COUNTDOWN,getKerahatView,type KerahatSettings} from './kerahat.ts';
+import {kerahatCountdown} from './prayerWheelPresentation.ts';
 
 export const PRAYER_TIMEZONE='Europe/Istanbul' as const;
 export const ALERT_MAX_EVENTS=60; // iOS only retains up to 64 pending local notifications.
@@ -289,6 +290,10 @@ export type PrayerWidgetSnapshot={
   kerahatWindows:[number,number][];
   /** Published Hijri date of the current day, '' when the source has none. */
   hijriDate:string;
+  /** The dial centre's kerahet line, as on the home dial (owner,
+   * 04.12.2026): a label over a countdown to `until` (epoch ms), or the
+   * one-line "Kerahet vakti" (`until` null); null without one. */
+  kerahetLine:{label:string;until:number|null}|null;
 };
 /** Published prayers of a calendar, computed once and reused for every
  * snapshot of a timeline (previously each of ~160 snapshots re-verified all
@@ -319,7 +324,7 @@ function widgetSnapshot(plan:WidgetPlan,nowMs:number):PrayerWidgetSnapshot{
   const fallback:PrayerWidgetSnapshot={
     status:'no-data',city:'Konum seçilmedi',dateISO:clock.dateISO,
     nextName:'Takvimi aç',nextTime:'',nextAt:0,remainingMinutes:0,
-    updatedAt:nowMs,times:[],kerahat:false,kerahatWindows:[],hijriDate:'',
+    updatedAt:nowMs,times:[],kerahat:false,kerahatWindows:[],hijriDate:'',kerahetLine:null,
   };
   if(!plan.days.length)return fallback;
   const current=plan.current.get(clock.dateISO);
@@ -342,7 +347,18 @@ function widgetSnapshot(plan:WidgetPlan,nowMs:number):PrayerWidgetSnapshot{
     kerahat:kerahat!==null&&kerahat.active!==null,
     kerahatWindows:kerahat?kerahat.windows.map(w=>[w.startSeconds,w.endSeconds]):[],
     hijriDate:typeof current.hijriDate==='string'?current.hijriDate.trim():'',
+    kerahetLine:kerahat?widgetKerahetLine(kerahat.windows,clock.dateISO,clock.secondsOfDay,plan.kerahat):null,
   };
+}
+/** The home dial's kerahet line, with the instant its countdown runs to. */
+function widgetKerahetLine(windows:ReturnType<typeof getKerahatView>['windows'],dateISO:string,
+  secondsOfDay:number,settings:KerahatSettings|undefined):PrayerWidgetSnapshot['kerahetLine']{
+  const line=kerahatCountdown(windows,secondsOfDay,settings?.countdown??DEFAULT_KERAHAT_COUNTDOWN);
+  if(!line)return null;
+  const window=windows.find(entry=>entry.kind===line.kind);
+  if(!line.clock||!window)return {label:line.label,until:null};
+  const seconds=line.state==='active'?window.endSeconds:window.startSeconds;
+  return {label:line.label,until:prayerInstant(dateISO,'00:00')+seconds*1000};
 }
 export function buildPrayerWidgetSnapshot(
   days:readonly PrayerSchedule[], nowMs:number,
@@ -354,7 +370,8 @@ export function buildPrayerWidgetSnapshot(
  * rather than scheduling a widget refresh every minute. Android snapshots only
  * update on app wake, and must not label a static number "live".
  * With kerahet settings, each kerahet window start/end is a boundary too, so
- * a widget enters and leaves the kerahet look on time without waking the app.
+ * a widget enters and leaves the kerahet look on time without waking the app;
+ * so is the start of each "Kerahete kalan" countdown.
  */
 export function buildPrayerWidgetTimeline(
   days:readonly PrayerSchedule[], nowMs:number,
@@ -370,8 +387,13 @@ export function buildPrayerWidgetTimeline(
       if(point>nowMs)events.add(point);
     }
     if(kerahat===undefined)continue;
+    const countdown=kerahat.countdown??DEFAULT_KERAHAT_COUNTDOWN;
     for(const window of getKerahatView(day,day.dateISO,0,kerahat).windows){
-      for(const seconds of [window.startSeconds,window.endSeconds]){
+      // The "Kerahete kalan" countdown starts its lead before the window.
+      const lead=window.kind==='zenith'&&countdown.zenith?countdown.zenithLead*60
+        :window.kind==='sunset'&&countdown.sunset?countdown.sunsetLead*60:0;
+      const starts=lead?[window.startSeconds-lead]:[];
+      for(const seconds of [...starts,window.startSeconds,window.endSeconds]){
         const point=prayerInstant(day.dateISO,'00:00')+seconds*1000;
         if(point>nowMs)events.add(point);
       }

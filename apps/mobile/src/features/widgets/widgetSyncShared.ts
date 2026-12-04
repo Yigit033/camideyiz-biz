@@ -17,6 +17,7 @@ export type PrayerWidgetProps={
   nextAt:number;updatedAt:number;remainingMinutes:number;updatedClock:string;
   times:{key:string;label:string;time:string}[];
   kerahat:boolean;kerahatWindows:[number,number][];hijriDate:string;
+  kerahetLine:{label:string;until:number|null}|null;
 };
 export function toWidgetProps(source:PrayerWidgetSnapshot):PrayerWidgetProps{
   const seconds=zonedClock(new Date(source.updatedAt),'Europe/Istanbul').secondsOfDay;
@@ -31,5 +32,6 @@ export function toWidgetProps(source:PrayerWidgetSnapshot):PrayerWidgetProps{
     kerahat:source.kerahat,
     kerahatWindows:source.kerahatWindows.map(([start,end])=>[start,end] as [number,number]),
     hijriDate:source.hijriDate,
+    kerahetLine:source.kerahetLine?{...source.kerahetLine}:null,
   };
 }

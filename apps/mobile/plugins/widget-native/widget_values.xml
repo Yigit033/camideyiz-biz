@@ -26,6 +26,8 @@
   <item name="widget_cell_line_aksam_auto" type="drawable">@drawable/widget_cell_line_aksam_light</item>
   <item name="widget_cell_line_yatsi_auto" type="drawable">@drawable/widget_cell_line_yatsi_light</item>
   <item name="widget_chip_kerahet_auto" type="drawable">@drawable/widget_chip_kerahet_light</item>
+  <item name="widget_minaret_auto" type="drawable">@drawable/widget_minaret_light</item>
+  <item name="widget_brand_mark_auto" type="drawable">@drawable/widget_brand_mark_light</item>
   <string name="widget_next_prayer_description">Sıradaki vakit, saati ve canlı kalan süre</string>
   <string name="widget_prayer_day_description">Bugünün altı vakti ve sıradaki vakte kalan süre</string>
   <string name="widget_compact_prayer_description">Tek karede sıradaki vakit ve kalan süre</string>

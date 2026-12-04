@@ -34,3 +34,14 @@ Sahibin revizesi (04.12.2026, ekran görüntüsü ve notlarla).
 2. **Öğle ve ikindi:** 30 ve 60 dakika önce "Kerahete kalan" başlıyor mu? Kerahet girince "Kerahet vakti" ve logo geliyor mu?
 3. **Ayar:** Geri sayımlar kapatılınca ve öne alınan dakika değişince çember buna uyuyor mu?
 4. **Görünüm:** Kavisli tarih açık ve koyu temada okunaklı mı? Küçük ekranlı telefonlarda da sığıyor mu?
+
+## Widget çemberi (4×4 ve listeli, 04.12.2026)
+- **Ortak yerleşim:** Uygulamadaki yerleşim modelinin 360 birimlik çemberdeki çıktısı. Kontrol betiği XML ağırlıklarını ve Java sabitlerini bu modelden hesaplayıp karşılaştırır.
+- **Tarih kavisi:** Widget'ın çember resmine çizilir (`drawTextOnPath`). Yarıçap ve yazı boyutu uygulamadakiyle aynıdır, en fazla 140° yayılır. Üstteki tarih satırları kaldırıldı.
+- **Taç:** Kerahet süresince marka işareti, diğer zamanlarda minare. Açık ve koyu tema için `*_auto` eşleştirmeleri eklendi.
+- **Geri sayımın altı:** Süs, tek satır ("Kerahet vakti") ya da iki satır (etiket ve kendi geri sayım saati). Konum iki satırda bir adım aşağı iner.
+- **Zaman çizelgesi:** Her an için kerahet satırını (`kerahetLine`) ve geri sayımın başladığı anları taşır. Widget bu anlarda kendiliğinden yenilenir; uygulamayı uyandırmaz.
+
+## Vakit kartları (04.12.2026)
+- **Üç eşit boşluk:** Rakamların üstü, rakamlarla vakit adı arası, vakit adının taban çizgisinin altı. İki satır da kendi taban çizgisine yerleşir (uygulamada SVG, widget'ta canvas).
+- **Kontur:** Yazıların etrafında ince bir kontur. Koyu yazıda beyaza yakın, açık yazıda lacivert.

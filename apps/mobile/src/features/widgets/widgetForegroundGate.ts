@@ -6,11 +6,13 @@
 export const FOREGROUND_REPUBLISH_INTERVAL_MS=6*60*60_000;
 export const MIN_CALENDAR_COVERAGE_MS=24*60*60_000;
 /** Bump when the published widget payload gains fields the launcher needs
- * (2: kerahet edges and the published Hijri date). */
-export const WIDGET_PAYLOAD_REVISION=2;
+ * (2: kerahet edges and the published Hijri date; 3: the dial centre's
+ * kerahet line and its countdown starts). */
+export const WIDGET_PAYLOAD_REVISION=3;
 
 type KerahatKeySource={mode:string;sunriseMinutes:number;
-  preNoonMinutes:number;preSunsetMinutes:number};
+  preNoonMinutes:number;preSunsetMinutes:number;
+  countdown?:{sunrise:boolean;zenith:boolean;zenithLead:number;sunset:boolean;sunsetLead:number}};
 /** Short stable FNV-1a digest: the native key is capped at 80 characters. */
 function labelDigest(value:string):string{
   let hash=0x811c9dc5;
@@ -26,8 +28,11 @@ function labelDigest(value:string):string{
  * republished instead of waiting for the 6-hour refresh. `city` is the name
  * the widgets show: the selected district's, as on every published day. */
 export function widgetContentKey(kerahat:KerahatKeySource,city:string):string{
+  const c=kerahat.countdown;
+  // The countdown choices, compactly: s1z30x60 (on, lead) or 0 (off).
+  const countdown=c?'s'+(c.sunrise?1:0)+'z'+(c.zenith?c.zenithLead:0)+'x'+(c.sunset?c.sunsetLead:0):'';
   return ['p'+WIDGET_PAYLOAD_REVISION,kerahat.mode,kerahat.sunriseMinutes,
-    kerahat.preNoonMinutes,kerahat.preSunsetMinutes,'c'+labelDigest(city)].join('|');
+    kerahat.preNoonMinutes,kerahat.preSunsetMinutes,countdown,'c'+labelDigest(city)].join('|');
 }
 
 export type NativeWidgetSummary={

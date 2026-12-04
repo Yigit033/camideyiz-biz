@@ -198,8 +198,8 @@ assert.match(pipe,/dirty\[8\]&&installed\[8\]\.length>0/);
 assert.match(pipe,/PrayerRingBitmapRenderer\.render\(times,now,PrayerRingBitmapRenderer\.SMALL,\s*WidgetBoundaryScheduler\.palette\(app\)\)/);
 assert.match(pipe,/\(dirty\[6\]&&installed\[6\]\.length>0\)\|\|\(dirty\[12\]&&installed\[12\]\.length>0\)/,
   'the 4×4 and the listed dial share one dial bitmap');
-assert.match(pipe,/PrayerRingBitmapRenderer\.renderDial\(app,times,\s*snapshot\.optJSONArray\("kerahatWindows"\),now,PrayerRingBitmapRenderer\.LARGE,\s*WidgetBoundaryScheduler\.darkDial\(app\),WidgetBoundaryScheduler\.palette\(app\)\)/,
-  'the dial is drawn with the day\'s kerahet windows in the card\'s theme');
+assert.match(pipe,/PrayerRingBitmapRenderer\.renderDial\(app,times,\s*snapshot\.optJSONArray\("kerahatWindows"\),now,PrayerRingBitmapRenderer\.LARGE,\s*WidgetBoundaryScheduler\.darkDial\(app\),WidgetBoundaryScheduler\.palette\(app\),\s*WidgetBoundaryScheduler\.dialDateLine\(snapshot\)\)/,
+  'the dial is drawn with the day\'s kerahet windows and dates in the card\'s theme');
 const ring=read(p+'PrayerRingBitmapRenderer.java');
 // Widget Design 12 — owner (29.11.2026): the 4×4 is the home dial. Its art
 // keeps core's dial geometry (band 106.5…171.5, badges and icons where
@@ -485,6 +485,9 @@ for(const kind of variants){
     const blue=suffix?'#0C76B4':'#3CC8F5';
     for(const node of walk(tree(xml))){
       const id=attr(node,'id')?.replace('@+id/','')??'';
+      // The dial's kerahet line (owner, 04.12.2026) is orange or amber like
+      // the app's, its colour set per state: checked with the dial centre.
+      if(/kerahet/.test(id))continue;
       if(node.tag==='Chronometer'){
         assert.equal(attr(node,'textColor'),blue,'countdown must be blue: '+file+' '+id);
         assert.doesNotMatch(scheduler,new RegExp('ink\\(card,look,R\\.id\\.'+id+'\\b'),
@@ -513,7 +516,7 @@ assert.ok(blueLabels>=variants.length*2,'every widget names its countdown');
 const scale=read(p+'WidgetTypeScale.java');
 assert.ok(plugin.includes("'WidgetTypeScale.java'"),'CNG missing WidgetTypeScale.java');
 const k=name=>{
-  const m=scale.match(new RegExp('\\b'+name+'=([\\d.]+)f?[,;]'));
+  const m=scale.match(new RegExp('\\b'+name+'=(-?[\\d.]+)f?[,;]'));
   assert.ok(m,'Missing WidgetTypeScale.'+name);
   return Number(m[1]);
 };
@@ -828,69 +831,109 @@ for(const provider of ['PrayerDayWidgetProvider','PrayerFocusWidgetProvider'])
   assert.match(read(p+provider+'.java'),/onAppWidgetOptionsChanged/,provider+' refits on resize');
 assert.match(scale,/return fit\(context,flex\*HEADER_DATES\/\(HEADER_DATES\+HEADER_CITY\),height\/2f,8f,14f,true,dates\);/);
 assert.equal(headerDates,12,'three date headers in both themes');
-// The 4×4 dial's centre is the home dial's (owner, 02.12.2026): the mark
-// alone on top; inside the medallion the minaret, the gold dates, a line ✦
-// line ornament, the blue "… Kalan" and countdown (in the widgets' one
-// system face, owner's Widget Design 10.0),
-// orange "Kerahet Vakti", a second ornament and the grey district behind a
-// gold pin. Weights are units of the 360-unit dial (WidgetTypeScale.DIAL_*):
-// with "Kerahet Vakti" hidden its 11 units go to the five gaps, so the
-// visible column always fills the frame and nothing else moves.
-const DIAL_LIGHT={...LIGHT,'#3CC8F5':'#0C76B4','#F2A54A':'#A64B0B'};
-for(const suffix of ['','_light']){
-  const ink=hex=>suffix?DIAL_LIGHT[hex]:hex;
-  const theme=suffix?'light':'dark';
-  const root=tree(read(p+'widget_ring_premium'+suffix+'.xml'));
-  const [header]=root.children;
-  assert.deepEqual(header.children.map(n=>n.tag),['ImageView'],'4×4 header: the mark alone');
-  const column=byId(root,'widget_ring_premium_centre');
-  const slots=column.children.map(n=>attr(n,'id')?attr(n,'id').replace('@+id/widget_ring_premium_',''):
-    n.tag==='ImageView'?'ornament':'gap');
-  assert.deepEqual(slots,['gap','minaret','gap','gap_0','dates','gap','gap_1','ornament','gap','gap_2',
-    'next','countdown','kerahet','gap','gap_3','ornament','gap','gap_4','place','gap'],'4×4 centre order');
-  const w=id=>weight(byId(root,'widget_ring_premium_'+id));
-  near(weight(column.children[0]),k('DIAL_TOP'),'centre top');
-  near(weight(column.children.at(-1)),k('DIAL_BOTTOM'),'centre bottom');
-  for(const [id,key] of [['minaret','DIAL_MINARET'],['dates','DIAL_DATES'],['next','DIAL_TITLE'],
-      ['countdown','DIAL_COUNTDOWN'],['kerahet','DIAL_KERAHET'],['place','DIAL_CITY']])
-    near(w(id),k(key),'centre '+id);
-  const gaps=column.children.filter(n=>!attr(n,'id')&&n.tag==='TextView').slice(1,-1);
-  assert.equal(gaps.length,5);gaps.forEach(n=>near(weight(n),k('DIAL_GAP'),'centre gap'));
-  const extras=[0,1,2,3,4].map(i=>w('gap_'+i));
-  extras.forEach(v=>near(v,k('DIAL_GAP_EXTRA'),'centre gap extra'));
-  near(extras.reduce((a,b)=>a+b,0),k('DIAL_KERAHET'),'"Kerahet Vakti" takes exactly the gaps\' extra room');
-  const ornaments=column.children.filter(n=>n.tag==='ImageView'&&!attr(n,'id'));
-  ornaments.forEach(n=>{near(weight(n),k('DIAL_ORNAMENT'),'ornament');
-    assert.equal(attr(n,'src'),'@drawable/widget_ornament_'+theme);});
-  assert.equal(attr(byId(root,'widget_ring_premium_minaret'),'src'),'@drawable/widget_minaret_'+theme);
-  assert.equal(attr(byId(root,'widget_ring_premium_pin'),'src'),'@drawable/widget_pin_'+theme);
-  const visible=column.children.filter(n=>attr(n,'visibility')!=='gone').map(weight);
-  near(visible.reduce((a,b)=>a+b,0),360,'the centre fills the 360-unit dial');
-  near(visible.reduce((a,b)=>a+b,0)-5*k('DIAL_GAP_EXTRA')+k('DIAL_KERAHET'),360,'and so with "Kerahet Vakti"');
-  // Owner (03.12.2026): the Hijri and the Gregorian date never run into each
-  // other. Each date line gets 13 units (8dp on the listed widget's ~230dp
-  // dial, room for a 7sp line), and every centre line is sized by row(),
-  // which lets the floor give way before a line outgrows its row.
-  assert.ok(k('DIAL_DATES')/2>=13,'each date line has room for a readable line');
-  assert.match(scale,/float date=Math\.min\(\n\s*row\(context,chord\(side,DIAL_SAFE,y,line\),unit\*line,7f,15f,true,hijri\),\n\s*row\(context,chord\(side,DIAL_SAFE,y\+line,line\),unit\*line,7f,15f,true,civil\)\);/);
+// The 4×4 and listed dials' centre is the home dial's (owner, 04.12.2026:
+// "widget çemberini de aynı düzene getir"): the app's centerMedallionLayout
+// at the widget's 360 units, weightSum 360. Top to bottom: the crown (the
+// minaret, the brand mark while a kerahet window lasts), the fixed title and
+// countdown (its top on the centre line), then an ornament, the one-line
+// "Kerahet vakti" or a label over its own countdown, then the district.
+// The dates run along an arc drawn in the dial art.
+{
+  const layout=await import('../apps/mobile/src/features/prayer/centerMedallionLayout.ts');
+  const L=[0,1,2].map(lines=>layout.centerMedallionLayout(360,lines));
+  const top=(360-L[0].medallion)/2;
+  const crownTop=top+L[0].crown.top,crownBase=top+L[0].crown.base,titleTop=top+L[0].title.top;
+  const below=top+L[0].countdown.top+L[0].countdown.height;
+  const g=[L[0].ornament.top+top-below,L[1].kerahet.top+top-below,L[2].kerahet.top+top-below];
+  const groups=[2*g[0]+L[0].ornament.height,2*g[1]+L[1].kerahet.rows[0],
+    2*g[2]+L[2].kerahet.rows[0]+L[2].kerahet.rows[1]];
+  const close=(a,b,label)=>assert.ok(Math.abs(a-b)<.002,label+': '+a+' ≠ '+b);
+  const javaFloat=name=>Number(ring.match(new RegExp('\\b'+name+'=([\\d.]+)f'))[1]);
+  // WidgetTypeScale: the same rows, as offsets from the dial's centre.
+  close(k('DIAL_TITLE_TOP'),titleTop-180,'title top');close(k('DIAL_TITLE'),L[0].title.height,'title');
+  close(k('DIAL_LINE_TOP'),top+L[1].kerahet.top-180,'one line top');close(k('DIAL_LINE'),L[1].kerahet.rows[0],'one line');
+  close(k('DIAL_LABEL_TOP'),top+L[2].kerahet.top-180,'label top');
+  close(k('DIAL_LABEL'),L[2].kerahet.rows[0],'label');close(k('DIAL_CLOCK'),L[2].kerahet.rows[1],'clock');
+  close(k('DIAL_CITY_TOP'),top+L[0].location.top-180,'district');close(k('DIAL_CITY_TOP_TWO'),top+L[2].location.top-180,'district, two lines');
+  close(k('DIAL_CITY'),L[0].location.height,'district row');close(k('DIAL_CROWN'),crownBase-crownTop,'crown');
+  close(k('DIAL_LOGO_SHARE'),layout.LOGO_HEIGHT_SHARE,'logo share');
+  assert.ok(Math.abs(top+L[0].countdown.top-180)<1e-9,'the countdown\'s top on the centre line');
+  // The dates' arc in the art: the same radius and font as the app's.
+  close(javaFloat('DATE_RADIUS'),L[0].dateArc.radius,'dates radius');close(javaFloat('DATE_FONT'),L[0].dateArc.fontSize,'dates font');
+  close(javaFloat('DATE_MIN_FONT'),layout.DATE_ARC.minFontSize*360/366,'dates min font');
+  assert.equal(javaFloat('DATE_SWEEP'),layout.DATE_ARC.maxSweep);
+  assert.match(ring,/canvas\.drawTextOnPath\(dateLine,arc,\(float\)\(Math\.PI\*radius\/2\.0\),0f,date\);/,'the dates centred at the top');
+  assert.match(ring,/date\.setColor\(dark\?0xFFF4D392:0xFF91652D\);/,'the home dial\'s date gold');
+  assert.match(scheduler,/return dates\[0\]\.isEmpty\(\)\?dates\[1\]:dates\[1\]\.isEmpty\(\)\?dates\[0\]:dates\[0\]\+" \| "\+dates\[1\];/);
+  const DIAL_LIGHT={...LIGHT,'#3CC8F5':'#0C76B4','#F2A54A':'#A64B0B'};
+  for(const file of ['widget_ring_premium','widget_ring_premium_wide'])for(const suffix of ['','_light']){
+    const ink=hex=>suffix?DIAL_LIGHT[hex]:hex;
+    const theme=suffix?'light':'dark',label=file+suffix;
+    const root=tree(read(p+file+suffix+'.xml'));
+    const column=byId(root,'widget_ring_premium_centre');
+    assert.equal(attr(column,'weightSum'),'360',label+': the centre is the 360-unit dial');
+    const slots=column.children.map(n=>attr(n,'id')?attr(n,'id').replace('@+id/widget_ring_premium_',''):'gap');
+    assert.deepEqual(slots,['gap','minaret','gap','next','gap','countdown','rest_ornament','rest_line','rest_count',
+      'place','gap'],label+': centre order');
+    const w=n=>weight(n);
+    close(w(column.children[0]),crownTop,label+': crown top');
+    close(w(byId(root,'widget_ring_premium_minaret')),crownBase-crownTop,label+': crown');
+    close(w(column.children[2]),titleTop-crownBase,label+': crown to title');
+    close(w(byId(root,'widget_ring_premium_next')),L[0].title.height,label+': title');
+    close(w(column.children[4]),top+L[0].countdown.top-titleTop-L[0].title.height,label+': title to countdown');
+    close(w(byId(root,'widget_ring_premium_countdown')),L[0].countdown.height,label+': countdown');
+    ['rest_ornament','rest_line','rest_count'].forEach((id,i)=>{
+      const group=byId(root,'widget_ring_premium_'+id);
+      close(w(group),groups[i],label+': '+id);
+      close(Number(attr(group,'weightSum')),groups[i],label+': '+id+' sums its rows');
+      assert.equal(attr(group,'visibility'),i?'gone':undefined,label+': '+id+' shown only in its state');
+      close(w(group.children[0]),g[i],label+': '+id+' gap');close(w(group.children.at(-1)),g[i],label+': '+id+' gap');
+    });
+    close(w(byId(root,'widget_ring_premium_place')),L[0].location.height,label+': district');
+    close(w(column.children.at(-1)),360-crownBase-(titleTop-crownBase)-L[0].title.height-
+      (top+L[0].countdown.top-titleTop-L[0].title.height)-L[0].countdown.height-groups[2]-L[0].location.height,label+': bottom');
+    assert.equal(attr(byId(root,'widget_ring_premium_minaret'),'src'),'@drawable/widget_minaret_'+theme);
+    assert.equal(attr(byId(root,'widget_ring_premium_pin'),'src'),'@drawable/widget_pin_'+theme);
+    assert.equal(byId(root,'widget_ring_premium_countdown').tag,'Chronometer');
+    assert.equal(byId(root,'widget_ring_premium_kerahet_clock').tag,'Chronometer','the kerahet line counts down on its own');
+    for(const [id,hex,bold] of [['next','#3CC8F5',true],['kerahet','#F2A54A',true],['kerahet_label','#F2A54A',true],
+        ['kerahet_clock','#F2A54A',true],['city','#AFC5D4',false]]){
+      const node=byId(root,'widget_ring_premium_'+id);
+      assert.equal(attr(node,'textColor'),ink(hex),label+': ink '+id);
+      assert.equal(attr(node,'textStyle'),bold?'bold':undefined,label+': weight '+id);
+      assert.equal(attr(node,'autoSizeTextType'),undefined,label+': '+id+' takes the fitted size');
+      fittedViews++;
+    }
+    assert.equal(attr(byId(root,'widget_ring_premium_kerahet'),'text'),'Kerahet vakti');
+    assert.doesNotMatch(read(p+file+suffix+'.xml'),/widget_ring_premium_(dates|hijri|civil|gap_)/,label+': no date rows or gap toggles');
+    const sides=column.parent.children.map(weight);
+    near(sides[0],k('DIAL_SIDE'),label+': centre margin');near(sides[1],k('DIAL_COLUMN'),label+': centre column');
+  }
+  // Every centre line is sized by row(), which never outgrows its row.
   assert.doesNotMatch(scale.slice(scale.indexOf('static DialType dial('),scale.indexOf('private static float row(')),
     /[^.]fit\(context/,'every dial centre line is sized by row()');
   assert.match(scale,/float tallest=fit\(context,1e6f,heightDp,0f,maxSp,bold,texts\);\n\s*return Math\.min\(fitted,tallest\);/,
     'a centre line never outgrows its row');
-  const sides=column.parent.children.map(weight);
-  near(sides[0],k('DIAL_SIDE'),'4×4 centre margin');near(sides[1],k('DIAL_COLUMN'),'4×4 centre column');
-  near(sides[0]+sides[1]+sides[2],360,'the centre spans the dial');
-  const [hijri,civil]=byId(root,'widget_ring_premium_dates').children;
-  for(const [node,hex,bold] of [[hijri,'#F4D392',true],[civil,'#F4D392',true],
-      [byId(root,'widget_ring_premium_next'),'#3CC8F5',true],
-      [byId(root,'widget_ring_premium_kerahet'),'#F2A54A',true],
-      [byId(root,'widget_ring_premium_city'),'#AFC5D4',false]]){
-    assert.equal(attr(node,'textColor'),ink(hex),'4×4 centre ink '+attr(node,'id'));
-    assert.equal(attr(node,'textStyle'),bold?'bold':undefined,'4×4 centre weight '+attr(node,'id'));
-    assert.equal(attr(node,'autoSizeTextType'),undefined,'4×4 centre takes the fitted size');
-    fittedViews++;
-  }
-  assert.equal(attr(byId(root,'widget_ring_premium_kerahet'),'visibility'),'gone');
+  assert.match(scale,/float y=lines==2\?DIAL_CITY_TOP_TWO:DIAL_CITY_TOP;/,'the district steps down for two lines only');
+  // The card: the line from the snapshot, the crown by kerahet, one state shown.
+  for(const pattern of [
+    /JSONObject line=ready\?props\.optJSONObject\("kerahetLine"\):null;/,
+    /int lines=lineLabel\.isEmpty\(\)\?0:until>now\?2:1;/,
+    /WidgetTypeScale\.DialType type=WidgetTypeScale\.dial\(context,side,lines,title,lineLabel,place\);/,
+    /card\.setViewVisibility\(R\.id\.widget_ring_premium_rest_ornament,lines==0\?View\.VISIBLE:View\.GONE\);/,
+    /card\.setViewVisibility\(R\.id\.widget_ring_premium_rest_line,lines==1\?View\.VISIBLE:View\.GONE\);/,
+    /card\.setViewVisibility\(R\.id\.widget_ring_premium_rest_count,lines==2\?View\.VISIBLE:View\.GONE\);/,
+    /setCountdown\(card,R\.id\.widget_ring_premium_kerahet_clock,until,now\);/,
+    /\?look\.pick\(R\.drawable\.widget_brand_mark_light,R\.drawable\.widget_brand_mark_dark,R\.drawable\.widget_brand_mark_auto\)/,
+    /:look\.pick\(R\.drawable\.widget_minaret_light,R\.drawable\.widget_minaret_dark,R\.drawable\.widget_minaret_auto\)\);/,
+    /card\.setViewPadding\(R\.id\.widget_ring_premium_minaret,0,pad,0,pad\);/,
+  ])assert.match(scheduler,pattern);
+  assert.match(scheduler,/String kerahat=props\.optBoolean\("kerahat",false\)\+\(line==null\?"":"\/"\+line\.optString\("label",""\)\+\n\s*"@"\+line\.optLong\("until",0\)\);/,
+    'a new kerahet line repaints the widgets');
+  for(const [file,theme] of [['widget_values.xml','light'],['widget_values_night.xml','dark']])
+    for(const name of ['widget_minaret','widget_brand_mark'])
+      assert.ok(read(p+file).includes('<item name="'+name+'_auto" type="drawable">@drawable/'+name+'_'+theme+'</item>'),
+        file+': '+name+'_auto');
 }
 // The medallion art is generated from the app's own minaret and is current.
 {
@@ -915,9 +958,6 @@ for(const pattern of [
 assert.match(ring,/KERAHAT_APPROACH_SECONDS=20\*60/);
 assert.match(read('packages/core/src/prayerWheelPresentation.ts'),/KERAHAT_APPROACH_SECONDS=20\*60/);
 for(const pattern of [
-  /WidgetTypeScale\.DialType type=WidgetTypeScale\.dial\(context,side,kerahat,dates\[0\],dates\[1\],title,place\);/,
-  /for\(int gap:DIAL_GAPS\)card\.setViewVisibility\(gap,kerahat\?View\.GONE:View\.VISIBLE\);/,
-  /card\.setViewVisibility\(R\.id\.widget_ring_premium_kerahet,kerahat\?View\.VISIBLE:View\.GONE\);/,
   /String title=ready\?remainingTitle\(next\):"Takvim";/,
   /cellBackground\(card,look,tints,DIAL_CELLS\[i\],i,on\);\s*\}\s*setCountdown\(card,R\.id\.widget_ring_premium_countdown/,
 ])assert.match(scheduler,pattern);
@@ -1098,7 +1138,8 @@ console.log('Widget Design 10.0: one system typeface in every widget, '+boxes+
   assert.doesNotMatch(ringSrc,/[^.]COLORS\[|BADGE_INK\[|BADGE_TEXT_INK\[/,'the ring paints only with the palette');
   for(const use of ['palette.colors[i]','palette.inks[i]','palette.badgeInks[i]'])
     assert.ok(ringSrc.includes(use),'ring: '+use);
-  assert.match(ringSrc,/\.append\('\|'\)\.append\(palette\.key\);/,'dial bitmap cache keyed by palette');
+  assert.match(ringSrc,/\.append\('\|'\)\.append\(palette\.key\)\.append\('\|'\)\.append\(dateLine\);/,
+    'dial bitmap cache keyed by palette and the dates on its arc');
   assert.match(ringSrc,/Arrays\.toString\(boundaries\)\+"\|"\+palette\.key;/,'ring bitmap cache keyed by palette');
   // Boxes: a chosen colour tinted (12+), the app's own drawn art, tint cleared.
   assert.match(scheduler,/if\(tintable&&palette\.custom\[i\]\)\{/);

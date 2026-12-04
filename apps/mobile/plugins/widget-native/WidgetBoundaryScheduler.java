@@ -557,7 +557,10 @@ public final class WidgetBoundaryScheduler {
     String locale=prefs(context).getInt("activeCityId",0)+"|"+
         themeKey(context)+"|"+props.optBoolean("ready",false)+"|p"+
         padBand(props.optLong("nextAt",0),System.currentTimeMillis())+"|";
-    String kerahat=String.valueOf(props.optBoolean("kerahat",false));
+    // The dial centre's kerahet line (label and countdown target) repaints too.
+    JSONObject line=props.optJSONObject("kerahetLine");
+    String kerahat=props.optBoolean("kerahat",false)+(line==null?"":"/"+line.optString("label","")+
+        "@"+line.optLong("until",0));
     String dated=date+"|"+props.optString("hijriDate","")+"|"+next+"|"+day;
     // Rings are drawn turned to the current time: a new 5-minute turn makes
     // only the three ring families dirty.
@@ -1117,9 +1120,6 @@ public final class WidgetBoundaryScheduler {
   /** Launcher sizes may round; keep the ring stroke off the stage edge. */
   private static final float RING_SAFETY_DP=3f;
 
-
-  private static final int[] DIAL_GAPS={R.id.widget_ring_premium_gap_0,R.id.widget_ring_premium_gap_1,
-    R.id.widget_ring_premium_gap_2,R.id.widget_ring_premium_gap_3,R.id.widget_ring_premium_gap_4};
   private static final int[] DIAL_LABELS={R.id.widget_ring_premium_label_0,R.id.widget_ring_premium_label_1,
     R.id.widget_ring_premium_label_2,R.id.widget_ring_premium_label_3,
     R.id.widget_ring_premium_label_4,R.id.widget_ring_premium_label_5};
@@ -1155,7 +1155,6 @@ public final class WidgetBoundaryScheduler {
     boolean nextInCurrentDay=ready&&props.optString("dateISO","").equals(isoDate(nextAt));
     boolean kerahat=ready&&props.optBoolean("kerahat",false);
     JSONArray times=ready?props.getJSONArray("times"):new JSONArray();
-    String[] dates=dateLines(props,ready);
     long now=System.currentTimeMillis();
     RemoteViews card=new RemoteViews(context.getPackageName(),listed
         ?look.pick(R.layout.widget_ring_premium_wide_light,R.layout.widget_ring_premium_wide,
@@ -1170,19 +1169,45 @@ public final class WidgetBoundaryScheduler {
     if(art!=null)card.setImageViewBitmap(R.id.widget_ring_premium_art,art);
     String title=ready?remainingTitle(next):"Takvim";
     String place=ready?city:"Takvim bekleniyor";
-    WidgetTypeScale.DialType type=WidgetTypeScale.dial(context,side,kerahat,dates[0],dates[1],title,place);
-    boolean dated=!(dates[0].isEmpty()&&dates[1].isEmpty());
-    card.setViewVisibility(R.id.widget_ring_premium_dates,dated?View.VISIBLE:View.INVISIBLE);
-    card.setTextViewText(R.id.widget_ring_premium_hijri,dates[0]);
-    card.setTextViewText(R.id.widget_ring_premium_civil,dates[1]);
-    card.setTextViewTextSize(R.id.widget_ring_premium_hijri,TypedValue.COMPLEX_UNIT_PX,type.date);
-    card.setTextViewTextSize(R.id.widget_ring_premium_civil,TypedValue.COMPLEX_UNIT_PX,type.date);
+    // Owner (04.12.2026): the home dial's centre. The dates run along an arc
+    // in the art; under the fixed title and countdown an ornament, the
+    // one-line "Kerahet vakti", or a label over its own countdown (core
+    // PrayerWidgetSnapshot.kerahetLine).
+    JSONObject line=ready?props.optJSONObject("kerahetLine"):null;
+    String lineLabel=line==null?"":line.optString("label","");
+    long until=line==null||line.isNull("until")?0:line.optLong("until",0);
+    int lines=lineLabel.isEmpty()?0:until>now?2:1;
+    WidgetTypeScale.DialType type=WidgetTypeScale.dial(context,side,lines,title,lineLabel,place);
     card.setTextViewText(R.id.widget_ring_premium_next,title);
     card.setTextViewTextSize(R.id.widget_ring_premium_next,TypedValue.COMPLEX_UNIT_PX,type.title);
-    // "Kerahet Vakti" takes its line from the gaps' extra room.
-    card.setViewVisibility(R.id.widget_ring_premium_kerahet,kerahat?View.VISIBLE:View.GONE);
-    for(int gap:DIAL_GAPS)card.setViewVisibility(gap,kerahat?View.GONE:View.VISIBLE);
-    card.setTextViewTextSize(R.id.widget_ring_premium_kerahet,TypedValue.COMPLEX_UNIT_PX,type.kerahet);
+    card.setViewVisibility(R.id.widget_ring_premium_rest_ornament,lines==0?View.VISIBLE:View.GONE);
+    card.setViewVisibility(R.id.widget_ring_premium_rest_line,lines==1?View.VISIBLE:View.GONE);
+    card.setViewVisibility(R.id.widget_ring_premium_rest_count,lines==2?View.VISIBLE:View.GONE);
+    // Orange while a window lasts, amber for "Kerahete kalan", as on the app.
+    boolean soon=lines==2&&!kerahat;
+    int lineLight=soon?Color.parseColor("#8A5A12"):Color.parseColor("#A64B0B");
+    int lineDark=soon?Color.parseColor("#E9C27A"):Color.parseColor("#F2A54A");
+    if(lines==1){
+      card.setTextViewText(R.id.widget_ring_premium_kerahet,lineLabel);
+      card.setTextViewTextSize(R.id.widget_ring_premium_kerahet,TypedValue.COMPLEX_UNIT_PX,type.line);
+      ink(card,look,R.id.widget_ring_premium_kerahet,lineLight,lineDark);
+    }else if(lines==2){
+      card.setTextViewText(R.id.widget_ring_premium_kerahet_label,lineLabel);
+      card.setTextViewTextSize(R.id.widget_ring_premium_kerahet_label,TypedValue.COMPLEX_UNIT_PX,type.label);
+      card.setTextViewTextSize(R.id.widget_ring_premium_kerahet_clock,TypedValue.COMPLEX_UNIT_PX,type.clock);
+      ink(card,look,R.id.widget_ring_premium_kerahet_label,lineLight,lineDark);
+      ink(card,look,R.id.widget_ring_premium_kerahet_clock,lineLight,lineDark);
+      setCountdown(card,R.id.widget_ring_premium_kerahet_clock,until,now);
+    }
+    // The crown: the brand mark while a kerahet window lasts, the minaret
+    // otherwise; the mark a little shorter, so it clears the dates' arc.
+    float density=context.getResources().getDisplayMetrics().density;
+    int pad=kerahat?Math.round(WidgetTypeScale.DIAL_CROWN*(1f-WidgetTypeScale.DIAL_LOGO_SHARE)/2f*side/360f*density):0;
+    card.setImageViewResource(R.id.widget_ring_premium_minaret,kerahat
+        ?look.pick(R.drawable.widget_brand_mark_light,R.drawable.widget_brand_mark_dark,R.drawable.widget_brand_mark_auto)
+        :look.pick(R.drawable.widget_minaret_light,R.drawable.widget_minaret_dark,R.drawable.widget_minaret_auto));
+    card.setViewPadding(R.id.widget_ring_premium_minaret,0,pad,0,pad);
+    card.setContentDescription(R.id.widget_ring_premium_minaret,kerahat?"Camideyiz.biz":"Osmanlı minaresi");
     card.setTextViewText(R.id.widget_ring_premium_city,place);
     card.setTextViewTextSize(R.id.widget_ring_premium_city,TypedValue.COMPLEX_UNIT_PX,type.city);
     if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
@@ -1395,6 +1420,13 @@ public final class WidgetBoundaryScheduler {
       String[] lines=dateLines(props,ready);
       hijriFull=lines[0];civilFull=lines[1];
     }
+  }
+
+  /** The dial's arc: "25 Cemaziyelahir 1448 | 4 Aralık 2026 Cuma", as the
+   * home dial writes it; the Gregorian date alone without a Hijri one. */
+  static String dialDateLine(JSONObject props){
+    String[] dates=dateLines(props,props.optBoolean("ready",false));
+    return dates[0].isEmpty()?dates[1]:dates[1].isEmpty()?dates[0]:dates[0]+" | "+dates[1];
   }
 
   /** {"17 Cemaziyelahir 1448", "26 Kasım 2026 Perşembe",
