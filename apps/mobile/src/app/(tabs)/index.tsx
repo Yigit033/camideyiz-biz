@@ -9,7 +9,8 @@ import Animated,{Easing,interpolateColor,useAnimatedStyle,useReducedMotion,
   useSharedValue,withTiming} from 'react-native-reanimated';
 import {formatCountdown,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,prayerBadgeInk,type PrayerTime} from '@camideyiz/core';
 import {useAppTheme} from '@/theme/ThemeProvider';
-import {PrayerWheel,PRAYER_COLORS} from '@/features/prayer/PrayerWheel';
+import {PrayerWheel} from '@/features/prayer/PrayerWheel';
+import {usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
 import {Atmosphere} from '@/components/LuxuryArtwork';
 import {HomeBrandHeader} from '@/features/prayer/HomeBrandHeader';
 import {useKerahatSettings} from '@/features/prayer/KerahatSettingsProvider';
@@ -182,6 +183,7 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
   const {colors}=useAppTheme();
   const {width,height}=useWindowDimensions();
   const dark=colors.isDark;
+  const prayerPalette=usePrayerPalette();
   // The visible screen and everything above the fold but the dial.
   const [viewport,setViewport]=useState(0);
   const [foldChrome,setFoldChrome]=useState(lastFoldChrome);
@@ -324,7 +326,7 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
             <Pill key={item.key} title={item.label} clock={item.time}
               icon={ICONS[item.key]} current={currentIndex===index}
               focused={selectedIndex===index}
-              accent={PRAYER_COLORS[item.key]} width={chipWidth}
+              accent={prayerPalette[item.key]} width={chipWidth}
               dark={dark} index={index} onSelect={focusIndex}/>)}
         </View>
       </View>
@@ -410,6 +412,7 @@ function CalendarLoadingHome({official,now}:{
   const {colors}=useAppTheme();
   const {width}=useWindowDimensions();
   const dark=colors.isDark;
+  const prayerPalette=usePrayerPalette();
   const [pickerOpen,setPickerOpen]=useState(false);
   const [selectedIndex,setSelectedIndex]=useState(0);
   const [focusRequest,setFocusRequest]=useState(0);
@@ -482,7 +485,7 @@ function CalendarLoadingHome({official,now}:{
           {NO_DATA_TIMES.map((item,index)=><Pill key={item.key}
             title={item.label} clock="" icon={ICONS[item.key]}
             current={false} focused={selectedIndex===index}
-            accent={PRAYER_COLORS[item.key]}
+            accent={prayerPalette[item.key]}
             width={Math.max(49,(width-36)/6)}
             dark={dark} index={index} onSelect={selectPlaceholder}/>)}
         </View>

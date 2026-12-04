@@ -1,5 +1,6 @@
 import {Linking,Pressable,Share,StyleSheet,Text,View} from 'react-native';
-import {METNO_LICENSE_URL,TANZIL_URL} from '@camideyiz/core';
+import {METNO_LICENSE_URL,PRAYER_KEYS,TANZIL_URL} from '@camideyiz/core';
+import {usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import {Page,Panel} from '@/components/Page';
@@ -13,6 +14,7 @@ const modes:{value:ThemeMode;title:string;icon:'sun'|'moon'|'smartphone'}[]=[
 ];
 export default function MoreScreen(){
   const {colors,mode,setMode}=useAppTheme();
+  const prayerPalette=usePrayerPalette();
   return <Page title="Menü ve Ayarlar" subtitle="Görünüm, namaz vakitleri ve bildirimler.">
     <Panel>
       <View style={styles.heading}>
@@ -30,6 +32,21 @@ export default function MoreScreen(){
           <Text style={{color:colors.text,fontSize:12,fontWeight:'700'}}>{item.title}</Text>
         </Pressable>)}
       </View>
+      {/* Owner (04.12.2026): each prayer's colour on the dial, as one likes. */}
+      <Pressable accessibilityRole="button" accessibilityLabel="Vakit renklerini değiştir"
+        onPress={()=>router.push('/prayer-colors')}
+        style={({pressed})=>[styles.colors,{borderColor:colors.border,
+          backgroundColor:pressed?colors.elevated:colors.canvas}]}>
+        <View style={styles.colorDots}>
+          {PRAYER_KEYS.map(key=><View key={key} style={[styles.colorDot,{backgroundColor:prayerPalette[key],
+            borderColor:colors.canvas}]}/>)}
+        </View>
+        <View style={{flex:1,gap:2}}>
+          <Text style={{color:colors.text,fontSize:14,fontWeight:'800'}}>Vakit Renkleri</Text>
+          <Text style={{color:colors.muted,fontSize:11,lineHeight:16}}>Çemberdeki her vaktin rengini seç</Text>
+        </View>
+        <Feather name="chevron-right" size={18} color={colors.gold}/>
+      </Pressable>
     </Panel>
     <Panel>
       <View style={styles.heading}>
@@ -112,6 +129,9 @@ const styles=StyleSheet.create({
   heading:{flexDirection:'row',alignItems:'center',gap:10},
   headingText:{fontSize:17,fontWeight:'700',fontFamily:'serif'},
   mode:{flex:1,minHeight:68,alignItems:'center',justifyContent:'center',gap:6,borderRadius:14,borderWidth:1.3},
+  colors:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderRadius:14,padding:12},
+  colorDots:{flexDirection:'row'},
+  colorDot:{width:18,height:18,borderRadius:9,borderWidth:2,marginLeft:-5},
   credit:{flexDirection:'row',alignItems:'flex-start',gap:8,paddingTop:2},
   share:{minHeight:47,borderRadius:13,flexDirection:'row',justifyContent:'center',alignItems:'center',gap:8},
 });

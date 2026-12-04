@@ -10,7 +10,8 @@ import {prayerBadgeInk,shiftCalendarDate,splitHijriDate,timeToMinutes,zonedClock
 import {useAppTheme} from '@/theme/ThemeProvider';
 import type {ColorTokens} from '@/theme/tokens';
 import {useCalendar30} from '@/features/calendar/useCalendar30';
-import {PRAYER_COLORS,PRAYER_ICONS} from '@/features/prayer/PrayerWheel';
+import {PRAYER_ICONS} from '@/features/prayer/PrayerWheel';
+import {usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
 
 const MONTH_LONG=new Intl.DateTimeFormat('tr-TR',{month:'long',timeZone:'UTC'});
 const WEEKDAY=new Intl.DateTimeFormat('tr-TR',{weekday:'long',timeZone:'UTC'});
@@ -99,6 +100,7 @@ function DayPanel({iso,day,column,cellWidth,pending,today,nowMinutes,sizes,onLay
   today:boolean;nowMinutes:number;sizes:Sizes;onLayout:(e:LayoutChangeEvent)=>void;
 }){
   const {colors}=useAppTheme();
+  const prayerPalette=usePrayerPalette();
   const look=palette(colors);
   const {date,weekday}=gregorian(iso);
   const next=today&&day?day.times.findIndex(t=>timeToMinutes(t.time)>nowMinutes):-1;
@@ -128,7 +130,7 @@ function DayPanel({iso,day,column,cellWidth,pending,today,nowMinutes,sizes,onLay
     </View>
     {day?<View style={{flexDirection:'row',flexWrap:'wrap',gap:GAP}}>
       {day.times.map((t,i)=>{
-        const accent=PRAYER_COLORS[t.key];
+        const accent=prayerPalette[t.key];
         const isNext=i===next;
         return <View key={t.key} accessible
           accessibilityLabel={t.label+' '+t.time+(isNext?', sıradaki vakit':'')}

@@ -11,8 +11,9 @@ import type {PrayerTime,PrayerKey,RestrictionWindow,Urgency} from '@camideyiz/co
 import {
   nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
   kerahatRingWindows,kerahatCountdown,prayerSectorVisualLayout,nearestLiveDialRotation,
-  prayerBadgeInk,prayerDialBadgeInk,
+  prayerBadgeInk,prayerDialBadgeInkFor,type PrayerPalette,
 } from '@camideyiz/core';
+import {usePrayerPalette} from './prayerPaletteStore';
 import {type ColorTokens} from '@/theme/tokens';
 import {DialLighting} from './DialLighting';
 import {
@@ -24,6 +25,10 @@ import {
 
 
 /**
+ * The app's OWN prayer colours: the defaults every person starts with and
+ * the widgets keep. What the dial paints with is the person's palette
+ * (Vakit Renkleri, owner 04.12.2026), over these (usePrayerPalette).
+ *
  * Prayer colours from the product's own two colours (owner, 26.11.2026):
  * the logo's blues for the night and the sky, gold for the sun's path.
  * İmsak dawn blue, Güneş champagne gold, Öğle the logo's cyan, İkindi
@@ -141,15 +146,16 @@ function arc(from: number, to: number, radius: number) {
     ' 1 ' + end.x.toFixed(3) + ' ' + end.y.toFixed(3);
 }
 /** One upright pictogram at the exact angular centre of its prayer period. */
-function SectorIcon({sector,size,rotation,dark,narrowest}:{
+function SectorIcon({sector,size,rotation,dark,narrowest,palette}:{
   sector:PrayerArc;size:number;rotation:SharedValue<number>;dark:boolean;narrowest:number;
+  palette:PrayerPalette;
 }){
   const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
   const point=polar(layout.labelAngle,layout.labelRadius);
   const scale=size/DIAMETER;
   const width=layout.labelWidth*scale,height=layout.labelHeight*scale;
   // Icons take the badge ink: each prayer's own colour family.
-  const contrastInk=prayerBadgeInk(PRAYER_COLORS[sector.key]);
+  const contrastInk=prayerBadgeInk(palette[sector.key]);
   const unrotate=useAnimatedStyle(()=>({
     transform:[{rotateZ:-rotation.value+'deg'}],
   }));
@@ -169,20 +175,21 @@ function SectorIcon({sector,size,rotation,dark,narrowest}:{
  * room above, between and below the lines. Counter-rotation keeps both text
  * lines upright as the dial turns.
  */
-function SectorStartClock({sector,size,rotation,narrowest,preview=false}:{
+function SectorStartClock({sector,size,rotation,narrowest,palette,preview=false}:{
   sector:PrayerArc;size:number;rotation:SharedValue<number>;narrowest:number;
-  preview?:boolean;
+  palette:PrayerPalette;preview?:boolean;
 }){
   const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
   const point=polar(layout.clockAngle,layout.clockRadius);
   const scale=size/DIAMETER;
   const width=layout.clockWidth*scale,height=layout.clockHeight*scale;
   // Match each badge to its exact sector colour in both app themes.
-  const badgeColor=PRAYER_COLORS[sector.key];
+  const badgeColor=palette[sector.key];
   // Owner (03.12.2026): every badge reads in a dark ink of its own colour
   // family, Yatsı's too, inside one dark outline; no badge is singled out
   // (the centre already names the next prayer).
-  const ink=prayerDialBadgeInk(badgeColor);
+  // A colour the person chose takes the ink that reads best on it.
+  const ink=prayerDialBadgeInkFor(sector.key,badgeColor);
   const badgeBorder='rgba(8,26,38,.56)';
   const unrotate=useAnimatedStyle(()=>({
     transform:[{rotateZ:-rotation.value+'deg'}],
@@ -234,6 +241,7 @@ export function PrayerWheel({
   urgency, nextKey, restriction, indicativeWindows,
   preview=false, locationName, previousYatsiTime, nextImsakTime,
 }: Props) {
+  const palette=usePrayerPalette();
   // Placeholders must NEVER be parsed as real clock times or used to calculate phases.
   const sectors = useMemo(() => preview
     ?times.map((item,index)=>({...item,from:index*60,to:(index+1)*60}))
@@ -349,10 +357,10 @@ export function PrayerWheel({
             </RadialGradient>
             {sectors.map(item => <LinearGradient id={'fill-'+item.key} key={item.key}
               x1="12%" y1="5%" x2="92%" y2="98%">
-              <Stop offset="0%" stopColor={blendHex(PRAYER_COLORS[item.key],'#FFFFFF',colors.isDark?.29:.44)}/>
-              <Stop offset="28%" stopColor={PRAYER_COLORS[item.key]}/>
-              <Stop offset="72%" stopColor={blendHex(PRAYER_COLORS[item.key],colors.isDark?'#061A2C':'#061B1C',colors.isDark?.29:.12)}/>
-              <Stop offset="100%" stopColor={blendHex(PRAYER_COLORS[item.key],colors.isDark?'#061A2C':'#061B1C',colors.isDark?.48:.26)}/>
+              <Stop offset="0%" stopColor={blendHex(palette[item.key],'#FFFFFF',colors.isDark?.29:.44)}/>
+              <Stop offset="28%" stopColor={palette[item.key]}/>
+              <Stop offset="72%" stopColor={blendHex(palette[item.key],colors.isDark?'#061A2C':'#061B1C',colors.isDark?.29:.12)}/>
+              <Stop offset="100%" stopColor={blendHex(palette[item.key],colors.isDark?'#061A2C':'#061B1C',colors.isDark?.48:.26)}/>
             </LinearGradient>)}
           </Defs>
           {warningTint?<Circle cx="180" cy="180" r="173"
@@ -366,11 +374,11 @@ export function PrayerWheel({
           {sectors.map((item,index) => <G key={item.key}>
             {!preview && item.key===nextKey && <>
               <Path d={arc(item.from+.6,item.to-.6,RADIUS)}
-                stroke={warningTint??PRAYER_COLORS[item.key]}
+                stroke={warningTint??palette[item.key]}
                 strokeOpacity={nextGlowStrength*.46}
                 strokeWidth={urgency==='normal'?80:88} fill="none"/>
               <Path d={arc(item.from+.6,item.to-.6,RADIUS)}
-                stroke={warningTint??blendHex(PRAYER_COLORS[item.key],'#FCECCB',.25)}
+                stroke={warningTint??blendHex(palette[item.key],'#FCECCB',.25)}
                 strokeOpacity={nextGlowStrength}
                 strokeWidth={urgency==='normal'?71:77} fill="none"/>
             </>}
@@ -391,7 +399,7 @@ export function PrayerWheel({
             return <Line key={'hour-'+item.hour}
               x1={start.x} y1={start.y}
               x2={end.x} y2={end.y}
-              stroke={blendHex(PRAYER_COLORS[item.sector.key],'#E9D09B',.54)}
+              stroke={blendHex(palette[item.sector.key],'#E9D09B',.54)}
               strokeWidth={major?1.75:1.05}
               strokeOpacity={major?.95:.73}/>;
           })}
@@ -438,9 +446,9 @@ export function PrayerWheel({
           </G>)}
         </Svg>
         {sectors.map(item=><SectorIcon key={'icon-'+item.key} narrowest={narrowest}
-           sector={item} size={size} rotation={rotation} dark={colors.isDark}/>)}
+           sector={item} size={size} rotation={rotation} dark={colors.isDark} palette={palette}/>)}
         {sectors.map(item=><SectorStartClock key={'clock-'+item.key} narrowest={narrowest}
-          sector={item} size={size} rotation={rotation} preview={preview}/>)}
+          sector={item} size={size} rotation={rotation} preview={preview} palette={palette}/>)}
       </Animated.View>
     </View>
 

@@ -10,7 +10,8 @@ import {
   type PrayerKey,type WeatherCondition,type WeatherDay,type WeatherHour,type WeatherPrayerMark,
 } from '@camideyiz/core';
 import {useSharedPrayerSource} from '@/features/prayer/PrayerSourceProvider';
-import {PRAYER_COLORS,PRAYER_ICONS} from '@/features/prayer/PrayerWheel';
+import {PRAYER_ICONS} from '@/features/prayer/PrayerWheel';
+import {usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
 import {WeatherGlyph} from '@/features/weather/WeatherGlyph';
 import {useWeather} from '@/features/weather/weatherStore';
 import {useAppTheme} from '@/theme/ThemeProvider';
@@ -88,6 +89,7 @@ type Slot={kind:'hour';hour:WeatherHour;first:boolean}|{kind:'prayer';mark:Weath
 function HourStrip({hours,marks,timeZone,dark}:{hours:WeatherHour[];marks:WeatherPrayerMark[];
   timeZone:string;dark:boolean}){
   const {colors}=useAppTheme();
+  const prayerPalette=usePrayerPalette();
   const slots=useMemo(()=>{
     const list:Slot[]=hours.map((hour,i)=>({kind:'hour',hour,first:i===0}));
     for(const mark of marks)list.push({kind:'prayer',mark});
@@ -99,7 +101,7 @@ function HourStrip({hours,marks,timeZone,dark}:{hours:WeatherHour[];marks:Weathe
     {slots.map(slot=>{
       if(slot.kind==='prayer'){
         const {mark}=slot;
-        const tint=PRAYER_COLORS[mark.key as PrayerKey]??colors.gold;
+        const tint=prayerPalette[mark.key as PrayerKey]??colors.gold;
         return <View key={'p'+mark.t} accessible
           accessibilityLabel={mark.label+' '+mark.time+', '+formatTemperature(mark.temp).replace('°',' derece')+
             ', '+mark.condition.label.toLocaleLowerCase('tr-TR')}

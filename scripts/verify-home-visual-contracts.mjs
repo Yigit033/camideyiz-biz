@@ -335,7 +335,32 @@ assert.doesNotMatch(wheel,/'[^']+(a|e) Kalan'/);
     assert.ok(scheduler.includes('return "'+label+'"'),'widget '+label);
   assert.match(scheduler,/String nextName=data\.title\.endsWith\(" kalan"\)/);
 }
-assert.match(wheel,/const ink=prayerDialBadgeInk\(badgeColor\);\n\s*const badgeBorder='rgba\(8,26,38,\.56\)';/);
+// The app's own colours keep the dark ink (core prayerDialBadgeInkFor); a
+// colour the person chose takes the ink that reads best on it.
+assert.match(wheel,/const ink=prayerDialBadgeInkFor\(sector\.key,badgeColor\);\n\s*const badgeBorder='rgba\(8,26,38,\.56\)';/);
+// Vakit Renkleri (owner, 04.12.2026): the person's palette paints the dial
+// and every prayer colour in the app; the app's own six stay the defaults
+// (and the widgets').
+{
+  const core=await import('../packages/core/src/prayerColors.ts');
+  const own=Object.fromEntries(['imsak','gunes','ogle','ikindi','aksam','yatsi'].map(key=>
+    [key,wheel.match(new RegExp('\\n  '+key+":'(#[0-9A-F]{6})'"))?.[1]]));
+  assert.deepEqual(own,{...core.DEFAULT_PRAYER_PALETTE},'core defaults are the dial\'s own colours');
+  assert.match(wheel,/const palette=usePrayerPalette\(\);/);
+  assert.doesNotMatch(wheel.slice(wheel.indexOf('export function PrayerWheel')),/PRAYER_COLORS\[/,'the dial paints with the palette');
+  for(const file of ['apps/mobile/src/app/(tabs)/index.tsx','apps/mobile/src/app/calendar30.tsx','apps/mobile/src/app/weather.tsx']){
+    const src=read(file);
+    assert.doesNotMatch(src,/PRAYER_COLORS\[/,file+' uses the palette');
+    assert.match(src,/usePrayerPalette\(\)/,file+' reads the palette');
+  }
+  const screen=read('apps/mobile/src/app/prayer-colors.tsx');
+  for(const part of ['<PrayerWheel times={times}','PRAYER_PALETTE_PRESETS.map','PRAYER_COLOR_SWATCHES.map',
+    '<Slider label="Renk tonu"','<Slider label="Koyuluk"','choose(selected,DEFAULT_PRAYER_PALETTE[selected])'])
+    assert.ok(screen.includes(part),'prayer colours screen: '+part);
+  assert.match(read('apps/mobile/src/app/(tabs)/more.tsx'),/router\.push\('\/prayer-colors'\)/);
+  assert.match(read('apps/mobile/src/app/_layout.tsx'),/<Stack\.Screen name="prayer-colors"/);
+  assert.match(read('apps/mobile/src/features/prayer/prayerPaletteStore.ts'),/const KEY='@camideyiz\/prayer-colors\/v1';/);
+}
 assert.match(wheel,/borderWidth:\.8\*scale,/);
 assert.doesNotMatch(wheel,/next=\{!preview&&item\.key===nextKey\}|badgeBorder=next/,'no white frame on the next prayer');
 // "… Kalan" takes the countdown's blue.
