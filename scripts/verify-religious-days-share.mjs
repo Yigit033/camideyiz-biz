@@ -53,9 +53,10 @@ assert.match(editor,/captureDesignPng\(canvasRef,draft\.format\)/);
 assert.match(editor,/shareDesignPng\(imageForExport\)/);
 assert.match(editor,/saveDesignPng\(imageForExport\)/);
 
-// 2. A native-looking share button on every religious-day row.
+// 2. A share button for every religious day: in its details panel (Dini
+// Günler 2.0, owner 04.12.2026), a sibling of the card, never nested in it.
 const list=r('apps/mobile/src/app/religious-days.tsx');
-const toggle=list.indexOf('accessibilityState={{expanded:active}}');
+const toggle=list.indexOf('accessibilityState={{expanded:open}}');
 const push=list.indexOf("router.push({pathname:'/religious-day-share',params:{id:item.id}})");
 assert.ok(toggle>0&&push>0,'each row needs a share button that opens its card');
 assert.ok(list.slice(toggle,push).includes('</Pressable>'),

@@ -89,4 +89,19 @@ assert.match(hook,/if\(revision===0\)try/,
 assert.match(hook,/controller\.abort\(\)/,
   'unmount or district switch must cancel pending requests');
 assert.match(api,/officialCalendar30\(cityId,date\)/);
+// Dini Günler 2.0 (owner, 04.12.2026: "aşağıya doğru kaydırarak değil de
+// … kartlar 3 kolon şeklinde"): every day on one page, three to a row; a
+// tap opens its details under its row on a tab, one open at a time.
+assert.match(days,/const PER_ROW=3;/);
+assert.doesNotMatch(days,/FlatList|SectionList/,'no long virtualised list');
+assert.match(days,/rows\.map\(\(row,r\)=>/,'all rows render at once');
+assert.match(days,/row\.map\(item=><DayCard /);
+assert.match(days,/const onToggle=useCallback\(\(id:string\)=>setOpen\(old=>old===id\?null:id\),\[\]\);/,
+  'a tap opens a day, a second tap closes it');
+assert.match(days,/openItem\?<DayPanel /,'the details open under the tapped card\'s row');
+assert.match(days,/borderTopLeftRadius:column===0\?0:16,borderTopRightRadius:column===PER_ROW-1\?0:16/,'the tab joins card and panel');
+assert.match(days,/layout=\{LinearTransition\.duration\(220\)\}/,'rows below glide');
+assert.match(days,/next=\{item\.id===nextId\}/,'the next day stands out');
+for(const part of ['{item.hijri}','{item.note}',"' akşamı idrak edilir'"])
+  assert.ok(days.includes(part),'details: '+part);
 console.log('Calendar 3.0: thirty dates on one page in three columns, a tapped date opens its six clocks under its row on a tab, one text size per role, lazy verified days, home cards, routed screens and Diyanet annual events OK');
