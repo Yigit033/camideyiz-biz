@@ -1,4 +1,5 @@
-import {Pressable,Share,StyleSheet,Text,View} from 'react-native';
+import {Linking,Pressable,Share,StyleSheet,Text,View} from 'react-native';
+import {METNO_LICENSE_URL} from '@camideyiz/core';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import {Page,Panel} from '@/components/Page';
@@ -82,6 +83,17 @@ export default function MoreScreen(){
         <Feather name="share-2" color={colors.emerald} size={16}/>
         <Text style={{color:colors.text,fontWeight:'700',fontSize:13}}>Uygulamayı paylaş</Text>
       </Pressable>
+      {/* CC BY 4.0 credit MET Norway's terms ask for, on a page of its own
+          that is easy to reach (its FAQ), never on the weather screen. */}
+      <Pressable accessibilityRole="link"
+        accessibilityLabel="Hava durumu verileri MET Norway'den, CC BY 4.0 lisansı. Lisansı açmak için dokun."
+        onPress={()=>{void Linking.openURL(METNO_LICENSE_URL).catch(()=>undefined);}}
+        style={styles.credit}>
+        <Feather name="cloud" color={colors.muted} size={14}/>
+        <Text style={{flex:1,fontSize:11.5,lineHeight:17,color:colors.muted}}>
+          Hava durumu verileri MET Norway'den alınır (CC BY 4.0) ve uygulamada düzenlenerek gösterilir.
+        </Text>
+      </Pressable>
     </Panel>
   </Page>;
 }
@@ -89,5 +101,6 @@ const styles=StyleSheet.create({
   heading:{flexDirection:'row',alignItems:'center',gap:10},
   headingText:{fontSize:17,fontWeight:'700',fontFamily:'serif'},
   mode:{flex:1,minHeight:68,alignItems:'center',justifyContent:'center',gap:6,borderRadius:14,borderWidth:1.3},
+  credit:{flexDirection:'row',alignItems:'flex-start',gap:8,paddingTop:2},
   share:{minHeight:47,borderRadius:13,flexDirection:'row',justifyContent:'center',alignItems:'center',gap:8},
 });

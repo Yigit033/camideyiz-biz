@@ -25,6 +25,7 @@ function Navigation() {
       <Stack.Screen name="religious-days" options={{presentation:'card'}}/>
       <Stack.Screen name="religious-day-share" options={{presentation:'card'}}/>
       <Stack.Screen name="gallery-editor" options={{presentation:'card'}}/>
+      <Stack.Screen name="weather" options={{presentation:'card'}}/>
     </Stack>
   </>;
 }

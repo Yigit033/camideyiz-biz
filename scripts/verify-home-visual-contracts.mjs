@@ -41,19 +41,28 @@ assert.doesNotMatch(header,/<CamideyizBrandLogo[^>]*horizontal/);
 assert.match(header,/<View style=\{\{alignItems:'center',overflow:'visible',\s*paddingTop:compact\?5:7,paddingBottom:compact\?3:4\}\}>\s*<CamideyizBrandLogo compact=\{compact\}\/>/);
 assert.doesNotMatch(header,/height:compact\?78:92|marginTop:-/);
 assert.match(header,/return <View style=\{\{gap:compact\?6:7,paddingTop:compact\?0:2,marginBottom:2\}\}>/);
-// Owner (26.11.2026): location, local time, theme and alerts are one row of
-// equal tiles: same height, corner, border and surface.
+// Owner (04.12.2026, his sketch): one row of tiles of one height and
+// corner: the location on the left half; today's weather and the local
+// clock on the right half. Theme and alerts live in the "Diğer" tab.
 assert.match(header,/const tile=\{height:small\?54:58,borderRadius:16,borderWidth:1\} as const;/);
-assert.equal((header.match(/\.\.\.tile,/g)??[]).length,4,'all four header tiles share one size');
-assert.equal((header.match(/backgroundColor:tileSurface/g)??[]).length,3,
-  'location, theme and alerts share one surface (the clock keeps its gold tint)');
+assert.equal((header.match(/\.\.\.tile,/g)??[]).length,2,'location and clock tiles share one size');
+assert.match(header,/<HomeWeatherTile place=\{place\} width=\{weatherWidth\} height=\{tile\.height\}\n\s*radius=\{tile\.borderRadius\}/);
+assert.ok(header.indexOf('<HomeWeatherTile')<header.indexOf("accessibilityLabel={'Yerel saat '"),'weather before the clock');
+assert.doesNotMatch(header,/setMode|Koyu temaya geç|name="bell"|router\.push\('\/companion'\)/,'no theme or alerts button in the header');
+{
+  const more=read('apps/mobile/src/app/(tabs)/more.tsx');
+  assert.match(more,/setMode\(item\.value\)/,'theme stays reachable in Diğer');
+  assert.match(more,/router\.push\('\/companion'\)/,'alerts stay reachable in Diğer');
+}
 assert.doesNotMatch(header,/minHeight:6\d|actionSize|height:actionSize/,'no tile sizes itself');
-// Owner (29.11.2026): the location/clock gap sits on the screen's middle
+// Owner (29.11.2026): the gap after the location sits on the screen's middle
 // line, all gaps are equal and both outer margins match: the location is
-// exactly half the measured row minus half a gap; the clock fills the rest.
+// exactly half the measured row minus half a gap; weather and clock share
+// the other half, the weather a little wider.
 assert.match(header,/const half=\(row-gap\)\/2;/);
 assert.match(header,/\.\.\.tile,width:half,minWidth:0,/);
-assert.match(header,/let timeWidth=half-2\*actionWidth-2\*gap;/);
+assert.match(header,/const HEADER_CLOCK_SHARE=\.43;/);
+assert.match(header,/const timeWidth=Math\.max\(HEADER_MIN_CLOCK,Math\.round\(\(half-gap\)\*HEADER_CLOCK_SHARE\)\);\n\s*const weatherWidth=half-gap-timeWidth;/);
 assert.match(header,/<View style=\{\{flexDirection:'row',alignItems:'center',gap\}\}/);
 // Place texts in grey; both dates in the widgets' gold, bold.
 assert.match(header,/color:placeInk\}\} numberOfLines=\{1\}/);
@@ -399,6 +408,47 @@ assert.match(reminders,/<Text \{\.\.\.SECTION_TITLE_FIT\}[^>]*>\s*Namaz Vakti Ha
     detail.indexOf('Linking.openURL')>detail.indexOf('>Paylaş<'),'the source link sits at the bottom');
   assert.match(favourites,/const KEY='@camideyiz\/wisdom-favorites\/v4';/);
   assert.match(favourites,/if\(!isWisdomItem\(item\)\|\|seen\.has\(item\.id\)\)return false;/);
+}
+
+// Hava durumu (owner, 04.12.2026): MET Norway, free for any use, asked only
+// as its terms allow; the home tile opens the forecast screen.
+{
+  const store=read('apps/mobile/src/features/weather/weatherStore.ts');
+  const tile=read('apps/mobile/src/features/weather/HomeWeatherTile.tsx');
+  const screen=read('apps/mobile/src/app/weather.tsx');
+  const layout=read('apps/mobile/src/app/_layout.tsx');
+  const more=read('apps/mobile/src/app/(tabs)/more.tsx');
+  const core=read('packages/core/src/weather.ts');
+  // MET's terms: identify the app, honour Expires, send If-Modified-Since,
+  // no requests while the app is not in use, at most 4 coordinate decimals.
+  assert.match(store,/'User-Agent':metnoUserAgent\(Constants\.expoConfig\?\.version\?\?'1'\),/);
+  assert.match(store,/if\(same&&now<same\.refreshAt\)return;/,'never before Expires');
+  assert.match(store,/headers\['If-Modified-Since'\]=same\.lastModified;/);
+  assert.match(store,/response\.status===304&&same/);
+  assert.match(store,/const refreshAt=nextWeatherRefresh\(fetchedAt,response\.headers\.get\('expires'\)\);/);
+  assert.match(store,/if\(AppState\.currentState==='background'\|\|AppState\.currentState==='inactive'\)return;/);
+  assert.match(store,/const CACHE_KEY='@camideyiz\/weather\/v1';/);
+  assert.match(core,/const fixed=\(value:number\)=>String\(Number\(value\.toFixed\(2\)\)\);/,'2 decimals');
+  assert.match(core,/export const METNO_FORECAST_URL='https:\/\/api\.met\.no\/weatherapi\/locationforecast\/2\.0\/complete';/);
+  // The district's seat, bundled: no geocoding, no permission, no GPS sent.
+  assert.match(core,/import \{TURKEY_DISTRICT_POINTS,TURKEY_PROVINCE_POINTS\} from '\.\/turkeyPlacePoints\.ts';/);
+  assert.match(read('packages/core/src/turkeyPlacePoints.ts'),/^\/\/ Generated by scripts\/build-turkey-place-points\.mjs/);
+  assert.match(tile,/const point=useMemo\(\(\)=>weatherPointForPlace\(place\),\[place\?\.id,place\?\.stateId\]\);/);
+  assert.match(screen,/const point=useMemo\(\(\)=>weatherPointForPlace\(place\),\[place\?\.id,place\?\.stateId\]\);/);
+  // Home tile → forecast screen; the screen is a registered card.
+  assert.match(tile,/onPress=\{\(\)=>router\.push\('\/weather'\)\}/);
+  assert.match(layout,/<Stack\.Screen name="weather" options=\{\{presentation:'card'\}\}\/>/);
+  // The screen: now, hourly with the prayers, the days, details, daylight.
+  for(const part of ['<HourStrip hours={view.hours} marks={marks}','weatherPrayerMarks(view.hours,',
+    "title={days.length+' günlük tahmin'}",'<RangeBar day={day}','label="Hissedilen"','label="Nem"',
+    'label="Rüzgâr"','label="En yüksek UV"','label="Yağış"','label="Basınç"','title="Gün ışığı"',
+    '<RefreshControl refreshing={refreshing} onRefresh={refresh}'])
+    assert.ok(screen.includes(part),'weather screen: '+part);
+  // No source line on the weather screen (UI copy policy); the CC BY credit
+  // MET asks for sits in "Diğer", on a page of its own.
+  assert.doesNotMatch(screen,/MET Norway|met\.no|CC BY/);
+  assert.match(more,/Hava durumu verileri MET Norway'den alınır \(CC BY 4\.0\) ve uygulamada düzenlenerek gösterilir\./);
+  assert.match(more,/Linking\.openURL\(METNO_LICENSE_URL\)/);
 }
 
 console.log('Home visual QA: the owner logo kept small, dial fitted above the fold, centred date rule, 1.5× Süleymaniye-type minaret crowning the medallion one breath under its gold ring with an equal-gap stack and live Kerahet line on every dial size, uncropped aligned gallery, removed redundant rows, strong kerahet cues and reminders titles that fit beside their switches OK');

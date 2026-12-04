@@ -1,8 +1,8 @@
 import {memo,useMemo,useState} from 'react';
 import {Alert,Linking,Pressable,Text,View,useWindowDimensions} from 'react-native';
 import {Feather} from '@expo/vector-icons';
-import {router} from 'expo-router';
 import {CamideyizBrandLogo} from '@/components/CamideyizBrandLogo';
+import {HomeWeatherTile} from '@/features/weather/HomeWeatherTile';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import type {PrayerPlaceSelection} from './prayerApi';
 import type {PrayerPlaceMode} from './usePrayerSource';
@@ -10,6 +10,9 @@ import type {DevicePlaceStatus} from './useDevicePrayerLocation';
 
 /** The local clock tile never gets narrower than "YEREL SAAT" needs. */
 const HEADER_MIN_CLOCK=64;
+/** Owner (04.12.2026, his sketch): the right half holds the weather and
+ * the clock, the weather a little wider. */
+const HEADER_CLOCK_SHARE=.43;
 /** One HH:MM formatter per zone; building one each minute costs a JS frame on Hermes. */
 const clockFormats=new Map<string,Intl.DateTimeFormat>();
 function clockFormat(zone:string):Intl.DateTimeFormat{
@@ -24,9 +27,10 @@ function clockFormat(zone:string):Intl.DateTimeFormat{
 }
 
 /**
- * Premium home header: brand, independent city/district selector and a
- * dedicated non-interactive local clock. The GPS control stays distinct
- * from the manually selected city; notification/theme actions are preserved.
+ * Premium home header: brand, then one row: the city/district selector on
+ * the left half; today's weather (a tap opens the forecast) and the local
+ * clock on the right half (owner, 04.12.2026). Theme and alerts live in
+ * the "Diğer" tab. The GPS control stays distinct from the manual choice.
  */
 export const HomeBrandHeader=memo(function HomeBrandHeader({
   place,onOpenLocation,onEnableAutoLocation,locationMode,autoLocationStatus,
@@ -41,7 +45,7 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
   now:Date;
   timezone?:string;
 }){
-  const {colors,setMode}=useAppTheme();
+  const {colors}=useAppTheme();
   const {width:screenWidth}=useWindowDimensions();
   const small=screenWidth<355;
   const dark=colors.isDark;
@@ -75,25 +79,21 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
                 :'Konum alınamadı'
     :place?.stateName??'Konum';
 
-  // One tile for the whole row: location, local time, theme and alerts share
-  // the same height, corner, border and surface, and sit on one baseline.
+  // One tile for the whole row: location, weather and local time share the
+  // same height, corner and border, and sit on one baseline.
   const tile={height:small?54:58,borderRadius:16,borderWidth:1} as const;
   const tileSurface=dark?'rgba(13,47,72,.93)':'rgba(255,255,255,.88)';
-  // Owner (29.11.2026): the gap between the location and the clock is
-  // centred on the screen's middle line, every gap in the row is the same,
-  // and the row's two outer margins are equal (the screen's content
-  // padding). So the location takes exactly half the row minus half a gap,
-  // and the clock fills what the two square actions leave of the other half.
+  // Owner (29.11.2026): the gap after the location is centred on the
+  // screen's middle line, every gap in the row is the same, and the row's
+  // two outer margins are equal (the screen's content padding). So the
+  // location takes exactly half the row minus half a gap; the weather and
+  // the clock share the other half.
   const gap=small?5:7;
   const [rowWidth,setRowWidth]=useState(0);
   const row=rowWidth>0?rowWidth:screenWidth-22;
   const half=(row-gap)/2;
-  let actionWidth=small?42:46;
-  let timeWidth=half-2*actionWidth-2*gap;
-  if(timeWidth<HEADER_MIN_CLOCK){
-    actionWidth=Math.max(38,(half-2*gap-HEADER_MIN_CLOCK)/2);
-    timeWidth=half-2*actionWidth-2*gap;
-  }
+  const timeWidth=Math.max(HEADER_MIN_CLOCK,Math.round((half-gap)*HEADER_CLOCK_SHARE));
+  const weatherWidth=half-gap-timeWidth;
   // Location texts in grey (owner): the place reads quietly beside the clock.
   const placeInk=dark?'#C3D0DA':'#55635D';
   return <View style={{gap:compact?6:7,paddingTop:compact?0:2,marginBottom:2}}>
@@ -187,6 +187,9 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
         </Pressable>
       </View>
 
+      <HomeWeatherTile place={place} width={weatherWidth} height={tile.height}
+        radius={tile.borderRadius} dark={dark} small={small} now={now} timezone={timezone}/>
+
       <View accessible accessibilityLabel={'Yerel saat '+localClock}
         style={{
           ...tile,width:timeWidth,
@@ -208,23 +211,6 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
           color:dark?'#FFF0CC':'#64461F',
         }}>{localClock}</Text>
       </View>
-
-      <Pressable accessibilityRole="button"
-        accessibilityLabel={dark?'Açık temaya geç':'Koyu temaya geç'}
-        onPress={()=>setMode(dark?'light':'dark')}
-        style={{...tile,width:actionWidth,
-          backgroundColor:tileSurface,borderColor:colors.border,
-          alignItems:'center',justifyContent:'center'}}>
-        <Feather name={dark?'sun':'moon'} size={19} color={colors.gold}/>
-      </Pressable>
-      <Pressable accessibilityRole="button"
-        accessibilityLabel="Widget ve bildirim ayarları"
-        onPress={()=>router.push('/companion')}
-        style={{...tile,width:actionWidth,
-          backgroundColor:tileSurface,borderColor:colors.border,
-          alignItems:'center',justifyContent:'center'}}>
-        <Feather name="bell" size={19} color={colors.text}/>
-      </Pressable>
     </View>
   </View>;
 });
