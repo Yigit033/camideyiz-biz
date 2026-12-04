@@ -1,13 +1,13 @@
 import {memo, useEffect, useMemo, useRef, type ComponentProps} from 'react';
-import {StyleSheet,Text,View} from 'react-native';
-import Svg, {Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Stop} from 'react-native-svg';
+import {Image,StyleSheet,Text,View} from 'react-native';
+import Svg, {Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Stop, Text as SvgText, TextPath} from 'react-native-svg';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import Animated, {
-  cancelAnimation, Easing, useAnimatedStyle,
+  cancelAnimation, Easing, FadeIn, FadeOut, LayoutAnimationConfig, useAnimatedStyle,
   useReducedMotion, useSharedValue, withSpring, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import type {PrayerTime,PrayerKey,RestrictionWindow,Urgency} from '@camideyiz/core';
+import type {KerahatCountdownSettings,PrayerTime,PrayerKey,RestrictionWindow,Urgency} from '@camideyiz/core';
 import {
   nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
   kerahatRingWindows,kerahatCountdown,prayerSectorVisualLayout,nearestLiveDialRotation,
@@ -17,8 +17,11 @@ import {usePrayerPalette} from './prayerPaletteStore';
 import {type ColorTokens} from '@/theme/tokens';
 import {DialLighting} from './DialLighting';
 import {
-  centerMedallionLayout,CENTER_ROWS,MEDALLION_RINGS,MEDALLION_VIEWBOX,MINARET_VIEWBOX,
+  centerDateFontSize,centerMedallionLayout,CENTER_ROWS,MEDALLION_RINGS,MEDALLION_VIEWBOX,MINARET_VIEWBOX,
 } from './centerMedallionLayout';
+
+/** The camideyiz logo crowns the medallion while a kerahet window lasts. */
+const HOME_LOGO=require('../../../assets/home-logo.png') as number;
 import {
   MINARET_DETAIL,MINARET_FILLS,MINARET_PALETTE,MINARET_SHAPES,MINARET_STOPS,MINARET_STROKE,
 } from './ottomanMinaret';
@@ -234,12 +237,16 @@ type Props = {
   locationName?: string;
   previousYatsiTime?:string|null;
   nextImsakTime?:string|null;
+  /** "25 Cemaziyelahir 1448 | 4 Aralık 2026 Cuma", along the medallion's top. */
+  dateLine?:string|null;
+  /** The person's kerahet countdown choices (Kerahet Vakitleri settings). */
+  kerahatCountdownSettings?:KerahatCountdownSettings;
 };
 export function PrayerWheel({
   times, selectedIndex, focusRequest, size,
   colors, countdown, isManualSelection, nowSeconds,
   urgency, nextKey, restriction, indicativeWindows,
-  preview=false, locationName, previousYatsiTime, nextImsakTime,
+  preview=false, locationName, previousYatsiTime, nextImsakTime, dateLine, kerahatCountdownSettings,
 }: Props) {
   const palette=usePrayerPalette();
   // Placeholders must NEVER be parsed as real clock times or used to calculate phases.
@@ -324,10 +331,16 @@ export function PrayerWheel({
   // Owner (03.12.2026): under the live countdown the dial counts down to the
   // kerahet window's end while it lasts, and to its start in the ring's
   // 20-minute notice before it. Exploring a prayer hides the line.
-  const kerahet=preview||isManualSelection?null:kerahatCountdown(indicativeWindows,nowSeconds);
-  const showKerahet=kerahet!==null;
-  const layout=centerMedallionLayout(size,showKerahet);
+  const kerahet=preview||isManualSelection?null
+    :kerahatCountdown(indicativeWindows,nowSeconds,kerahatCountdownSettings);
+  const layout=centerMedallionLayout(size,kerahet?kerahet.clock?2:1:0);
   const unit=layout.unit;
+  // Owner (04.12.2026): while a kerahet window lasts the logo crowns the
+  // medallion in the minaret's place.
+  const crownLogo=!preview&&kerahatActive;
+  const dateFont=dateLine?centerDateFontSize(layout,dateLine):0;
+  const dateInk=colors.isDark?'#F4D392':'#91652D';
+  const kerahetInk=kerahet?KERAHET_LABEL_COLOR[kerahet.state][colors.isDark?'dark':'light']:'';
   const kerahatArcs=ringWindows.flatMap(window=>{
     const from=clockSecondsToVisualAngle(window.startSeconds,times,sectors);
     const to=clockSecondsToVisualAngle(window.endSeconds,times,sectors);
@@ -478,62 +491,87 @@ export function PrayerWheel({
             fill={colors.gold} opacity={colors.isDark?.44:.42}/>;
         })}
       </Svg>
-      {/* Stationary centre (outside the rotating dial). The minaret crowns
-          the medallion, anchored one breath under the top gold dot ring.
-          Below it, one equal gap apart: ornament, "<vakit>a Kalan",
-          countdown, [Kerahet], ornament, location. Every size scales with
-          the dial and texts do not font-scale, so it all stays inside the
-          ring (see centerMedallionLayout). */}
-      <View style={[styles.minaret,{
-        left:layout.minaret.left,top:layout.minaret.top,
-      }]}>
-        <OttomanMinaret width={layout.minaret.width} height={layout.minaret.height}
-          dark={colors.isDark} cutout={colors.isDark?'#08253C':'#FEF7EA'}/>
+      {/* Stationary centre (outside the rotating dial), laid out by
+          centerMedallionLayout: the dates on their arc, the crown, the title
+          and countdown fixed on the centre line, then an ornament or the
+          kerahet lines, then the location. Every size scales with the dial;
+          texts do not font-scale, so all of it stays inside the ring. */}
+      {dateLine?<Svg pointerEvents="none" style={StyleSheet.absoluteFill}
+        width={layout.medallion} height={layout.medallion}>
+        <Defs>
+          <Path id="centerDateArc" d={'M '+(layout.centre-layout.dateArc.radius)+' '+layout.centre+
+            ' A '+layout.dateArc.radius+' '+layout.dateArc.radius+' 0 0 1 '+
+            (layout.centre+layout.dateArc.radius)+' '+layout.centre}/>
+        </Defs>
+        <SvgText fill={dateInk} fontSize={dateFont} fontFamily="serif" fontWeight="700"
+          letterSpacing={.25*unit} textAnchor="middle">
+          <TextPath href="#centerDateArc" startOffset="50%">{dateLine}</TextPath>
+        </SvgText>
+      </Svg>:null}
+      <LayoutAnimationConfig skipEntering>
+        {crownLogo
+          ?<Animated.View key="crown-logo" entering={FadeIn.duration(450)} exiting={FadeOut.duration(300)}
+            style={[styles.crown,{left:layout.logo.left,top:layout.logo.top}]}>
+            <Image source={HOME_LOGO} resizeMode="contain" accessibilityIgnoresInvertColors
+              style={{width:layout.logo.width,height:layout.logo.height}}/>
+          </Animated.View>
+          :<Animated.View key="crown-minaret" entering={FadeIn.duration(450)} exiting={FadeOut.duration(300)}
+            style={[styles.crown,{left:layout.minaret.left,top:layout.minaret.top}]}>
+            <OttomanMinaret width={layout.minaret.width} height={layout.minaret.height}
+              dark={colors.isDark} cutout={colors.isDark?'#08253C':'#FEF7EA'}/>
+          </Animated.View>}
+      </LayoutAnimationConfig>
+      <View style={[styles.row,{left:layout.stack.left,width:layout.stack.width,
+        top:layout.title.top,height:layout.title.height}]}>
+        <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit
+          style={[styles.prayerName,{
+            // Owner (29.11.2026): "… kalan" in the countdown's blue.
+            color:preview||isManualSelection?colors.text:colors.emerald,
+            fontSize:18*unit,lineHeight:CENTER_ROWS.title*unit}]}>
+          {preview?'Takvim Bekleniyor'
+            :isManualSelection?(selected?.label??'Vakit')
+              :PRAYER_COUNTDOWN_LABELS[nextKey]}
+        </Text>
       </View>
-      <View style={[styles.center,{
-        left:layout.stack.left,top:layout.stack.top,
-        width:layout.stack.width,gap:layout.stack.gap,
-      }]}>
+      <View style={[styles.row,{left:layout.stack.left,width:layout.stack.width,
+        top:layout.countdown.top,height:layout.countdown.height}]}>
+        <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit
+          style={[styles.countdown,{color:colors.emerald,
+            fontSize:32*unit,lineHeight:CENTER_ROWS.countdown*unit}]}>
+          {preview?'--:--':isManualSelection?selected?.time??'--:--':countdown}
+        </Text>
+      </View>
+      {layout.ornament?<View style={[styles.row,{left:layout.stack.left,width:layout.stack.width,
+        top:layout.ornament.top,height:layout.ornament.height}]}>
         <CenterOrnament unit={unit} color={colors.gold}/>
-        <View style={{alignItems:'center',alignSelf:'stretch'}}>
-          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit
-            style={[styles.prayerName,{
-              // Owner (29.11.2026): "… Kalan" in the countdown's blue.
-              color:preview||isManualSelection?colors.text:colors.emerald,
-              fontSize:18*unit,lineHeight:CENTER_ROWS.title*unit}]}>
-            {preview?'Takvim Bekleniyor'
-              :isManualSelection?(selected?.label??'Vakit')
-                :PRAYER_COUNTDOWN_LABELS[nextKey]}
-          </Text>
-          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit
-            style={[styles.countdown,{color:colors.emerald,
-              fontSize:32*unit,lineHeight:CENTER_ROWS.countdown*unit,
-              marginTop:CENTER_ROWS.countdownGap*unit}]}>
-            {preview?'--:--':isManualSelection?selected?.time??'--:--':countdown}
-          </Text>
-          {kerahet?<Text allowFontScaling={false} numberOfLines={1}
-            adjustsFontSizeToFit minimumFontScale={.8}
-            accessibilityLabel={kerahet.clock?kerahet.label+' '+kerahet.clock:kerahet.label}
-            style={[styles.kerahet,{
-              color:KERAHET_LABEL_COLOR[kerahet.state][colors.isDark?'dark':'light'],
-              fontSize:12.5*unit,lineHeight:CENTER_ROWS.kerahet*unit,
-              maxWidth:layout.kerahetMaxWidth,
-            }]}>{kerahet.clock?<>{kerahet.label+' '}<Text style={styles.kerahetClock}>{kerahet.clock}</Text></>
-              :kerahet.label}</Text>:null}
-        </View>
-        <CenterOrnament unit={unit} color={colors.gold}/>
-        {/* As wide as the inner gold ring allows at the row's lowest edge. */}
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',
-          gap:4*unit,height:CENTER_ROWS.location*unit,maxWidth:layout.locationMaxWidth}}>
-          <MaterialCommunityIcons name="map-marker-outline"
-            size={13*unit} color={colors.gold}/>
+      </View>:null}
+      {kerahet&&layout.kerahet?<View accessible
+        accessibilityLabel={kerahet.clock?kerahet.label+' '+kerahet.clock:kerahet.label}
+        style={[styles.row,{left:(layout.medallion-layout.kerahet.maxWidth)/2,width:layout.kerahet.maxWidth,
+          top:layout.kerahet.top,height:layout.kerahet.rows.reduce((a,b)=>a+b,0),justifyContent:'flex-start'}]}>
+        {kerahet.clock?<>
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
+            style={[styles.kerahet,{color:kerahetInk,fontSize:10.5*unit,
+              lineHeight:CENTER_ROWS.kerahetLabel*unit}]}>{kerahet.label}</Text>
           <Text allowFontScaling={false} numberOfLines={1}
-            adjustsFontSizeToFit minimumFontScale={.6}
-            style={[styles.caption,{color:colors.muted,flexShrink:1,
-              fontSize:12*unit,lineHeight:CENTER_ROWS.location*unit}]}>
-            {preview?'Konum takvimi bekleniyor':locationName??'İlçe seçilmedi'}
-          </Text>
-        </View>
+            style={[styles.kerahet,styles.kerahetClock,{color:kerahetInk,fontSize:13*unit,
+              lineHeight:CENTER_ROWS.kerahetClock*unit}]}>{kerahet.clock}</Text>
+        </>:<Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
+          style={[styles.kerahet,{color:kerahetInk,fontSize:12.5*unit,
+            lineHeight:CENTER_ROWS.kerahetLine*unit}]}>{kerahet.label}</Text>}
+      </View>:null}
+      {/* As wide as the inner gold ring allows at the row's lowest edge. */}
+      <View style={[styles.row,{flexDirection:'row',gap:4*unit,
+        left:(layout.medallion-layout.location.maxWidth)/2,width:layout.location.maxWidth,
+        top:layout.location.top,height:layout.location.height}]}>
+        <MaterialCommunityIcons name="map-marker-outline"
+          size={13*unit} color={colors.gold}/>
+        <Text allowFontScaling={false} numberOfLines={1}
+          adjustsFontSizeToFit minimumFontScale={.6}
+          style={[styles.caption,{color:colors.muted,flexShrink:1,
+            fontSize:12*unit,lineHeight:CENTER_ROWS.location*unit}]}>
+          {preview?'Konum takvimi bekleniyor':locationName??'İlçe seçilmedi'}
+        </Text>
       </View>
     </View>
     {/* Owner (29.11.2026): the inner kerahet marks moved from the band, where
@@ -562,8 +600,8 @@ const styles=StyleSheet.create({
   sectorStartClock:{position:'absolute',alignItems:'center',justifyContent:'center',
     borderWidth:.8},
   badgeLine:{textAlign:'center',includeFontPadding:false,textAlignVertical:'center'},
-  minaret:{position:'absolute'},
-  center:{position:'absolute',alignItems:'center'},
+  crown:{position:'absolute'},
+  row:{position:'absolute',alignItems:'center',justifyContent:'center'},
   prayerName:{fontFamily:'serif',fontWeight:'800',textAlign:'center',
     includeFontPadding:false,textAlignVertical:'center'},
   countdown:{fontWeight:'800',fontFamily:'serif',fontVariant:['tabular-nums'],letterSpacing:-.8,

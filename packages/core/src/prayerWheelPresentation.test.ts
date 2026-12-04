@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DEMO_SCHEDULE} from './prayer.ts';
 import {indicativeKerahatWindows} from './timeline.ts';
+import {DEFAULT_KERAHAT_COUNTDOWN} from './kerahat.ts';
 import {
   prayerSectorLabelAngle,prayerSectorVisualLayout,prayerDialBadge,prayerBadgeInk,currentPrayerArc,
   prayerSectorIconRadius,prayerDialBadgeInk,prayerDialBadgeReach,
@@ -282,47 +283,61 @@ test('all six exact prayer-colour clock badges meet WCAG small-caption contrast'
   assert.throws(()=>prayerBadgeForeground('orange'),RangeError);
 });
 
-test('the dial counts down to the start and the end of a kerahet window',()=>{
-  const [sunrise,zenith]=windows;
-  // Outside the 20-minute notice: no line.
-  assert.equal(kerahatCountdown(windows,sunrise.startSeconds-20*60-1),null);
-  assert.deepEqual(kerahatCountdown(windows,sunrise.startSeconds-20*60),
-    {state:'approaching',kind:'sunrise',label:'Kerahetin girmesine',clock:'20:00',seconds:1200});
-  assert.deepEqual(kerahatCountdown(windows,sunrise.startSeconds-1),
-    {state:'approaching',kind:'sunrise',label:'Kerahetin girmesine',clock:'00:01',seconds:1});
-  // From the first second of the window: the time until it ends.
+test('morning: from sunrise, "Kerahetin çıkmasına" counts down to the end of the window',()=>{
+  const [sunrise]=windows;
+  // No notice before it: "Güneşe kalan" already counts to sunrise.
+  assert.equal(kerahatCountdown(windows,sunrise.startSeconds-1),null);
   const length=sunrise.endSeconds-sunrise.startSeconds;
-  const opening=kerahatCountdown(windows,sunrise.startSeconds);
-  assert.equal(opening?.state,'active');
-  assert.equal(opening?.label,'Kerahetin çıkmasına');
-  assert.equal(opening?.seconds,length);
+  assert.equal(length,45*60,'45 minutes by default');
+  assert.deepEqual(kerahatCountdown(windows,sunrise.startSeconds),
+    {state:'active',kind:'sunrise',label:'Kerahetin çıkmasına',clock:'45:00',seconds:length});
   assert.deepEqual(kerahatCountdown(windows,sunrise.endSeconds-(15*60+27)),
     {state:'active',kind:'sunrise',label:'Kerahetin çıkmasına',clock:'15:27',seconds:927});
-  assert.equal(kerahatCountdown(windows,sunrise.endSeconds-1)?.clock,'00:01');
-  assert.equal(kerahatCountdown(windows,sunrise.endSeconds),null);
-  // Fractions of a second round up; the next window counts on its own.
-  assert.equal(kerahatCountdown(windows,sunrise.endSeconds-0.4)?.clock,'00:01');
-  assert.equal(kerahatCountdown(windows,zenith.startSeconds-125)?.clock,'02:05');
-  assert.equal(kerahatCountdown([],sec(12,40)),null);
+  assert.equal(kerahatCountdown(windows,sunrise.endSeconds-.4)?.clock,'00:01','seconds round up');
+  assert.equal(kerahatCountdown(windows,sunrise.endSeconds),null,'gone when the window ends');
+  // Turned off: the window still reads "Kerahet vakti", on one line.
+  assert.deepEqual(kerahatCountdown(windows,sunrise.startSeconds+60,{...DEFAULT_KERAHAT_COUNTDOWN,sunrise:false}),
+    {state:'active',kind:'sunrise',label:KERAHAT_ACTIVE_LABEL,clock:null,seconds:length-60});
   // An hour or more reads H:MM:SS.
   const long=[{...sunrise,startSeconds:sec(7,0),endSeconds:sec(8,5)}];
   assert.equal(kerahatCountdown(long,sec(7,0))?.clock,'1:05:00');
+  assert.equal(kerahatCountdown([],sec(12,40)),null);
 });
 
-test('the kerahet windows that end as a prayer begins read only "Kerahet Vakti"',()=>{
-  // Owner (04.12.2026): before Öğle and before Akşam the window ends when
-  // the prayer begins, so a countdown would repeat the "… kalan" clock.
-  for(const window of windows.filter(entry=>entry.kind!=='sunrise')){
+test('before Öğle and Akşam: "Kerahete kalan" from 30 and 60 minutes before, then "Kerahet vakti"',()=>{
+  const zenith=windows.find(window=>window.kind==='zenith')!;
+  const sunset=windows.find(window=>window.kind==='sunset')!;
+  assert.deepEqual({...DEFAULT_KERAHAT_COUNTDOWN},{sunrise:true,zenith:true,zenithLead:30,sunset:true,sunsetLead:60});
+  // Öğle: 30 minutes before, not a second earlier.
+  assert.equal(kerahatCountdown(windows,zenith.startSeconds-30*60-1),null);
+  assert.deepEqual(kerahatCountdown(windows,zenith.startSeconds-30*60),
+    {state:'approaching',kind:'zenith',label:'Kerahete kalan',clock:'30:00',seconds:1800});
+  assert.equal(kerahatCountdown(windows,zenith.startSeconds-125)?.clock,'02:05');
+  // İkindi (the window before Akşam): 60 minutes before.
+  assert.equal(kerahatCountdown(windows,sunset.startSeconds-60*60-1),null);
+  assert.deepEqual(kerahatCountdown(windows,sunset.startSeconds-60*60),
+    {state:'approaching',kind:'sunset',label:'Kerahete kalan',clock:'1:00:00',seconds:3600});
+  assert.equal(kerahatCountdown(windows,sunset.startSeconds-59*60-59)?.clock,'59:59');
+  // While they last: one line, no clock (it would repeat the "… kalan" one).
+  for(const window of [zenith,sunset]){
     const mid=(window.startSeconds+window.endSeconds)/2;
     assert.deepEqual(kerahatCountdown(windows,mid),{state:'active',kind:window.kind,
       label:KERAHAT_ACTIVE_LABEL,clock:null,seconds:Math.ceil(window.endSeconds-mid)});
-    assert.equal(KERAHAT_ACTIVE_LABEL,'Kerahet Vakti');
-    // Its 20-minute notice still counts down: the prayer is further off.
-    const notice=kerahatCountdown(windows,window.startSeconds-300);
-    assert.equal(notice?.label,'Kerahetin girmesine');
-    assert.equal(notice?.clock,'05:00');
+    assert.equal(kerahatCountdown(windows,window.endSeconds),null,'gone when it ends');
   }
-  assert.equal(windows.filter(entry=>entry.kind!=='sunrise').length,2);
+  assert.equal(KERAHAT_ACTIVE_LABEL,'Kerahet vakti');
+  // The person's own leads (20 and 40) and switches.
+  const mine={...DEFAULT_KERAHAT_COUNTDOWN,zenithLead:20,sunsetLead:40};
+  assert.equal(kerahatCountdown(windows,zenith.startSeconds-21*60,mine),null);
+  assert.equal(kerahatCountdown(windows,zenith.startSeconds-20*60,mine)?.clock,'20:00');
+  assert.equal(kerahatCountdown(windows,sunset.startSeconds-41*60,mine),null);
+  assert.equal(kerahatCountdown(windows,sunset.startSeconds-40*60,mine)?.clock,'40:00');
+  const off={...DEFAULT_KERAHAT_COUNTDOWN,zenith:false,sunset:false};
+  assert.equal(kerahatCountdown(windows,zenith.startSeconds-60,off),null);
+  assert.equal(kerahatCountdown(windows,sunset.startSeconds-60,off),null);
+  assert.equal(kerahatCountdown(windows,(zenith.startSeconds+zenith.endSeconds)/2,off)?.label,'Kerahet vakti',
+    'the window itself is still named');
+  assert.throws(()=>kerahatCountdown(windows,86400));
 });
 
 test('the dial badges keep clear of the inner rim and the kerahet track',()=>{

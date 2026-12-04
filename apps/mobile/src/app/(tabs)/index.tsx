@@ -32,9 +32,7 @@ const ICONS={
   yatsi:'weather-night',
 } as const;
 
-/** Identical space on both sides of the Hijri | Gregorian rule. */
-const DATE_RULE_GAP=9;
-// The date row re-renders with every one-second tick. Building Intl formatters
+// The dial's date line re-renders with every one-second tick. Building Intl formatters
 // is expensive on Hermes, so each is built once and only format() runs per tick.
 let hijriFormat:Intl.DateTimeFormat|null|undefined;
 function formatHijri(now:Date){
@@ -58,26 +56,12 @@ function formatGregorian(now:Date,timezone:string){
   }
   return format.format(now);
 }
-function DateDivider({now,timezone,hijriDate}:{
-  now:Date;timezone:string;hijriDate:string|null;
-}){
-  const {colors}=useAppTheme();
+/** Owner (04.12.2026): the day's two dates no longer sit in a row above
+ * the dial; they run along the medallion's top, above the minaret or logo. */
+function centerDateLine(now:Date,timezone:string,hijriDate:string|null):string{
   const date=formatGregorian(now,timezone);
   const hijri=hijriDate??formatHijri(now);
-  // Owner (29.11.2026): both dates in the widgets' gold, bold.
-  const dateInk=colors.isDark?'#F4D392':'#91652D';
-  // Equal flexible halves keep the vertical rule at the actual screen centre.
-  // Each date hugs the rule (Hijri right-aligned, Gregorian left-aligned), so
-  // both text-to-rule gaps are exactly the rule's equal side margins.
-  return <View style={styles.dateSection}
-    accessible accessibilityLabel={hijri?hijri+'; '+date:date}>
-    {hijri?<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.67}
-      style={[styles.dateText,styles.dateHijri,{color:dateInk}]}>{hijri}</Text>:null}
-    {hijri?<View pointerEvents="none"
-      style={[styles.dateRule,{backgroundColor:colors.gold}]}/>:null}
-    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.67}
-      style={[styles.dateText,hijri?styles.dateGregorian:null,{color:dateInk}]}>{date}</Text>
-  </View>;
+  return hijri?hijri+' | '+date:date;
 }
 /** A card is coloured only for the current published prayer period.
  * Temporary manual wheel exploration gets a subtle outline, not a false
@@ -294,10 +278,11 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
         locationMode={official.locationMode}
         autoLocationStatus={official.autoLocationStatus}
         onEnableAutoLocation={official.enableAutoLocation}/>
-      <DateDivider now={now} timezone={SCHEDULE.timezone} hijriDate={official.days?.today.hijriDate??null}/>
       <View style={styles.wheelStage}>
         <View style={[styles.halo,{backgroundColor:dark?'rgba(32,182,235,.08)':'rgba(203,168,100,.12)'}]}/>
         <PrayerWheel
+          dateLine={centerDateLine(now,SCHEDULE.timezone,official.days?.today.hijriDate??null)}
+          kerahatCountdownSettings={kerahatSettings.countdown}
           times={SCHEDULE.times} selectedIndex={selectedIndex}
           focusRequest={focusRequest}
           nowSeconds={previewSeconds} colors={colors}
@@ -441,7 +426,6 @@ function CalendarLoadingHome({official,now}:{
         locationMode={official.locationMode}
         autoLocationStatus={official.autoLocationStatus}
         onEnableAutoLocation={official.enableAutoLocation}/>
-      <DateDivider now={now} timezone="Europe/Istanbul" hijriDate={null}/>
       <View style={{flexDirection:'row',alignItems:'center',
         alignSelf:'center',gap:8,minHeight:35,
         paddingHorizontal:10,paddingVertical:6,borderRadius:13,
@@ -470,6 +454,7 @@ function CalendarLoadingHome({official,now}:{
       <View style={styles.wheelStage}>
         <View style={[styles.halo,{backgroundColor:dark?'rgba(32,182,235,.08)':'rgba(203,168,100,.12)'}]}/>
         <PrayerWheel preview times={NO_DATA_TIMES}
+          dateLine={centerDateLine(now,'Europe/Istanbul',null)}
           selectedIndex={selectedIndex} focusRequest={focusRequest}
           nowSeconds={0} colors={colors}
           size={Math.min(width-10,366)} countdown=""
@@ -549,12 +534,7 @@ export default function HomeScreen(){
 }
 const styles=StyleSheet.create({
   content:{paddingHorizontal:11,paddingBottom:14,gap:8},
-  dateSection:{alignItems:'center',justifyContent:'center',alignSelf:'stretch',flexDirection:'row',paddingHorizontal:4,marginTop:1,minHeight:24},
   dateLine:{width:27,height:1,opacity:.65},
-  dateText:{fontFamily:'serif',fontSize:12.6,fontWeight:'700',flex:1,minWidth:0,lineHeight:21,textAlign:'center'},
-  dateHijri:{textAlign:'right'},
-  dateGregorian:{textAlign:'left'},
-  dateRule:{width:1,height:18,marginHorizontal:DATE_RULE_GAP,opacity:.85},
   // With the content gap this leaves 12pt between the dial and the prayer cards.
   wheelStage:{alignItems:'center',justifyContent:'center',position:'relative',marginTop:-2,marginBottom:4},
   halo:{position:'absolute',height:235,width:235,borderRadius:118},

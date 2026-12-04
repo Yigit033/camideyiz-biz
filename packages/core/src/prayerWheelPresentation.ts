@@ -1,3 +1,4 @@
+import {DEFAULT_KERAHAT_COUNTDOWN,type KerahatCountdownSettings} from './kerahat.ts';
 import type {RestrictionWindow} from './timeline.ts';
 import {timeToMinutes,type PrayerTime} from './prayer.ts';
 import {clockSecondsToVisualAngle} from './visualDial.ts';
@@ -250,48 +251,52 @@ export function kerahatRingWindows(
 }
 
 /**
- * The dial centre's kerahet line (owner, 03.12.2026): the start and end of
- * every kerahet window are known, so the dial counts down to them. While a
- * window lasts: the time until it ends; within the ring's 20-minute notice
- * before one (KERAHAT_APPROACH_SECONDS): the time until it starts. Seconds
- * round up, so the line never shows 00:00 while the state still holds.
- *
- * Owner (04.12.2026): the windows before Öğle and before Akşam end exactly
- * when that prayer begins, so their countdown would repeat the "… kalan"
- * clock right above it; while one of them lasts the line reads only
- * "Kerahet Vakti". The sunrise window ends well before Öğle and keeps its
- * own countdown.
+ * The dial centre's kerahet lines (owner, 04.12.2026):
+ * - From the sun's rising, while the morning window lasts, two lines:
+ *   "Kerahetin çıkmasına" over the time left until it ends.
+ * - Before the windows before Öğle and before Akşam (30 and 60 minutes by
+ *   default, the person's own lead otherwise), two lines: "Kerahete kalan"
+ *   over the time left until it begins.
+ * - While any window lasts without a countdown (those two always, the
+ *   morning one when its countdown is off), one line: "Kerahet vakti".
+ * Each countdown can be turned off. Seconds round up, so a countdown never
+ * shows 00:00 while its state still holds.
  */
-export const KERAHAT_ACTIVE_LABEL='Kerahet Vakti';
+export const KERAHAT_ACTIVE_LABEL='Kerahet vakti';
+export const KERAHAT_ENDS_LABEL='Kerahetin çıkmasına';
+export const KERAHAT_STARTS_LABEL='Kerahete kalan';
 export type KerahatCountdown={
   state:'active'|'approaching';
   kind:RestrictionWindow['kind'];
-  /** "Kerahetin çıkmasına", "Kerahetin girmesine" or "Kerahet Vakti". */
   label:string;
-  /** MM:SS, or H:MM:SS from an hour on; null where it would repeat the
-   * next prayer's countdown. */
+  /** MM:SS, or H:MM:SS from an hour on; null for the one-line "Kerahet vakti". */
   clock:string|null;
   seconds:number;
 };
 export function kerahatCountdown(
   windows:readonly RestrictionWindow[],
   secondsOfDay:number,
-  approachSeconds=KERAHAT_APPROACH_SECONDS,
+  countdown:KerahatCountdownSettings=DEFAULT_KERAHAT_COUNTDOWN,
 ):KerahatCountdown|null{
-  const ring=kerahatRingWindows(windows,secondsOfDay,approachSeconds);
-  const active=ring.find(window=>window.state==='active');
-  const next=active?null:ring.filter(window=>window.state==='approaching')
+  if(!Number.isFinite(secondsOfDay)||secondsOfDay<0||secondsOfDay>=86400)
+    throw new RangeError('Invalid local time');
+  const active=windows.find(window=>secondsOfDay>=window.startSeconds&&secondsOfDay<window.endSeconds);
+  if(active){
+    const seconds=Math.max(1,Math.ceil(active.endSeconds-secondsOfDay));
+    return active.kind==='sunrise'&&countdown.sunrise
+      ?{state:'active',kind:active.kind,label:KERAHAT_ENDS_LABEL,clock:countdownClock(seconds),seconds}
+      :{state:'active',kind:active.kind,label:KERAHAT_ACTIVE_LABEL,clock:null,seconds};
+  }
+  // The morning window begins with the sun: "Güneşe kalan" already counts.
+  const lead=(window:RestrictionWindow)=>window.kind==='zenith'
+    ?countdown.zenith?countdown.zenithLead*60:0
+    :window.kind==='sunset'?countdown.sunset?countdown.sunsetLead*60:0:0;
+  const next=windows
+    .filter(window=>window.startSeconds>secondsOfDay&&window.startSeconds-secondsOfDay<=lead(window))
     .sort((a,b)=>a.startSeconds-b.startSeconds)[0];
-  const window=active??next;
-  if(!window)return null;
-  const seconds=Math.max(1,Math.ceil((active?window.endSeconds:window.startSeconds)-secondsOfDay));
-  if(active&&window.kind!=='sunrise')
-    return {state:'active',kind:window.kind,label:KERAHAT_ACTIVE_LABEL,clock:null,seconds};
-  return {
-    state:active?'active':'approaching',kind:window.kind,
-    label:active?'Kerahetin çıkmasına':'Kerahetin girmesine',
-    clock:countdownClock(seconds),seconds,
-  };
+  if(!next)return null;
+  const seconds=Math.max(1,Math.ceil(next.startSeconds-secondsOfDay));
+  return {state:'approaching',kind:next.kind,label:KERAHAT_STARTS_LABEL,clock:countdownClock(seconds),seconds};
 }
 function countdownClock(total:number):string{
   const two=(value:number)=>String(value).padStart(2,'0');

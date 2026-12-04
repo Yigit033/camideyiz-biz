@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DEMO_SCHEDULE} from './prayer.ts';
 import {DEFAULT_KERAHAT_SETTINGS,getKerahatView,validateKerahatSettings,
+  DEFAULT_KERAHAT_COUNTDOWN,KERAHAT_LEAD_RANGE,
   formatWindowClock,KERAHAT_SOURCE_URL,migrateLegacyKerahatSettings} from './kerahat.ts';
 
 const istanbul={...DEMO_SCHEDULE,isDemo:false,dateISO:'2026-11-14',
@@ -84,16 +85,18 @@ test('new profiles offer one adjustable visual profile, not a standard preset',(
 
 test('legacy 45/10/45 untouched-factory profile migrates, personal adjustments remain',()=>{
   const old={mode:'custom' as const,sunriseMinutes:45,preNoonMinutes:10,preSunsetMinutes:45};
+  // Old preferences carry no countdown settings: they get the defaults.
+  const countdown={...DEFAULT_KERAHAT_COUNTDOWN};
   assert.deepEqual(migrateLegacyKerahatSettings(old),
-    {...old,preNoonMinutes:30});
+    {...old,preNoonMinutes:30,countdown});
   assert.deepEqual(migrateLegacyKerahatSettings({...old,mode:'hidden'}),
-    {...old,mode:'hidden',preNoonMinutes:30},
+    {...old,mode:'hidden',preNoonMinutes:30,countdown},
     'hidden preference is preserved, only its former factory offset changes');
   const personal={...old,sunriseMinutes:50,preNoonMinutes:10};
-  assert.deepEqual(migrateLegacyKerahatSettings(personal),personal,
+  assert.deepEqual(migrateLegacyKerahatSettings(personal),{...personal,countdown},
     'intentionally different old user settings must not be reset');
   assert.deepEqual(migrateLegacyKerahatSettings({...old,preNoonMinutes:15}),
-    {...old,preNoonMinutes:15});
+    {...old,preNoonMinutes:15,countdown});
   assert.throws(()=>migrateLegacyKerahatSettings({...old,preNoonMinutes:100}));
 });
 
@@ -111,4 +114,16 @@ test('custom noon 30-minute interval changes active status at exact boundaries',
   assert.equal(formatWindowClock(tenMin.windows[1].startSeconds),'12:43');
   assert.match(v.windows[1].description,/30 dakikalık/);
   assert.match(tenMin.windows[1].description,/10 dakikalık/);
+});
+
+test('the centre countdowns: each can be turned off, leads in 5-minute steps',()=>{
+  const base={mode:'custom',sunriseMinutes:45,preNoonMinutes:30,preSunsetMinutes:45};
+  assert.deepEqual(validateKerahatSettings(base).countdown,{...DEFAULT_KERAHAT_COUNTDOWN});
+  assert.deepEqual(DEFAULT_KERAHAT_SETTINGS.countdown,DEFAULT_KERAHAT_COUNTDOWN);
+  const mine={sunrise:false,zenith:true,zenithLead:20,sunset:true,sunsetLead:40};
+  assert.deepEqual(validateKerahatSettings({...base,countdown:mine}).countdown,mine);
+  for(const bad of [null,[],{...mine,sunrise:'yes'},{...mine,zenithLead:22},{...mine,zenithLead:0},
+    {...mine,sunsetLead:95},{...mine,sunsetLead:30.5}])
+    assert.throws(()=>validateKerahatSettings({...base,countdown:bad}));
+  assert.deepEqual({...KERAHAT_LEAD_RANGE},{min:5,max:90,step:5});
 });
