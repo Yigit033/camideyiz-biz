@@ -4,13 +4,13 @@ import {
 } from 'react-native';
 import Svg,{Defs,LinearGradient,Stop,Rect,Path,Circle} from 'react-native-svg';
 import type {GalleryDraft,GalleryFont,GalleryTextTone} from '@camideyiz/core';
-import {galleryTextRelativeTop,galleryTextFitScale,galleryPhotoFraming} from '@camideyiz/core';
+import {galleryTextTop,galleryTextFitScale,galleryPhotoFraming} from '@camideyiz/core';
 import type {GallerySlot} from './galleryCatalog';
 
-const TONES:Record<GalleryTextTone,string>={
+export const GALLERY_TONES:Record<GalleryTextTone,string>={
   ivory:'#FFF7E9',white:'#FFFFFF',gold:'#F7D99B',dark:'#152C29',
 };
-const FONTS:Record<GalleryFont,string>=Platform.select({
+export const GALLERY_FONTS:Record<GalleryFont,string>=Platform.select({
   android:{serif:'serif',modern:'sans-serif',handwriting:'cursive',
     condensed:'sans-serif-condensed'},
   ios:{serif:'Georgia',modern:'AvenirNext-DemiBold',
@@ -22,7 +22,29 @@ const FONTS:Record<GalleryFont,string>=Platform.select({
 type Props={
   width:number;slot:GallerySlot;source:ImageSourcePropType|null;
   draft:GalleryDraft;onImageLoaded?:(loaded:boolean)=>void;
+  /** While the text is being typed in the editor's own field. */
+  hideText?:boolean;
 };
+
+/** The caption's look on a canvas of this width: the editor's typing field
+ * uses the very same, so what is typed is what is shared. */
+export function galleryTextStyle(draft:Pick<GalleryDraft,'font'|'tone'|'textSize'|'text'>,width:number){
+  const scale=width/360;
+  const fontSize=(draft.font==='condensed'?36:34)*scale*
+    (draft.textSize==='small'?.8:draft.textSize==='large'?1.2:1)*
+    galleryTextFitScale(draft.text);
+  return {
+    fontFamily:GALLERY_FONTS[draft.font],fontSize,
+    lineHeight:fontSize*(draft.font==='handwriting'?1.36:1.2),
+    color:GALLERY_TONES[draft.tone],
+    fontWeight:(draft.font==='handwriting'?'500':'800') as '500'|'800',
+    textShadowColor:draft.tone==='dark'?'rgba(255,255,255,.72)':'rgba(0,0,0,.8)',
+    textShadowOffset:{width:0,height:2*scale},
+    textShadowRadius:5*scale,
+    textAlign:'center' as const,
+    includeFontPadding:false,
+  };
+}
 
 /** The very same full-resolution native scene is used for both preview
  * and PNG capture. Fit mode is the safe default: no photograph is blown up or
@@ -31,28 +53,14 @@ type Props={
  * against a subdued background. Cover uses full-bleed cropping only on request.
  */
 export const GalleryCanvas=forwardRef<ComponentRef<typeof View>,Props>(function GalleryCanvas({
-  width,slot,source,draft,onImageLoaded,
+  width,slot,source,draft,onImageLoaded,hideText=false,
 },ref){
   const height=Math.round(width*(draft.format==='story'?16/9:5/4));
   const scale=width/360;
-  const y=galleryTextRelativeTop(draft.position);
+  const y=galleryTextTop(draft);
   const framing=galleryPhotoFraming(draft.photoFit);
-  const textStyle=useMemo(()=>{
-    const fontSize=(draft.font==='condensed'?36:34)*scale*
-      (draft.textSize==='small'?.8:draft.textSize==='large'?1.2:1)*
-      galleryTextFitScale(draft.text);
-    return {
-      fontFamily:FONTS[draft.font],fontSize,
-      lineHeight:fontSize*(draft.font==='handwriting'?1.36:1.2),
-      color:TONES[draft.tone],
-      fontWeight:(draft.font==='handwriting'?'500':'800') as '500'|'800',
-      textShadowColor:draft.tone==='dark'?'rgba(255,255,255,.72)':'rgba(0,0,0,.8)',
-      textShadowOffset:{width:0,height:2*scale},
-      textShadowRadius:5*scale,
-      textAlign:'center' as const,
-      includeFontPadding:false,
-    };
-  },[draft.font,draft.tone,draft.textSize,draft.text,scale]);
+  const textStyle=useMemo(()=>galleryTextStyle(draft,width),
+    [draft.font,draft.tone,draft.textSize,draft.text,width]);
 
   return <View ref={ref} collapsable={false} accessible
     accessibilityLabel={source
@@ -118,7 +126,7 @@ export const GalleryCanvas=forwardRef<ComponentRef<typeof View>,Props>(function 
     }}>
       <Text allowFontScaling={false} numberOfLines={9}
         adjustsFontSizeToFit minimumFontScale={.7}
-        style={textStyle}>{draft.text}</Text>
+        style={[textStyle,hideText?{opacity:0}:null]}>{draft.text}</Text>
     </View>
     {!source?<View pointerEvents="none" style={[styles.pending,{
       bottom:height*.09,left:width*.08,right:width*.08,

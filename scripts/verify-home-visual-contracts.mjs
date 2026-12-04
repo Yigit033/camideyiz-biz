@@ -414,6 +414,28 @@ assert.match(reminders,/<Text \{\.\.\.SECTION_TITLE_FIT\}[^>]*>\s*Namaz Vakti Ha
 // first under the prayer cards, the kerahet panel right under it.
 assert.match(home,/<DailyWisdomSection dateISO=\{zoned\.dateISO\} dark=\{dark\}\/>\n\s*<KerahatPanel view=\{kerahat\}/);
 assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExperience/>'),'then the rest in order');
+// Tasarım Atölyesi 2 (owner, 04.12.2026: "WhatsApp'ta paylaşırken olduğu
+// gibi"): the picture never scrolls away; tools beside it, choices under
+// it; text typed in place in its final look and dragged on the picture.
+{
+  const editor=read('apps/mobile/src/app/gallery-editor.tsx');
+  const canvas=read('apps/mobile/src/features/gallery/GalleryCanvas.tsx');
+  assert.doesNotMatch(editor,/<ScrollView ref=\{scrollRef\}|styles\.panel/,'no long page of panels under the picture');
+  for(const tool of ["{id:'text'","{id:'font'","{id:'size'","{id:'color'","{id:'place'","{id:'shade'","{id:'presets'"])
+    assert.ok(editor.includes(tool),'tool beside the picture: '+tool);
+  assert.match(editor,/const next=galleryTextDrag\(drag\.current\.startY,gesture\.dy\/Math\.max\(1,live\.current\.previewHeight\)\);/,
+    'the text is dragged on the picture');
+  assert.match(editor,/if\(!drag\.current\.moved\)\{setTool\(null\);setTyping\(true\);\}/,'a tap on the text opens the typing');
+  assert.match(editor,/style=\{\[galleryTextStyle\(draft,Math\.max\(previewWidth,260\)\),styles\.typeInput,/,
+    'typed in the final font, colour and size');
+  assert.match(editor,/hideText=\{typing\}/);
+  // Laid out at the export's native 1080 px, shown scaled: the PNG stays sharp.
+  assert.match(editor,/const exportWidth=1080\/PixelRatio\.get\(\);/);
+  assert.match(editor,/transform:\[\{scale\}\]\}\}>\n\s*<GalleryCanvas key=\{asset\.id\} ref=\{canvasRef\}/);
+  assert.match(canvas,/const y=galleryTextTop\(draft\);/);
+  assert.match(canvas,/export function galleryTextStyle\(/);
+}
+
 // Zikir and Namaz Duaları (owner, 04.12.2026): a second Seçki row, Zikir
 // under the verse on its deep paper, Namaz Duaları under the hadith on its
 // ivory; every text quoted from Diyanet (core prayerDevotions, tested).

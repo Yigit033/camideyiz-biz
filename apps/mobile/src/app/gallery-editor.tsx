@@ -1,66 +1,94 @@
-import {useEffect,useMemo,useRef,useState,type ComponentRef} from 'react';
+import {useEffect,useMemo,useRef,useState,type ComponentRef,type ReactNode} from 'react';
 import {
-  ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
-  ScrollView,StyleSheet,Text,TextInput,View,useWindowDimensions,
+  ActivityIndicator,Alert,Keyboard,KeyboardAvoidingView,PanResponder,PixelRatio,Platform,
+  Pressable,ScrollView,StyleSheet,Text,TextInput,View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {StatusBar} from 'expo-status-bar';
 import {router,useLocalSearchParams} from 'expo-router';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   GALLERY_PRESETS,GALLERY_TEXT_MAX_LENGTH,DEFAULT_GALLERY_DRAFT,
-  cleanGalleryText,canExportGalleryDesign,parseGalleryDraft,
+  cleanGalleryText,canExportGalleryDesign,parseGalleryDraft,galleryTextDrag,galleryTextTop,
   type GalleryDraft,type GalleryFont,
-  type GalleryFormat,type GalleryTextTone,type GalleryTextPosition,
+  type GalleryTextTone,type GalleryTextPosition,
   type GalleryTextSize,type GalleryShade,
 } from '@camideyiz/core';
-import {useAppTheme} from '@/theme/ThemeProvider';
-import {
-  gallerySlot,galleryPhoto,
-} from '@/features/gallery/galleryCatalog';
-import {GalleryCanvas} from '@/features/gallery/GalleryCanvas';
-import {
-  captureDesignPng,saveDesignPng,shareDesignPng,
-} from '@/features/gallery/designExport';
+import {gallerySlot,galleryPhoto} from '@/features/gallery/galleryCatalog';
+import {GALLERY_FONTS,GALLERY_TONES,GalleryCanvas,galleryTextStyle} from '@/features/gallery/GalleryCanvas';
+import {captureDesignPng,saveDesignPng,shareDesignPng} from '@/features/gallery/designExport';
 
-const FONT_OPTIONS:readonly {id:GalleryFont;name:string;sample:string;family:string}[]=[
-  {id:'serif',name:'Klasik',sample:'Aa',family:Platform.OS==='ios'?'Georgia':'serif'},
-  {id:'modern',name:'Modern',sample:'Aa',family:Platform.OS==='ios'?'AvenirNext-DemiBold':'sans-serif'},
-  {id:'handwriting',name:'El Yazısı',sample:'Aa',family:Platform.OS==='ios'?'Snell Roundhand':'cursive'},
-  {id:'condensed',name:'Vurgu',sample:'Aa',family:Platform.OS==='ios'?'HelveticaNeue-CondensedBold':'sans-serif-condensed'},
+/**
+ * Tasarım Atölyesi 2 (owner, 04.12.2026: "WhatsApp'ta bir şey paylaşırken
+ * olduğu gibi"): the picture fills the screen and never scrolls away. The
+ * tools sit beside it, as in WhatsApp; each opens its choices right under
+ * the picture, so every change is seen at once. The text is typed in
+ * place, over the dimmed picture, in its final font and colour, and is
+ * dragged straight on the picture to where it should sit.
+ *
+ * The canvas is laid out at the export's native 1080 px and only shown
+ * scaled, so the shared PNG is as sharp as the phone can draw it.
+ */
+const FONT_OPTIONS:readonly {id:GalleryFont;name:string}[]=[
+  {id:'serif',name:'Klasik'},{id:'modern',name:'Modern'},
+  {id:'handwriting',name:'El Yazısı'},{id:'condensed',name:'Vurgu'},
 ];
-const TONES:readonly {id:GalleryTextTone;name:string;color:string}[]=[
-  {id:'ivory',name:'Krem',color:'#FFF7E9'},
-  {id:'white',name:'Beyaz',color:'#FFFFFF'},
-  {id:'gold',name:'Altın',color:'#F7D99B'},
-  {id:'dark',name:'Koyu',color:'#152C29'},
+const TONES:readonly {id:GalleryTextTone;name:string}[]=[
+  {id:'ivory',name:'Krem'},{id:'white',name:'Beyaz'},{id:'gold',name:'Altın'},{id:'dark',name:'Koyu'},
 ];
-const POSITIONS:readonly {id:GalleryTextPosition;name:string}[]=[
-  {id:'top',name:'Üst'},{id:'center',name:'Orta'},{id:'bottom',name:'Alt'},
+const POSITIONS:readonly {id:GalleryTextPosition;name:string;icon:'format-vertical-align-top'|'format-vertical-align-center'|'format-vertical-align-bottom'}[]=[
+  {id:'top',name:'Üst',icon:'format-vertical-align-top'},
+  {id:'center',name:'Orta',icon:'format-vertical-align-center'},
+  {id:'bottom',name:'Alt',icon:'format-vertical-align-bottom'},
 ];
-const SIZES:readonly {id:GalleryTextSize;name:string}[]=[
-  {id:'small',name:'Küçük'},{id:'normal',name:'Orta'},{id:'large',name:'Büyük'},
+const SIZES:readonly {id:GalleryTextSize;name:string;glyph:number}[]=[
+  {id:'small',name:'Küçük',glyph:14},{id:'normal',name:'Orta',glyph:18},{id:'large',name:'Büyük',glyph:23},
 ];
 const SHADES:readonly {id:GalleryShade;name:string}[]=[
   {id:'light',name:'Hafif'},{id:'medium',name:'Dengeli'},{id:'deep',name:'Güçlü'},
 ];
+type Tool='font'|'size'|'color'|'place'|'shade'|'presets';
+const TOOLS:readonly {id:Tool|'text';label:string;icon:keyof typeof MaterialCommunityIcons.glyphMap}[]=[
+  {id:'text',label:'Yazıyı düzenle',icon:'format-text'},
+  {id:'font',label:'Yazı tipi',icon:'format-font'},
+  {id:'size',label:'Yazı boyutu',icon:'format-size'},
+  {id:'color',label:'Yazı rengi',icon:'palette-outline'},
+  {id:'place',label:'Yazının yeri',icon:'arrow-split-horizontal'},
+  {id:'shade',label:'Fotoğraf karartma',icon:'brightness-6'},
+  {id:'presets',label:'Hazır mesajlar',icon:'message-text-outline'},
+];
 const DRAFT_PREFIX='@camideyiz/gallery-draft/v2/';
+/** The editor is a dark studio in both app themes, as photo editors are. */
+const INK={stage:'#030D16',bar:'#06192A',line:'rgba(255,255,255,.12)',text:'#F2F7FB',muted:'#9FB4C5',
+  gold:'#E9C77E',chip:'rgba(255,255,255,.07)',chipOn:'rgba(233,199,126,.16)',primary:'#0C76B4'};
+
+function Chip({selected,onPress,label,children}:{selected:boolean;onPress:()=>void;label:string;children:ReactNode}){
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected}}
+    onPress={onPress}
+    style={({pressed})=>[styles.chip,{borderColor:selected?INK.gold:INK.line,
+      backgroundColor:selected?INK.chipOn:INK.chip,opacity:pressed?.8:1}]}>
+    {children}
+  </Pressable>;
+}
 
 export default function GalleryEditor(){
-  const {colors}=useAppTheme();
-  const {width}=useWindowDimensions();
   const {slot:id}=useLocalSearchParams<{slot?:string}>();
   const asset=gallerySlot(typeof id==='string'?id:'');
   const photo=asset?galleryPhoto(asset.id):null;
   const canvasRef=useRef<ComponentRef<typeof View>>(null);
-  const scrollRef=useRef<ComponentRef<typeof ScrollView>>(null);
   const [draft,setDraft]=useState<GalleryDraft>({
     ...DEFAULT_GALLERY_DRAFT,text:asset?.recommendedText??DEFAULT_GALLERY_DRAFT.text,
   });
   const [draftReady,setDraftReady]=useState(false);
   const [imageLoaded,setImageLoaded]=useState(false);
   const [busy,setBusy]=useState<'share'|'save'|null>(null);
-  const [editing,setEditing]=useState(false);
+  const [tool,setTool]=useState<Tool|null>(null);
+  const [typing,setTyping]=useState(false);
+  const [dragging,setDragging]=useState(false);
+  const [area,setArea]=useState<{width:number;height:number}|null>(null);
+
   useEffect(()=>{
     let active=true;
     setDraftReady(false);
@@ -95,23 +123,48 @@ export default function GalleryEditor(){
     ?[...GALLERY_PRESETS.filter(p=>p.category===asset.category),
       ...GALLERY_PRESETS.filter(p=>p.category!==asset.category)]
     :GALLERY_PRESETS,[asset?.category]);
-  // Render near the device's full logical width: ViewShot captures at native
-  // screen density before final 1080px PNG resize. Artificially shrinking the
-  // preview to half the screen height would needlessly pixelate export text.
-  const canvasWidth=Math.min(Math.max(200,width-42),360);
+
+  // Laid out at the export's native size; the stage shows it scaled to fit.
+  const exportWidth=1080/PixelRatio.get();
+  const exportHeight=Math.round(exportWidth*(draft.format==='story'?16/9:5/4));
+  const scale=area?Math.min(1,(area.width-28)/exportWidth,(area.height-16)/exportHeight):0;
+  const previewWidth=exportWidth*scale,previewHeight=exportHeight*scale;
+
   const canExport=canExportGalleryDesign(Boolean(photo)&&imageLoaded,draft.text)
-    &&draftReady&&!busy;
+    &&draftReady&&!busy&&scale>0;
   const update=<K extends keyof GalleryDraft>(key:K,value:GalleryDraft[K])=>
     setDraft(d=>({...d,[key]:value}));
+
+  // Drag the text straight on the picture; a tap on it opens the typing.
+  const textY=galleryTextTop(draft);
+  const drag=useRef({startY:textY,snapped:false,moved:false});
+  const live=useRef({textY,previewHeight});
+  live.current={textY,previewHeight};
+  const pan=useMemo(()=>PanResponder.create({
+    onStartShouldSetPanResponder:()=>true,
+    onPanResponderGrant:()=>{
+      drag.current={startY:live.current.textY,snapped:false,moved:false};
+    },
+    onPanResponderMove:(_,gesture)=>{
+      if(!drag.current.moved&&Math.abs(gesture.dy)<6)return;
+      if(!drag.current.moved){drag.current.moved=true;setDragging(true);setTool(null);}
+      const next=galleryTextDrag(drag.current.startY,gesture.dy/Math.max(1,live.current.previewHeight));
+      if(next.snapped&&!drag.current.snapped)Haptics.selectionAsync().catch(()=>undefined);
+      drag.current.snapped=next.snapped;
+      setDraft(d=>({...d,textY:next.textY,position:next.position}));
+    },
+    onPanResponderRelease:()=>{
+      if(!drag.current.moved){setTool(null);setTyping(true);}
+      setDragging(false);
+    },
+    onPanResponderTerminate:()=>setDragging(false),
+  }),[]);
 
   const imageForExport=async():Promise<string>=>{
     if(!photo||!imageLoaded||!canvasRef.current||
       !canExportGalleryDesign(true,draft.text)){
       throw new Error('Onaylı fotoğraf ve mesaj hazır olmalı.');
     }
-    // The preview must be mounted and laid out for native view capture.
-    // Scroll to the preview before capture so Android draws its image layer.
-    scrollRef.current?.scrollTo({y:0,animated:false});
     return captureDesignPng(canvasRef,draft.format);
   };
   const share=async()=>{
@@ -147,292 +200,265 @@ export default function GalleryEditor(){
     }finally{setBusy(null);}
   };
   if(!asset)return <SafeAreaView edges={['top','bottom']}
-    style={{flex:1,backgroundColor:colors.canvas,alignItems:'center',
+    style={{flex:1,backgroundColor:INK.stage,alignItems:'center',
       justifyContent:'center',padding:30,gap:12}}>
-    <Feather name="alert-circle" size={30} color={colors.gold}/>
-    <Text style={{color:colors.text,textAlign:'center'}}>Tasarım bulunamadı.</Text>
+    <StatusBar style="light"/>
+    <Feather name="alert-circle" size={30} color={INK.gold}/>
+    <Text style={{color:INK.text,textAlign:'center'}}>Tasarım bulunamadı.</Text>
     <Pressable onPress={()=>router.back()}>
-      <Text style={{color:colors.emerald,fontWeight:'800'}}>Galeriye dön</Text>
+      <Text style={{color:INK.gold,fontWeight:'800'}}>Galeriye dön</Text>
     </Pressable>
   </SafeAreaView>;
 
-  return <SafeAreaView edges={['top','bottom']}
-    style={{flex:1,backgroundColor:colors.canvas}}>
-    <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined}
-      style={{flex:1}}>
-      <View style={[styles.top,{borderBottomColor:colors.border}]}>
+  const stripTitle=TOOLS.find(item=>item.id===tool)?.label;
+  return <View style={{flex:1,backgroundColor:INK.stage}}>
+    <StatusBar style="light"/>
+    <SafeAreaView edges={['top','bottom']} style={{flex:1}}>
+      {/* Top: back, the design's name, its shape and the photo's framing. */}
+      <View style={styles.top}>
         <Pressable accessibilityRole="button" accessibilityLabel="Galeriye dön"
-          onPress={()=>router.back()}
-          style={[styles.round,{borderColor:colors.border,
-            backgroundColor:colors.surface}]}>
-          <Feather name="arrow-left" color={colors.text} size={19}/>
+          onPress={()=>router.back()} style={styles.round}>
+          <Feather name="x" color={INK.text} size={20}/>
         </Pressable>
-        <View style={{flex:1,gap:3}}>
-          <Text style={{fontFamily:'serif',fontSize:20,fontWeight:'800',
-            color:colors.text}}>Tasarım Atölyesi</Text>
-          <Text numberOfLines={1} style={{fontSize:11,color:colors.muted}}>
-            {asset.title} · Mesajını fotoğrafa yerleştir
-          </Text>
+        <View style={{flex:1,minWidth:0}}>
+          <Text style={styles.title}>Tasarım Atölyesi</Text>
+          <Text numberOfLines={1} style={{fontSize:11,color:INK.muted}}>{asset.title}</Text>
         </View>
-        <View style={{paddingHorizontal:10,paddingVertical:7,borderRadius:11,
-          backgroundColor:colors.soft}}>
-          <Text style={{fontSize:10,fontWeight:'800',color:colors.emerald}}>
-            {draft.format==='story'?'9:16':'4:5'}
+        <View style={styles.segment} accessibilityRole="radiogroup">
+          {([['story','9:16','WhatsApp Durumu'],['post','4:5','Gönderi']] as const).map(([format,ratio,name])=>
+            <Pressable key={format} accessibilityRole="radio" accessibilityLabel={name+' · '+ratio}
+              accessibilityState={{selected:draft.format===format}}
+              onPress={()=>update('format',format)}
+              style={[styles.segmentItem,draft.format===format?{backgroundColor:INK.chipOn}:null]}>
+              <Text style={{color:draft.format===format?INK.gold:INK.muted,fontWeight:'800',fontSize:11.5}}>{ratio}</Text>
+            </Pressable>)}
+        </View>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel={draft.photoFit==='contain'?'Fotoğrafı çerçeveye doldur (kenarlar kırpılabilir)':'Fotoğrafın tamamını göster'}
+          onPress={()=>{setImageLoaded(false);update('photoFit',draft.photoFit==='contain'?'cover':'contain');}}
+          style={styles.round}>
+          <Feather name={draft.photoFit==='contain'?'maximize-2':'minimize-2'} size={17} color={INK.text}/>
+        </Pressable>
+      </View>
+
+      {/* The stage: the picture as large as the screen allows, the tools
+          beside it, the text draggable on it. */}
+      <View style={{flex:1}} onLayout={event=>{
+        const {width,height}=event.nativeEvent.layout;
+        if(!area||Math.abs(area.width-width)>1||Math.abs(area.height-height)>1)setArea({width,height});
+      }}>
+        {scale>0?<View style={[styles.frame,{width:previewWidth,height:previewHeight,
+          left:(area!.width-previewWidth)/2,top:(area!.height-previewHeight)/2}]}>
+          <View style={{position:'absolute',width:exportWidth,height:exportHeight,
+            left:(previewWidth-exportWidth)/2,top:(previewHeight-exportHeight)/2,
+            transform:[{scale}]}}>
+            <GalleryCanvas key={asset.id} ref={canvasRef}
+              source={photo} slot={asset} draft={draft} hideText={typing}
+              width={exportWidth} onImageLoaded={setImageLoaded}/>
+          </View>
+          {dragging?<View pointerEvents="none" style={[styles.guide,{top:previewHeight*textY,
+            backgroundColor:drag.current.snapped?INK.gold:'rgba(255,255,255,.45)'}]}/>:null}
+          {!typing?<View {...pan.panHandlers}
+            accessible accessibilityRole="button"
+            accessibilityLabel="Yazı. Düzenlemek için dokun, taşımak için sürükle"
+            style={[styles.textHandle,{top:previewHeight*textY-previewHeight*.12,height:previewHeight*.24,
+              borderColor:dragging?'rgba(233,199,126,.7)':'transparent'}]}/>:null}
+        </View>:null}
+        {!photo?<View style={styles.pending}>
+          <Feather name="info" size={14} color={INK.gold}/>
+          <Text style={{flex:1,fontSize:11,color:INK.muted,lineHeight:16}}>
+            Bu görsel yakında eklenecek. Görsel hazır olduğunda paylaşabilir veya telefonuna kaydedebilirsin.
           </Text>
+        </View>:null}
+        <View style={styles.rail}>
+          {TOOLS.map(item=>{
+            const active=item.id===tool;
+            return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.label}
+              accessibilityState={{selected:active}}
+              onPress={()=>{
+                Haptics.selectionAsync().catch(()=>undefined);
+                if(item.id==='text'){setTool(null);setTyping(true);return;}
+                setTool(active?null:item.id);
+              }}
+              style={({pressed})=>[styles.railButton,{borderColor:active?INK.gold:'rgba(255,255,255,.16)',
+                backgroundColor:active?'rgba(233,199,126,.24)':'rgba(3,13,22,.58)',opacity:pressed?.8:1}]}>
+              <MaterialCommunityIcons name={item.icon} size={21} color={active?INK.gold:INK.text}/>
+            </Pressable>;
+          })}
         </View>
       </View>
-      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}>
-        <View style={{alignItems:'center',gap:9}}>
-          <View style={{borderRadius:16,borderWidth:1.5,borderColor:colors.border,
-            padding:5,backgroundColor:colors.surface}}>
-            <GalleryCanvas key={asset.id} ref={canvasRef}
-              source={photo} slot={asset} draft={draft}
-              width={canvasWidth} onImageLoaded={setImageLoaded}/>
-          </View>
-          {!photo?<View style={[styles.note,{backgroundColor:colors.soft}]}>
-            <Feather name="info" size={15} color={colors.gold}/>
-            <Text style={{flex:1,fontSize:10.5,color:colors.muted,lineHeight:17}}>
-              Bu görsel yakında eklenecek. Görsel hazır olduğunda
-              paylaşabilir veya telefonuna kaydedebilirsin.
-            </Text>
-          </View>:null}
-          <Text style={{fontSize:10,color:colors.muted,textAlign:'center'}}>
-            {draft.format==='story'
-              ?'WhatsApp Durumu · 1080 × 1920 PNG'
-              :'Gönderi · 1080 × 1350 PNG'}
-          </Text>
-        </View>
 
-        <View style={[styles.panel,{borderColor:colors.border,
-          backgroundColor:colors.surface}]}>
-          <View style={styles.panelHeader}>
-            <Feather name="maximize" size={17} color={colors.gold}/>
-            <Text style={[styles.panelTitle,{color:colors.text}]}>Görsel Oranı</Text>
-          </View>
-          <View style={styles.options}>
-            {([['story','Durum · 9:16'],['post','Gönderi · 4:5']] as const)
-              .map(([format,label])=><Pressable key={format}
-                accessibilityRole="button" accessibilityState={{selected:draft.format===format}}
-                onPress={()=>update('format',format)}
-                style={[styles.pill,{borderColor:draft.format===format
-                  ?colors.emerald:colors.border,
-                  backgroundColor:draft.format===format?colors.soft:colors.canvas}]}>
-                <Text style={{color:colors.text,fontWeight:'800',fontSize:11.5}}>
-                  {label}
-                </Text>
-              </Pressable>)}
-          </View>
-          <Text style={{fontSize:11.5,fontWeight:'800',color:colors.text}}>
-            Fotoğraf Kadrajı
-          </Text>
-          <View style={styles.options}>
-            {([['contain','Tam Fotoğraf'],['cover','Çerçeveyi Doldur']] as const)
-              .map(([fit,label])=><Pressable key={fit}
-                accessibilityRole="button"
-                accessibilityState={{selected:draft.photoFit===fit}}
-                accessibilityLabel={label+(fit==='cover'?' (fotoğraf kırpılabilir)':'')}
-                onPress={()=>{
-                  if(draft.photoFit===fit)return;
-                  setImageLoaded(false);
-                  update('photoFit',fit);
-                }}
-                style={[styles.pill,{
-                  borderColor:draft.photoFit===fit?colors.emerald:colors.border,
-                  backgroundColor:draft.photoFit===fit?colors.soft:colors.canvas,
-                  flexDirection:'row',alignItems:'center',gap:7,
-                }]}>
-                <Feather name={fit==='contain'?'minimize-2':'maximize-2'} size={14}
-                  color={draft.photoFit===fit?colors.emerald:colors.gold}/>
-                <Text style={{color:colors.text,fontSize:11.5,fontWeight:'800'}}>{label}</Text>
-              </Pressable>)}
-          </View>
-          <Text style={{fontSize:10.5,lineHeight:17,color:colors.muted}}>
-            {draft.photoFit==='contain'
-              ?'Fotoğrafın tümü korunur; kalan alan aynı fotoğrafın yumuşak fonuyla tamamlanır.'
-              :'Fotoğraf çerçeveyi doldurur; kenarlarının bir bölümü kırpılabilir.'}
-          </Text>
-        </View>
-
-        <View style={[styles.panel,{borderColor:colors.border,
-          backgroundColor:colors.surface}]}>
-          <View style={styles.panelHeader}>
-            <Feather name="type" size={17} color={colors.gold}/>
-            <Text style={[styles.panelTitle,{color:colors.text}]}>Mesajın</Text>
-            <Text style={{fontSize:10,color:colors.muted,marginLeft:'auto'}}>
-              {draft.text.length}/{GALLERY_TEXT_MAX_LENGTH}
-            </Text>
-          </View>
-          <TextInput value={draft.text} maxLength={GALLERY_TEXT_MAX_LENGTH}
-            multiline numberOfLines={3}
-            accessibilityLabel="Fotoğraf üzerine yazılacak mesaj"
-            onChangeText={text=>update('text',cleanGalleryText(text))}
-            onFocus={()=>setEditing(true)}
-            onBlur={()=>setEditing(false)}
-            placeholder="Fotoğraf üzerine mesajını yaz"
-            placeholderTextColor={colors.muted}
-            style={[styles.input,{backgroundColor:colors.canvas,
-              borderColor:editing?colors.emerald:colors.border,color:colors.text}]}/>
-          <Text style={{fontSize:11.5,fontWeight:'800',color:colors.text}}>
-            Hazır Mesajlar
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="always" contentContainerStyle={{gap:8}}>
-            {presets.map(p=><Pressable key={p.id}
-              accessibilityRole="button" onPress={()=>update('text',p.text)}
-              style={[styles.preset,{borderColor:colors.border,
-                backgroundColor:colors.soft}]}>
-              <Text style={{fontSize:11.5,color:colors.text,maxWidth:170}}
-                numberOfLines={2}>{p.text}</Text>
-            </Pressable>)}
-          </ScrollView>
-        </View>
-
-        <View style={[styles.panel,{borderColor:colors.border,
-          backgroundColor:colors.surface}]}>
-          <View style={styles.panelHeader}>
-            <MaterialCommunityIcons name="format-font" size={19} color={colors.gold}/>
-            <Text style={[styles.panelTitle,{color:colors.text}]}>Yazı Tipi</Text>
-          </View>
-          <View style={styles.fonts}>
-            {FONT_OPTIONS.map(f=><Pressable key={f.id}
-              accessibilityRole="button" accessibilityState={{selected:draft.font===f.id}}
-              onPress={()=>update('font',f.id)}
-              style={[styles.fontChoice,{borderColor:draft.font===f.id
-                ?colors.emerald:colors.border,
-                backgroundColor:draft.font===f.id?colors.soft:colors.canvas}]}>
-              <Text style={{fontFamily:f.family,fontSize:23,color:colors.text}}>
-                {f.sample}
+      {/* The chosen tool's choices, right under the picture. */}
+      {tool?<View style={styles.strip}>
+        <Text style={styles.stripTitle}>{stripTitle?.toLocaleUpperCase('tr-TR')}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always"
+          contentContainerStyle={styles.stripRow}>
+          {tool==='font'?FONT_OPTIONS.map(f=><Chip key={f.id} selected={draft.font===f.id}
+            label={'Yazı tipi: '+f.name} onPress={()=>update('font',f.id)}>
+            <Text style={{fontFamily:GALLERY_FONTS[f.id],fontSize:20,color:INK.text,
+              fontWeight:f.id==='handwriting'?'500':'800'}}>Aa</Text>
+            <Text style={styles.chipText}>{f.name}</Text>
+          </Chip>):null}
+          {tool==='size'?SIZES.map(x=><Chip key={x.id} selected={draft.textSize===x.id}
+            label={'Yazı boyutu: '+x.name} onPress={()=>update('textSize',x.id)}>
+            <Text style={{fontSize:x.glyph,fontWeight:'800',color:INK.text}}>A</Text>
+            <Text style={styles.chipText}>{x.name}</Text>
+          </Chip>):null}
+          {tool==='color'?TONES.map(x=><Pressable key={x.id} accessibilityRole="button"
+            accessibilityLabel={'Yazı rengi: '+x.name} accessibilityState={{selected:draft.tone===x.id}}
+            onPress={()=>update('tone',x.id)} style={styles.swatchWrap}>
+            <View style={[styles.swatchRing,{borderColor:draft.tone===x.id?INK.gold:'transparent'}]}>
+              <View style={[styles.swatch,{backgroundColor:GALLERY_TONES[x.id]}]}/>
+            </View>
+            <Text style={styles.chipText}>{x.name}</Text>
+          </Pressable>):null}
+          {tool==='place'?<>
+            {POSITIONS.map(x=><Chip key={x.id} selected={draft.textY===null&&draft.position===x.id}
+              label={'Yazının yeri: '+x.name} onPress={()=>setDraft(d=>({...d,position:x.id,textY:null}))}>
+              <MaterialCommunityIcons name={x.icon} size={20} color={INK.text}/>
+              <Text style={styles.chipText}>{x.name}</Text>
+            </Chip>)}
+            <View style={styles.hint}>
+              <MaterialCommunityIcons name="gesture-swipe-vertical" size={18} color={INK.gold}/>
+              <Text style={{color:INK.muted,fontSize:11.5,lineHeight:15,maxWidth:150}}>
+                Yazıyı fotoğrafın üzerinde sürükleyerek de taşıyabilirsin.
               </Text>
-              <Text style={{fontSize:10,fontWeight:'700',color:colors.muted}}>
-                {f.name}
-              </Text>
-            </Pressable>)}
-          </View>
-          <Text style={{fontSize:11.5,fontWeight:'800',color:colors.text}}>
-            Yazı Boyutu
-          </Text>
-          <View style={styles.options}>
-            {SIZES.map(x=><Pressable key={x.id} onPress={()=>update('textSize',x.id)}
-              accessibilityRole="button" accessibilityState={{selected:draft.textSize===x.id}}
-              style={[styles.smallChip,{backgroundColor:draft.textSize===x.id
-                ?colors.emerald:colors.soft}]}>
-              <Text style={{fontSize:11,color:draft.textSize===x.id?'#FFF':colors.text,
-                fontWeight:'800'}}>{x.name}</Text>
-            </Pressable>)}
-          </View>
-        </View>
+            </View>
+          </>:null}
+          {tool==='shade'?SHADES.map(x=><Chip key={x.id} selected={draft.shade===x.id}
+            label={'Fotoğraf karartma: '+x.name} onPress={()=>update('shade',x.id)}>
+            <MaterialCommunityIcons name={x.id==='light'?'brightness-7':x.id==='medium'?'brightness-6':'brightness-4'}
+              size={19} color={INK.text}/>
+            <Text style={styles.chipText}>{x.name}</Text>
+          </Chip>):null}
+          {tool==='presets'?presets.map(p=><Pressable key={p.id} accessibilityRole="button"
+            accessibilityState={{selected:draft.text===p.text}}
+            onPress={()=>update('text',p.text)}
+            style={({pressed})=>[styles.preset,{borderColor:draft.text===p.text?INK.gold:INK.line,
+              backgroundColor:draft.text===p.text?INK.chipOn:INK.chip,opacity:pressed?.8:1}]}>
+            <Text numberOfLines={2} style={{color:INK.text,fontSize:12,lineHeight:16}}>{p.text}</Text>
+          </Pressable>):null}
+        </ScrollView>
+      </View>:null}
 
-        <View style={[styles.panel,{borderColor:colors.border,
-          backgroundColor:colors.surface}]}>
-          <View style={styles.panelHeader}>
-            <Feather name="sliders" size={17} color={colors.gold}/>
-            <Text style={[styles.panelTitle,{color:colors.text}]}>
-              Görünüm ve Konum
-            </Text>
-          </View>
-          <Text style={{fontSize:11,fontWeight:'700',color:colors.text}}>
-            Yazının Yeri
-          </Text>
-          <View style={styles.options}>
-            {POSITIONS.map(x=><Pressable key={x.id}
-              accessibilityRole="button" accessibilityState={{selected:draft.position===x.id}}
-              onPress={()=>update('position',x.id)}
-              style={[styles.smallChip,{backgroundColor:draft.position===x.id
-                ?colors.emerald:colors.soft}]}>
-              <Text style={{fontSize:11,color:draft.position===x.id?'#FFF':colors.text,
-                fontWeight:'800'}}>{x.name}</Text>
-            </Pressable>)}
-          </View>
-          <Text style={{fontSize:11,fontWeight:'700',color:colors.text}}>
-            Yazı Rengi
-          </Text>
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>
-            {TONES.map(x=><Pressable key={x.id}
-              accessibilityRole="button" accessibilityLabel={'Yazı rengi: '+x.name}
-              accessibilityState={{selected:draft.tone===x.id}}
-              onPress={()=>update('tone',x.id)}
-              style={{flexDirection:'row',alignItems:'center',gap:6,padding:7,
-                borderRadius:12,borderWidth:1.5,
-                borderColor:draft.tone===x.id?colors.emerald:colors.border}}>
-              <View style={{width:19,height:19,borderRadius:10,
-                backgroundColor:x.color,borderWidth:1,borderColor:colors.border}}/>
-              <Text style={{fontSize:10.5,fontWeight:'700',color:colors.text}}>
-                {x.name}
-              </Text>
-            </Pressable>)}
-          </View>
-          <Text style={{fontSize:11,fontWeight:'700',color:colors.text}}>
-            Fotoğraf Üzeri Karartma
-          </Text>
-          <View style={styles.options}>
-            {SHADES.map(x=><Pressable key={x.id}
-              accessibilityRole="button" accessibilityState={{selected:draft.shade===x.id}}
-              onPress={()=>update('shade',x.id)}
-              style={[styles.smallChip,{backgroundColor:draft.shade===x.id
-                ?colors.emerald:colors.soft}]}>
-              <Text style={{fontSize:11,color:draft.shade===x.id?'#FFF':colors.text,
-                fontWeight:'800'}}>{x.name}</Text>
-            </Pressable>)}
-          </View>
-        </View>
-      </ScrollView>
-
-      <View style={[styles.footer,{borderTopColor:colors.border,
-        backgroundColor:colors.surface}]}>
+      <View style={styles.footer}>
         <Pressable accessibilityRole="button"
           accessibilityLabel="Görseli galeriye kaydet"
           onPress={()=>void save()} disabled={!canExport}
-          style={[styles.secondary,{borderColor:colors.emerald,
-            opacity:canExport?1:.44}]}>
-          {busy==='save'?<ActivityIndicator size="small" color={colors.emerald}/>
-            :<Feather name="download" size={17} color={colors.emerald}/>}
-          <Text style={{fontSize:12,fontWeight:'800',color:colors.emerald}}>Kaydet</Text>
+          style={[styles.secondary,{opacity:canExport?1:.44}]}>
+          {busy==='save'?<ActivityIndicator size="small" color={INK.text}/>
+            :<Feather name="download" size={17} color={INK.text}/>}
+          <Text style={{fontSize:13,fontWeight:'800',color:INK.text}}>Kaydet</Text>
         </Pressable>
         <Pressable accessibilityRole="button"
           accessibilityLabel="Hazırladığın görseli WhatsApp veya diğer uygulamalarla paylaş"
           onPress={()=>void share()} disabled={!canExport}
-          style={[styles.primary,{backgroundColor:colors.accentStrong,
-            opacity:canExport?1:.44}]}>
+          style={[styles.primary,{opacity:canExport?1:.44}]}>
           {busy==='share'?<ActivityIndicator size="small" color="#FFF"/>
             :<Feather name="share-2" size={18} color="#FFF"/>}
-          <Text style={{fontSize:13,fontWeight:'800',color:'#FFF'}}>
-            Paylaş
-          </Text>
+          <Text style={{fontSize:13.5,fontWeight:'800',color:'#FFF'}}>Paylaş</Text>
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
-  </SafeAreaView>;
+    </SafeAreaView>
+
+    {/* Typing, as in WhatsApp: the picture dimmed behind, the text in its
+        final font and colour, colours on the right, fonts over the keyboard. */}
+    {typing?<View style={StyleSheet.absoluteFill}>
+      <Pressable accessibilityLabel="Yazmayı bitir" style={[StyleSheet.absoluteFill,{backgroundColor:'rgba(1,6,11,.66)'}]}
+        onPress={()=>{Keyboard.dismiss();setTyping(false);}}/>
+      <SafeAreaView edges={['top','bottom']} style={{flex:1}} pointerEvents="box-none">
+        <KeyboardAvoidingView behavior="padding" style={{flex:1}} pointerEvents="box-none">
+          <View style={styles.typeTop} pointerEvents="box-none">
+            <Text style={{color:INK.muted,fontSize:12,fontWeight:'700',fontVariant:['tabular-nums']}}>
+              {draft.text.length}/{GALLERY_TEXT_MAX_LENGTH}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Bitti"
+              onPress={()=>{Keyboard.dismiss();setTyping(false);}} style={styles.done}>
+              <Feather name="check" size={18} color="#071725"/>
+              <Text style={{color:'#071725',fontWeight:'800',fontSize:13.5}}>Bitti</Text>
+            </Pressable>
+          </View>
+          <View style={{flex:1,flexDirection:'row',alignItems:'center'}} pointerEvents="box-none">
+            <View style={{flex:1,alignItems:'center'}} pointerEvents="box-none">
+              <TextInput value={draft.text} maxLength={GALLERY_TEXT_MAX_LENGTH} multiline autoFocus
+                accessibilityLabel="Fotoğraf üzerine yazılacak mesaj"
+                onChangeText={text=>update('text',cleanGalleryText(text))}
+                placeholder="Mesajını yaz" placeholderTextColor="rgba(255,255,255,.5)"
+                selectionColor={INK.gold} cursorColor={INK.gold}
+                style={[galleryTextStyle(draft,Math.max(previewWidth,260)),styles.typeInput,
+                  {width:Math.max(previewWidth,260)*.86}]}/>
+            </View>
+            <View style={styles.typeColors}>
+              {TONES.map(x=><Pressable key={x.id} accessibilityRole="button"
+                accessibilityLabel={'Yazı rengi: '+x.name} accessibilityState={{selected:draft.tone===x.id}}
+                onPress={()=>update('tone',x.id)}
+                style={[styles.swatchRing,{borderColor:draft.tone===x.id?INK.gold:'rgba(255,255,255,.25)'}]}>
+                <View style={[styles.swatch,{width:24,height:24,borderRadius:12,backgroundColor:GALLERY_TONES[x.id]}]}/>
+              </Pressable>)}
+            </View>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always"
+            style={{flexGrow:0}} contentContainerStyle={styles.typeFonts}>
+            {FONT_OPTIONS.map(f=><Pressable key={f.id} accessibilityRole="button"
+              accessibilityLabel={'Yazı tipi: '+f.name} accessibilityState={{selected:draft.font===f.id}}
+              onPress={()=>update('font',f.id)}
+              style={[styles.typeFont,{borderColor:draft.font===f.id?INK.gold:'rgba(255,255,255,.22)',
+                backgroundColor:draft.font===f.id?'rgba(233,199,126,.2)':'rgba(3,13,22,.6)'}]}>
+              <Text style={{fontFamily:GALLERY_FONTS[f.id],color:INK.text,fontSize:15,
+                fontWeight:f.id==='handwriting'?'500':'800'}}>{f.name}</Text>
+            </Pressable>)}
+            {SIZES.map(x=><Pressable key={x.id} accessibilityRole="button"
+              accessibilityLabel={'Yazı boyutu: '+x.name} accessibilityState={{selected:draft.textSize===x.id}}
+              onPress={()=>update('textSize',x.id)}
+              style={[styles.typeFont,{minWidth:44,borderColor:draft.textSize===x.id?INK.gold:'rgba(255,255,255,.22)',
+                backgroundColor:draft.textSize===x.id?'rgba(233,199,126,.2)':'rgba(3,13,22,.6)'}]}>
+              <Text style={{color:INK.text,fontSize:x.glyph*.8,fontWeight:'800'}}>A</Text>
+            </Pressable>)}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>:null}
+  </View>;
 }
+
 const styles=StyleSheet.create({
-  top:{minHeight:63,borderBottomWidth:1,paddingHorizontal:16,
-    flexDirection:'row',gap:12,alignItems:'center'},
-  round:{width:42,height:42,borderRadius:14,borderWidth:1,
-    alignItems:'center',justifyContent:'center'},
-  content:{padding:17,paddingBottom:36,gap:15},
-  panel:{borderWidth:1,borderRadius:19,padding:14,gap:12},
-  panelHeader:{flexDirection:'row',alignItems:'center',gap:8},
-  panelTitle:{fontFamily:'serif',fontSize:17,fontWeight:'800'},
-  options:{flexDirection:'row',gap:8,flexWrap:'wrap'},
-  pill:{borderWidth:1,borderRadius:13,paddingHorizontal:15,
-    paddingVertical:11,minHeight:41,justifyContent:'center'},
-  input:{minHeight:96,borderWidth:1,borderRadius:13,padding:12,
-    textAlignVertical:'top',fontSize:15,lineHeight:22},
-  preset:{maxWidth:210,minHeight:40,borderRadius:12,borderWidth:1,
-    justifyContent:'center',paddingHorizontal:11,paddingVertical:7},
-  fonts:{flexDirection:'row',gap:7},
-  fontChoice:{flex:1,minWidth:0,borderWidth:1.5,borderRadius:14,
-    alignItems:'center',justifyContent:'center',gap:5,
-    minHeight:77,paddingHorizontal:3},
-  smallChip:{minHeight:36,borderRadius:11,paddingHorizontal:13,
-    alignItems:'center',justifyContent:'center'},
-  note:{borderRadius:13,padding:12,flexDirection:'row',gap:9,
-    alignItems:'flex-start'},
-  footer:{borderTopWidth:1,paddingHorizontal:15,paddingVertical:12,
-    flexDirection:'row',gap:9},
-  secondary:{flex:1,minHeight:49,borderWidth:1.5,borderRadius:14,
+  top:{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:12,paddingVertical:8},
+  round:{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',
+    backgroundColor:'rgba(255,255,255,.08)'},
+  title:{fontFamily:'serif',fontSize:17,fontWeight:'800',color:INK.text},
+  segment:{flexDirection:'row',borderRadius:20,padding:3,backgroundColor:'rgba(255,255,255,.08)'},
+  segmentItem:{height:34,paddingHorizontal:11,borderRadius:17,alignItems:'center',justifyContent:'center'},
+  frame:{position:'absolute',borderRadius:12,overflow:'hidden',
+    shadowColor:'#000',shadowOpacity:.5,shadowRadius:18,elevation:12},
+  guide:{position:'absolute',left:0,right:0,height:1.5},
+  textHandle:{position:'absolute',left:'6%',right:'6%',borderWidth:1.2,borderStyle:'dashed',borderRadius:10},
+  pending:{position:'absolute',left:14,right:74,top:8,flexDirection:'row',gap:8,alignItems:'flex-start',
+    padding:10,borderRadius:12,backgroundColor:'rgba(3,13,22,.82)',borderWidth:1,borderColor:INK.line},
+  rail:{position:'absolute',right:10,top:0,bottom:0,justifyContent:'center',gap:9},
+  railButton:{width:44,height:44,borderRadius:22,borderWidth:1,alignItems:'center',justifyContent:'center'},
+  strip:{backgroundColor:INK.bar,borderTopWidth:1,borderTopColor:INK.line,paddingTop:9,gap:6},
+  stripTitle:{color:INK.muted,fontSize:10.5,fontWeight:'800',letterSpacing:1.1,paddingHorizontal:16},
+  stripRow:{gap:8,paddingHorizontal:14,paddingBottom:10,alignItems:'center'},
+  chip:{minWidth:70,height:58,borderRadius:14,borderWidth:1,alignItems:'center',justifyContent:'center',
+    gap:2,paddingHorizontal:12},
+  chipText:{color:INK.muted,fontSize:10.5,fontWeight:'700'},
+  swatchWrap:{alignItems:'center',gap:4,width:58},
+  swatchRing:{width:40,height:40,borderRadius:20,borderWidth:2,alignItems:'center',justifyContent:'center'},
+  swatch:{width:30,height:30,borderRadius:15,borderWidth:1,borderColor:'rgba(0,0,0,.25)'},
+  hint:{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:8},
+  preset:{maxWidth:210,minHeight:50,borderRadius:13,borderWidth:1,justifyContent:'center',
+    paddingHorizontal:12,paddingVertical:7},
+  footer:{flexDirection:'row',gap:10,paddingHorizontal:14,paddingVertical:10,backgroundColor:INK.bar,
+    borderTopWidth:1,borderTopColor:INK.line},
+  secondary:{flex:1,minHeight:48,borderRadius:14,borderWidth:1.2,borderColor:'rgba(255,255,255,.28)',
     flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7},
-  primary:{flex:1.4,minHeight:49,borderRadius:14,
+  primary:{flex:1.4,minHeight:48,borderRadius:14,backgroundColor:INK.primary,
     flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8},
+  typeTop:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:16,paddingTop:8},
+  done:{flexDirection:'row',alignItems:'center',gap:6,height:40,paddingHorizontal:16,borderRadius:20,
+    backgroundColor:INK.gold},
+  typeInput:{textAlignVertical:'center',padding:0,maxHeight:'80%'},
+  typeColors:{gap:12,paddingRight:14,alignItems:'center'},
+  typeFonts:{gap:8,paddingHorizontal:14,paddingVertical:10,alignItems:'center'},
+  typeFont:{height:40,paddingHorizontal:14,borderRadius:20,borderWidth:1,alignItems:'center',justifyContent:'center'},
 });

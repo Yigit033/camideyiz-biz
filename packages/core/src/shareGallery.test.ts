@@ -4,6 +4,7 @@ import {
   GALLERY_CATEGORIES,GALLERY_PRESETS,GALLERY_TEXT_MAX_LENGTH,
   DEFAULT_GALLERY_DRAFT,canExportGalleryDesign,cleanGalleryText,
   galleryFormatDimensions,galleryTextRelativeTop,galleryTextFitScale,parseGalleryDraft,
+  galleryTextTop,galleryTextDrag,GALLERY_TEXT_Y_MIN,GALLERY_TEXT_Y_MAX,
   galleryPhotoFraming,
 } from './shareGallery.ts';
 
@@ -60,4 +61,24 @@ test('photo framing modes have measurably different layout even for near-9:16 im
     assert.ok(dims.width*(1-2*full.horizontalInset)<dims.width);
     assert.ok(dims.height*(1-2*full.verticalInset)<dims.height);
   }
+});
+
+test('the text is dragged on the picture, inside the safe band, settling on the classic places',()=>{
+  assert.equal(DEFAULT_GALLERY_DRAFT.textY,null);
+  assert.equal(galleryTextTop(DEFAULT_GALLERY_DRAFT),galleryTextRelativeTop('center'));
+  assert.equal(galleryTextTop({position:'top',textY:.41}),.41,'a dragged text keeps its place');
+  // Inside the band, never under WhatsApp's own top or bottom chrome.
+  assert.deepEqual(galleryTextDrag(.5,-.9),{textY:GALLERY_TEXT_Y_MIN,position:'top',snapped:false});
+  assert.deepEqual(galleryTextDrag(.5,.9),{textY:GALLERY_TEXT_Y_MAX,position:'bottom',snapped:false});
+  // Close to the top, centre or bottom place: it settles there.
+  assert.deepEqual(galleryTextDrag(.5,.015),{textY:.5,position:'center',snapped:true});
+  assert.deepEqual(galleryTextDrag(.5,-.215),{textY:.27,position:'top',snapped:true});
+  const free=galleryTextDrag(.5,.1);
+  assert.ok(Math.abs(free.textY-.6)<1e-12&&!free.snapped&&free.position==='center');
+  // Old drafts (no textY) open; an odd textY is dropped, not the draft.
+  const {textY:_none,...old}=DEFAULT_GALLERY_DRAFT;
+  assert.equal(parseGalleryDraft(old)?.textY,null);
+  assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,textY:.63})?.textY,.63);
+  assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,textY:1.4})?.textY,null);
+  assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,textY:'up'})?.textY,null);
 });

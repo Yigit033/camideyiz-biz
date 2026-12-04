@@ -78,10 +78,13 @@ export type GalleryDraft={
   text:string;font:GalleryFont;position:GalleryTextPosition;tone:GalleryTextTone;
   format:GalleryFormat;textSize:GalleryTextSize;shade:GalleryShade;
   photoFit:GalleryPhotoFit;
+  /** Where the text was dragged to (0 top … 1 bottom of the canvas); null
+   * keeps the chosen top/center/bottom. */
+  textY:number|null;
 };
 export const DEFAULT_GALLERY_DRAFT:GalleryDraft={
   text:'Hayırlı Cumalar',font:'serif',position:'center',tone:'ivory',format:'story',
-  textSize:'normal',shade:'medium',photoFit:'contain',
+  textSize:'normal',shade:'medium',photoFit:'contain',textY:null,
 };
 export function parseGalleryDraft(value:unknown):GalleryDraft|null{
   if(!value||typeof value!=='object'||Array.isArray(value))return null;
@@ -96,5 +99,29 @@ export function parseGalleryDraft(value:unknown):GalleryDraft|null{
     (d.photoFit!==undefined&&!(['contain','cover'] as unknown[]).includes(d.photoFit)))return null;
   return {text:cleanGalleryText(d.text),font:d.font!,position:d.position!,
     tone:d.tone!,format:d.format!,textSize:d.textSize!,shade:d.shade!,
-    photoFit:d.photoFit??'contain'};
+    photoFit:d.photoFit??'contain',
+    // Drafts from before dragging have no textY; an odd one is dropped.
+    textY:typeof d.textY==='number'&&d.textY>=GALLERY_TEXT_Y_MIN&&d.textY<=GALLERY_TEXT_Y_MAX?d.textY:null};
+}
+
+/**
+ * Owner (04.12.2026, "WhatsApp'ta paylaşırken olduğu gibi"): the text is
+ * dragged straight on the picture. It stays inside the band WhatsApp's
+ * own Story chrome leaves clear, and it settles on the three classic
+ * places when it passes close to them.
+ */
+export const GALLERY_TEXT_Y_MIN=.2;
+export const GALLERY_TEXT_Y_MAX=.8;
+const GALLERY_TEXT_SNAP=.02;
+export function galleryTextTop(draft:Pick<GalleryDraft,'position'|'textY'>):number{
+  return draft.textY??galleryTextRelativeTop(draft.position);
+}
+/** The text after a drag of `delta` (a fraction of the canvas height). */
+export function galleryTextDrag(startY:number,delta:number):{textY:number;position:GalleryTextPosition;snapped:boolean}{
+  const y=Math.min(GALLERY_TEXT_Y_MAX,Math.max(GALLERY_TEXT_Y_MIN,startY+delta));
+  const places:readonly GalleryTextPosition[]=['top','center','bottom'];
+  const nearest=places.reduce((best,place)=>
+    Math.abs(galleryTextRelativeTop(place)-y)<Math.abs(galleryTextRelativeTop(best)-y)?place:best);
+  const snapped=Math.abs(galleryTextRelativeTop(nearest)-y)<=GALLERY_TEXT_SNAP;
+  return {textY:snapped?galleryTextRelativeTop(nearest):y,position:nearest,snapped};
 }
