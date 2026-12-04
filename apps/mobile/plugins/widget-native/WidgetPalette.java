@@ -2,6 +2,8 @@ package biz.camideyiz.app.widget;
 
 import android.graphics.Color;
 
+import java.util.Arrays;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -32,9 +34,11 @@ final class WidgetPalette{
       parse(WidgetBoundaryScheduler.PRAYER_ACCENT_DARK),parse(WidgetBoundaryScheduler.PRAYER_ACCENT_LIGHT),
       new boolean[6],"p0");
 
+  /** The app's own colours AND inks: a person's text choice ("Kart yazısı")
+   * on an app colour is still a palette worth keeping. */
   boolean isDefault(){
     for(boolean value:custom)if(value)return false;
-    return true;
+    return Arrays.equals(inks,DEFAULT.inks)&&Arrays.equals(badgeInks,DEFAULT.badgeInks);
   }
 
   private static int[] parse(String[] hexes){

@@ -7,10 +7,10 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import Animated,{Easing,interpolateColor,useAnimatedStyle,useReducedMotion,
   useSharedValue,withTiming} from 'react-native-reanimated';
-import {formatCountdown,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,prayerBadgeInk,type PrayerTime} from '@camideyiz/core';
+import {formatCountdown,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,type PrayerTime} from '@camideyiz/core';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import {PrayerWheel} from '@/features/prayer/PrayerWheel';
-import {usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
+import {usePrayerInks,usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
 import {Atmosphere} from '@/components/LuxuryArtwork';
 import {HomeBrandHeader} from '@/features/prayer/HomeBrandHeader';
 import {useKerahatSettings} from '@/features/prayer/KerahatSettingsProvider';
@@ -67,9 +67,11 @@ function centerDateLine(now:Date,timezone:string,hijriDate:string|null):string{
  * Temporary manual wheel exploration gets a subtle outline, not a false
  * active-vakit fill. Contrast stays readable throughout the 300ms transition.
  */
-const Pill=memo(function Pill({title,current,focused,icon,clock,accent,width,onSelect,index,dark}:{
+const Pill=memo(function Pill({title,current,focused,icon,clock,accent,fillInk,width,onSelect,index,dark}:{
   title:string;current:boolean;focused:boolean;
   icon:typeof ICONS[keyof typeof ICONS];clock:string;accent:string;
+  /** The text on the filled card: Otomatik or the person's Kart yazısı. */
+  fillInk:string;
   width:number;onSelect:(index:number)=>void;index:number;dark:boolean;
 }){
   const {colors}=useAppTheme();
@@ -77,7 +79,7 @@ const Pill=memo(function Pill({title,current,focused,icon,clock,accent,width,onS
   const animatedActive=useSharedValue(current?1:0);
   const idleBg=dark?'#0D263C':'#FCFDFC';
   const idleBorder=dark?'#395975':'#DAD7CE';
-  const finalInk=prayerBadgeInk(accent);
+  const finalInk=fillInk;
   const inkPalette=useMemo(()=>cardInkTransition(idleBg,accent),[idleBg,accent]);
 
   useEffect(()=>{
@@ -168,6 +170,7 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
   const {width,height}=useWindowDimensions();
   const dark=colors.isDark;
   const prayerPalette=usePrayerPalette();
+  const prayerInks=usePrayerInks();
   // The visible screen and everything above the fold but the dial.
   const [viewport,setViewport]=useState(0);
   const [foldChrome,setFoldChrome]=useState(lastFoldChrome);
@@ -311,7 +314,7 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
             <Pill key={item.key} title={item.label} clock={item.time}
               icon={ICONS[item.key]} current={currentIndex===index}
               focused={selectedIndex===index}
-              accent={prayerPalette[item.key]} width={chipWidth}
+              accent={prayerPalette[item.key]} fillInk={prayerInks[item.key].icon} width={chipWidth}
               dark={dark} index={index} onSelect={focusIndex}/>)}
         </View>
       </View>
@@ -398,6 +401,7 @@ function CalendarLoadingHome({official,now}:{
   const {width}=useWindowDimensions();
   const dark=colors.isDark;
   const prayerPalette=usePrayerPalette();
+  const prayerInks=usePrayerInks();
   const [pickerOpen,setPickerOpen]=useState(false);
   const [selectedIndex,setSelectedIndex]=useState(0);
   const [focusRequest,setFocusRequest]=useState(0);
@@ -470,7 +474,7 @@ function CalendarLoadingHome({official,now}:{
           {NO_DATA_TIMES.map((item,index)=><Pill key={item.key}
             title={item.label} clock="" icon={ICONS[item.key]}
             current={false} focused={selectedIndex===index}
-            accent={prayerPalette[item.key]}
+            accent={prayerPalette[item.key]} fillInk={prayerInks[item.key].icon}
             width={Math.max(49,(width-36)/6)}
             dark={dark} index={index} onSelect={selectPlaceholder}/>)}
         </View>

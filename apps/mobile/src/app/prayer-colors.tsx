@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import Svg,{Defs,LinearGradient,Path,Rect,Stop} from 'react-native-svg';
 import {
   DEFAULT_PRAYER_PALETTE,PRAYER_COLOR_SWATCHES,PRAYER_KEYS,PRAYER_PALETTE_PRESETS,
+  effectivePrayerInk,prayerInkOptions,type PrayerInkMode,
   prayerBadgeInk,prayerColorFromHueTone,prayerColorHueTone,zonedClock,
   type PrayerKey,type PrayerPalette,type PrayerTime,
 } from '@camideyiz/core';
@@ -79,7 +80,7 @@ export default function PrayerColorsScreen(){
   const {colors}=useAppTheme();
   const dark=colors.isDark;
   const {width}=useWindowDimensions();
-  const {choice,palette,choose,applyPalette,reset}=usePrayerColorChoice();
+  const {choice,inkChoice,palette,inks,choose,chooseInk,applyPalette,resetPrayer,reset}=usePrayerColorChoice();
   const source=useSharedPrayerSource();
   const [selected,setSelected]=useState<PrayerKey>('imsak');
   const [focus,setFocus]=useState(0);
@@ -108,7 +109,12 @@ export default function PrayerColorsScreen(){
   const hueStops=useMemo(()=>[0,60,120,180,240,300,360].map(h=>prayerColorFromHueTone(h,.5)),[]);
   const toneStops=useMemo(()=>[0,.5,1].map(t=>prayerColorFromHueTone(hueTone.hue,t)),[hueTone.hue]);
   const dial=Math.min(width-48,300);
-  const customised=Object.keys(choice).length>0;
+  const customised=Object.keys(choice).length>0||Object.keys(inkChoice).length>0;
+  const selectedCustom=palette[selected]!==DEFAULT_PRAYER_PALETTE[selected]||inkChoice[selected]!==undefined;
+  // Kart yazısı: Otomatik, Koyu or Açık on the selected prayer's colour.
+  const inkMode=effectivePrayerInk(selected,current,inkChoice);
+  const inkOptions=prayerInkOptions(selected,current);
+  const selectedTime=today?.times.find(time=>time.key===selected)?.time??'00:00';
   const activePreset=PRAYER_PALETTE_PRESETS.find(preset=>
     PRAYER_KEYS.every(key=>preset.colors[key]===palette[key]))?.id??null;
   const surface={backgroundColor:colors.surface,borderColor:colors.border};
@@ -153,8 +159,8 @@ export default function PrayerColorsScreen(){
             onPress={()=>pickPrayer(key)}
             style={[styles.prayer,{borderColor:active?color:colors.border,
               backgroundColor:active?color:colors.surface}]}>
-            <MaterialCommunityIcons name={PRAYER_ICONS[key]} size={16} color={active?prayerBadgeInk(color):color}/>
-            <Text style={{color:active?prayerBadgeInk(color):colors.text,fontWeight:'800',fontSize:13}}>{NAMES[key]}</Text>
+            <MaterialCommunityIcons name={PRAYER_ICONS[key]} size={16} color={active?inks[key].icon:color}/>
+            <Text style={{color:active?inks[key].icon:colors.text,fontWeight:'800',fontSize:13}}>{NAMES[key]}</Text>
           </Pressable>;
         })}
       </ScrollView>
@@ -183,9 +189,9 @@ export default function PrayerColorsScreen(){
         <View style={styles.cardHead}>
           <MaterialCommunityIcons name="palette-outline" size={17} color={colors.gold}/>
           <Text style={[styles.cardTitle,{color:colors.text}]}>{NAMES[selected]+' için renk'}</Text>
-          {palette[selected]!==DEFAULT_PRAYER_PALETTE[selected]?<Pressable accessibilityRole="button"
-            accessibilityLabel={NAMES[selected]+' rengini varsayılana döndür'}
-            onPress={()=>{tick();choose(selected,DEFAULT_PRAYER_PALETTE[selected]);}}
+          {selectedCustom?<Pressable accessibilityRole="button"
+            accessibilityLabel={NAMES[selected]+' rengini ve yazısını varsayılana döndür'}
+            onPress={()=>{tick();resetPrayer(selected);}}
             style={[styles.small,{borderColor:colors.border}]}>
             <View style={[styles.dot,{backgroundColor:DEFAULT_PRAYER_PALETTE[selected]}]}/>
             <Text style={{color:colors.text,fontSize:11.5,fontWeight:'700'}}>Varsayılan</Text>
@@ -211,7 +217,7 @@ export default function PrayerColorsScreen(){
           <MaterialCommunityIcons name="eyedropper-variant" size={17} color={colors.gold}/>
           <Text style={[styles.cardTitle,{color:colors.text}]}>Kendi rengin</Text>
           <View style={[styles.result,{backgroundColor:current}]}>
-            <Text style={{color:prayerBadgeInk(current),fontSize:11,fontWeight:'800',letterSpacing:.5}}>{current}</Text>
+            <Text style={{color:inks[selected].icon,fontSize:11,fontWeight:'800',letterSpacing:.5}}>{current}</Text>
           </View>
         </View>
         <Text style={[styles.label,{color:colors.muted}]}>RENK</Text>
@@ -220,6 +226,39 @@ export default function PrayerColorsScreen(){
         <Text style={[styles.label,{color:colors.muted}]}>KOYULUK</Text>
         <Slider label="Koyuluk" value={hueTone.tone} stops={toneStops} thumb={current}
           onChange={value=>setCustom({hue:hueTone.hue,tone:value})}/>
+      </View>
+
+      <View style={[styles.card,surface]}>
+        <View style={styles.cardHead}>
+          <MaterialCommunityIcons name="format-color-text" size={17} color={colors.gold}/>
+          <Text style={[styles.cardTitle,{color:colors.text}]}>{NAMES[selected]+' kart yazısı'}</Text>
+        </View>
+        <View style={styles.inks} accessibilityRole="radiogroup">
+          {(['auto','dark','light'] as const).map(mode=>{
+            const ink=mode==='auto'?inkOptions.auto.badge:inkOptions[mode].ink;
+            const readable=mode==='auto'||inkOptions[mode].readable;
+            const active=inkMode===mode;
+            const name=mode==='auto'?'Otomatik':mode==='dark'?'Koyu':'Açık';
+            return <Pressable key={mode} accessibilityRole="radio" disabled={!readable}
+              accessibilityState={{selected:active,disabled:!readable}}
+              accessibilityLabel={name+(readable?'':', bu renkte okunmaz')}
+              onPress={()=>{tick();chooseInk(selected,mode as PrayerInkMode);}}
+              style={[styles.inkOption,{borderColor:active?colors.gold:colors.border,
+                backgroundColor:active?(dark?'rgba(216,191,141,.12)':'#FBF2DE'):colors.canvas,
+                opacity:readable?1:.38}]}>
+              {/* The badge as the dial shows it, in this ink. */}
+              <View style={[styles.inkBadge,{backgroundColor:current}]}>
+                <Text style={{color:ink,fontSize:13,fontWeight:'900',fontVariant:['tabular-nums']}}>{selectedTime}</Text>
+                <Text style={{color:ink,fontSize:11,fontWeight:'700',fontFamily:'serif'}}>{NAMES[selected]}</Text>
+              </View>
+              <View style={{flexDirection:'row',alignItems:'center',gap:4}}>
+                {active?<Feather name="check" size={13} color={colors.gold}/>:null}
+                <Text style={{color:colors.text,fontSize:12,fontWeight:'800'}}>{name}</Text>
+              </View>
+              {!readable?<Text style={{color:colors.muted,fontSize:10}}>Bu renkte okunmaz</Text>:null}
+            </Pressable>;
+          })}
+        </View>
       </View>
     </ScrollView>
   </SafeAreaView>;
@@ -245,6 +284,10 @@ const styles=StyleSheet.create({
   small:{flexDirection:'row',alignItems:'center',gap:6,height:32,paddingHorizontal:10,borderRadius:16,borderWidth:1},
   dot:{width:12,height:12,borderRadius:6},
   result:{height:28,paddingHorizontal:10,borderRadius:14,alignItems:'center',justifyContent:'center'},
+  inks:{flexDirection:'row',gap:8},
+  inkOption:{flex:1,alignItems:'center',gap:7,paddingVertical:10,borderRadius:16,borderWidth:1.5},
+  inkBadge:{width:66,height:46,borderRadius:13,alignItems:'center',justifyContent:'center',
+    borderWidth:.8,borderColor:'rgba(8,26,38,.56)'},
   label:{fontSize:10.5,fontWeight:'800',letterSpacing:1.1,marginBottom:-6},
   slider:{height:44,justifyContent:'center'},
   thumb:{position:'absolute',top:7,width:30,height:30,borderRadius:15,borderWidth:3,

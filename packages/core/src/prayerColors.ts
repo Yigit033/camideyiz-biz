@@ -1,5 +1,7 @@
 import type {PrayerKey} from './prayer.ts';
-import {prayerBadgeInk,prayerDialBadgeInk} from './prayerWheelPresentation.ts';
+import {
+  PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,prayerBadgeInk,prayerDialBadgeInk,
+} from './prayerWheelPresentation.ts';
 
 /**
  * Vakit Renkleri (owner, 04.12.2026): each person paints the six prayer
@@ -108,13 +110,100 @@ export function prayerColorHueTone(hex:string):{hue:number;tone:number}{
   return {hue:(hue+360)%360,tone:Math.min(1,Math.max(0,(l-TONE_DARKEST)/(TONE_LIGHTEST-TONE_DARKEST)))};
 }
 
+// ------------------------------------------------------- the text on it
+
+/**
+ * Kart yazısı (owner, 04.12.2026): the text and marks on a prayer's colour
+ * (the dial's badges and icons, the filled prayer card, the widgets) follow
+ * the app's choice ("Otomatik"), or the person's: a dark or a light ink of
+ * the colour's own family. A choice that would not read on the colour is
+ * not offered, and a colour changed under a choice falls back to Otomatik.
+ */
+export type PrayerInkMode='auto'|'dark'|'light';
+export type PrayerInkChoice=Partial<Record<PrayerKey,'dark'|'light'>>;
+/** The least contrast an ink must keep on its colour to be offered. The
+ * badge text is heavy (weight 900), so the bold-text measure applies. */
+export const PRAYER_INK_MIN_CONTRAST=3;
+
+function luminance(hex:string):number{
+  const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+    .map(x=>x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4));
+  return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+}
+export function contrastRatio(a:string,b:string):number{
+  const [x,y]=[luminance(a),luminance(b)];
+  return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+}
+/** A deep or a pale shade of the colour itself, as close to the colour as
+ * still reads at 4.5:1; the plain ink when no shade does. */
+function familyInk(hex:string,base:string):string{
+  for(const t of [.8,.84,.88]){
+    const tinted=mixHex(hex,base===PRAYER_BADGE_LIGHT_INK?255:-1,t,base);
+    if(contrastRatio(tinted,hex)>=4.5)return tinted;
+  }
+  return base;
+}
+export type PrayerInkOptions={
+  /** What Otomatik gives (the dial badge's text), and its icon ink. */
+  auto:{badge:string;icon:string};
+  dark:{ink:string;readable:boolean};
+  light:{ink:string;readable:boolean};
+};
+export function prayerInkOptions(key:PrayerKey,hex:string):PrayerInkOptions{
+  if(!isHexColor(hex))throw new RangeError('Invalid colour');
+  const auto={badge:prayerDialBadgeInkFor(key,hex),icon:prayerBadgeInk(hex)};
+  const option=(base:string)=>{
+    const ink=familyInk(hex,base);
+    // What Otomatik already shows stays selectable (the owner's dark ink on
+    // the app's own Yatsı).
+    return {ink,readable:contrastRatio(ink,hex)>=PRAYER_INK_MIN_CONTRAST||ink===auto.badge};
+  };
+  return {auto,dark:option(PRAYER_BADGE_DARK_INK),light:option(PRAYER_BADGE_LIGHT_INK)};
+}
+/** The mode in effect: the person's choice while it reads, else Otomatik. */
+export function effectivePrayerInk(key:PrayerKey,hex:string,choice:PrayerInkChoice|null|undefined):PrayerInkMode{
+  const mode=choice?.[key];
+  if(mode!=='dark'&&mode!=='light')return 'auto';
+  return prayerInkOptions(key,hex)[mode].readable?mode:'auto';
+}
+/** The inks to paint with, per prayer: the badge text and the icons/filled
+ * card text. Otomatik keeps the two the app has always used. */
+export type PrayerInks=Readonly<Record<PrayerKey,{badge:string;icon:string}>>;
+export function resolvePrayerInks(palette:PrayerPalette,choice:PrayerInkChoice|null|undefined):PrayerInks{
+  const inks={} as Record<PrayerKey,{badge:string;icon:string}>;
+  for(const key of KEYS){
+    const options=prayerInkOptions(key,palette[key]);
+    const mode=effectivePrayerInk(key,palette[key],choice);
+    inks[key]=mode==='auto'?options.auto:{badge:options[mode].ink,icon:options[mode].ink};
+  }
+  return inks;
+}
+export function parsePrayerInkChoice(value:unknown):PrayerInkChoice{
+  const choice:PrayerInkChoice={};
+  if(!value||typeof value!=='object'||Array.isArray(value))return choice;
+  for(const key of KEYS){
+    const mode=(value as Record<string,unknown>)[key];
+    if(mode==='dark'||mode==='light')choice[key]=mode;
+  }
+  return choice;
+}
+export function choosePrayerInk(choice:PrayerInkChoice,key:PrayerKey,mode:PrayerInkMode):PrayerInkChoice{
+  const next={...choice};
+  if(mode==='auto')delete next[key];else next[key]=mode;
+  return next;
+}
+
 // ---------------------------------------------------------- the widgets
 
 /** The widgets' shades of a prayer colour: brighter on their navy cards,
  * deeper on ivory (the boxes' outlines and icons). */
-function mixHex(hex:string,target:number,t:number):string{
-  return '#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-t)+target*t)
-    .toString(16).padStart(2,'0')).join('').toUpperCase();
+/** `hex` toward a grey level (`target` 0–255), or toward another colour
+ * (`toward`) when `target` is -1. */
+function mixHex(hex:string,target:number,t:number,toward?:string):string{
+  return '#'+[1,3,5].map(i=>{
+    const to=target>=0||!toward?target:parseInt(toward.slice(i,i+2),16);
+    return Math.round(parseInt(hex.slice(i,i+2),16)*(1-t)+to*t).toString(16).padStart(2,'0');
+  }).join('').toUpperCase();
 }
 export function prayerWidgetAccent(hex:string,card:'dark'|'light'):string{
   if(!isHexColor(hex))throw new RangeError('Invalid colour');
@@ -132,12 +221,13 @@ export type WidgetPrayerPalette={
   v:1;colors:string[];inks:string[];badgeInks:string[];
   accentDark:string[];accentLight:string[];custom:boolean[];
 };
-export function widgetPrayerPalette(palette:PrayerPalette):WidgetPrayerPalette{
+export function widgetPrayerPalette(palette:PrayerPalette,inkChoice?:PrayerInkChoice|null):WidgetPrayerPalette{
+  const inks=resolvePrayerInks(palette,inkChoice);
   return {
     v:1,
     colors:KEYS.map(key=>palette[key]),
-    inks:KEYS.map(key=>prayerBadgeInk(palette[key])),
-    badgeInks:KEYS.map(key=>prayerDialBadgeInkFor(key,palette[key])),
+    inks:KEYS.map(key=>inks[key].icon),
+    badgeInks:KEYS.map(key=>inks[key].badge),
     accentDark:KEYS.map(key=>prayerWidgetAccent(palette[key],'dark')),
     accentLight:KEYS.map(key=>prayerWidgetAccent(palette[key],'light')),
     custom:KEYS.map(key=>palette[key]!==DEFAULT_PRAYER_PALETTE[key]),

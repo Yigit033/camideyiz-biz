@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_PRAYER_PALETTE,PRAYER_COLOR_SWATCHES,PRAYER_PALETTE_PRESETS,choosePrayerColor,isHexColor,
   parsePrayerColorChoice,prayerColorFromHueTone,prayerColorHueTone,prayerDialBadgeInkFor,resolvePrayerPalette,
-  prayerWidgetAccent,widgetPrayerPalette,
+  prayerWidgetAccent,widgetPrayerPalette,resolvePrayerInks,prayerInkOptions,effectivePrayerInk,
+  parsePrayerInkChoice,choosePrayerInk,contrastRatio,PRAYER_INK_MIN_CONTRAST,
 } from './prayerColors.ts';
-import {PRAYER_BADGE_DARK_INK,prayerDialBadgeInk} from './prayerWheelPresentation.ts';
+import {PRAYER_BADGE_DARK_INK,prayerDialBadgeInk,prayerBadgeInk as prayerBadgeInkOf} from './prayerWheelPresentation.ts';
 
 const luminance=(hex:string)=>{
   const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
@@ -100,4 +101,48 @@ test('the widgets paint with the same colours, inks and shades',()=>{
   // 0x5B + .35×(255−0x5B) = 0x94 …
   assert.equal(prayerWidgetAccent('#5B3F8C','dark'),'#9482B4');
   assert.throws(()=>prayerWidgetAccent('purple','dark'));
+});
+
+test('Kart yazısı: Otomatik, Koyu or Açık, only what reads on the colour',()=>{
+  // Otomatik is what the app has always painted: the owner's dark badge
+  // text on its own six, the icon ink of the colour's family.
+  const own=resolvePrayerInks(DEFAULT_PRAYER_PALETTE,null);
+  for(const [key,hex] of Object.entries(DEFAULT_PRAYER_PALETTE)){
+    assert.equal(own[key as never].badge,prayerDialBadgeInk(hex));
+    assert.equal(own[key as never].icon,prayerBadgeInkOf(hex));
+  }
+  // The app's own Yatsı: Koyu stays selectable (it is Otomatik), Açık reads too.
+  const yatsi=prayerInkOptions('yatsi',DEFAULT_PRAYER_PALETTE.yatsi);
+  assert.ok(yatsi.dark.readable&&yatsi.light.readable);
+  // Öğle's bright cyan: a light ink would not read, so it is not offered.
+  const ogle=prayerInkOptions('ogle',DEFAULT_PRAYER_PALETTE.ogle);
+  assert.ok(ogle.dark.readable);
+  assert.ok(!ogle.light.readable,'light on cyan '+contrastRatio(ogle.light.ink,DEFAULT_PRAYER_PALETTE.ogle).toFixed(2));
+  // Every palette colour has a readable choice, and whatever is offered reads.
+  for(const {hex,name} of PRAYER_COLOR_SWATCHES){
+    const options=prayerInkOptions('aksam',hex);
+    assert.ok(options.dark.readable||options.light.readable,name);
+    for(const mode of ['dark','light'] as const)
+      if(options[mode].readable&&options[mode].ink!==options.auto.badge)
+        assert.ok(contrastRatio(options[mode].ink,hex)>=PRAYER_INK_MIN_CONTRAST,name+' '+mode);
+    assert.notEqual(options.dark.ink,options.light.ink);
+  }
+  // A choice that stops reading after a colour change falls back to Otomatik.
+  assert.equal(effectivePrayerInk('aksam','#1F2F5C',{aksam:'light'}),'light');
+  assert.equal(effectivePrayerInk('aksam','#E9DFC8',{aksam:'light'}),'auto','light ink on ivory');
+  assert.equal(effectivePrayerInk('aksam','#E9DFC8',{}),'auto');
+  // Chosen: badge and icons take the same ink.
+  const mine=resolvePrayerInks(resolvePrayerPalette({aksam:'#1F2F5C'}),{aksam:'light'});
+  assert.equal(mine.aksam.badge,mine.aksam.icon);
+  assert.ok(contrastRatio(mine.aksam.badge,'#1F2F5C')>=4.5);
+  // Stored choices: only known prayers and modes; Otomatik is not stored.
+  assert.deepEqual(parsePrayerInkChoice({aksam:'light',ogle:'auto',yatsi:'pink',kuşluk:'dark'}),{aksam:'light'});
+  assert.deepEqual(parsePrayerInkChoice('light'),{});
+  assert.deepEqual(choosePrayerInk({aksam:'light'},'aksam','auto'),{});
+  assert.deepEqual(choosePrayerInk({},'yatsi','light'),{yatsi:'light'});
+  // The widgets get the same inks.
+  const widget=widgetPrayerPalette(DEFAULT_PRAYER_PALETTE,{yatsi:'light'});
+  assert.equal(widget.badgeInks[5],prayerInkOptions('yatsi',DEFAULT_PRAYER_PALETTE.yatsi).light.ink);
+  assert.equal(widget.inks[5],widget.badgeInks[5]);
+  assert.deepEqual(widget.custom,[false,false,false,false,false,false],'the colour itself is the app’s own');
 });

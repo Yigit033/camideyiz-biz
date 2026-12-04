@@ -11,9 +11,9 @@ import type {KerahatCountdownSettings,PrayerTime,PrayerKey,RestrictionWindow,Urg
 import {
   nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
   kerahatRingWindows,kerahatCountdown,prayerSectorVisualLayout,nearestLiveDialRotation,
-  prayerBadgeInk,prayerDialBadgeInkFor,type PrayerPalette,
+  type PrayerInks,type PrayerPalette,
 } from '@camideyiz/core';
-import {usePrayerPalette} from './prayerPaletteStore';
+import {usePrayerInks,usePrayerPalette} from './prayerPaletteStore';
 import {type ColorTokens} from '@/theme/tokens';
 import {DialLighting} from './DialLighting';
 import {
@@ -149,16 +149,17 @@ function arc(from: number, to: number, radius: number) {
     ' 1 ' + end.x.toFixed(3) + ' ' + end.y.toFixed(3);
 }
 /** One upright pictogram at the exact angular centre of its prayer period. */
-function SectorIcon({sector,size,rotation,dark,narrowest,palette}:{
+function SectorIcon({sector,size,rotation,dark,narrowest,inks}:{
   sector:PrayerArc;size:number;rotation:SharedValue<number>;dark:boolean;narrowest:number;
-  palette:PrayerPalette;
+  inks:PrayerInks;
 }){
   const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
   const point=polar(layout.labelAngle,layout.labelRadius);
   const scale=size/DIAMETER;
   const width=layout.labelWidth*scale,height=layout.labelHeight*scale;
   // Icons take the badge ink: each prayer's own colour family.
-  const contrastInk=prayerBadgeInk(palette[sector.key]);
+  // Otomatik, or the person's Kart yazısı choice (core resolvePrayerInks).
+  const contrastInk=inks[sector.key].icon;
   const unrotate=useAnimatedStyle(()=>({
     transform:[{rotateZ:-rotation.value+'deg'}],
   }));
@@ -178,9 +179,9 @@ function SectorIcon({sector,size,rotation,dark,narrowest,palette}:{
  * room above, between and below the lines. Counter-rotation keeps both text
  * lines upright as the dial turns.
  */
-function SectorStartClock({sector,size,rotation,narrowest,palette,preview=false}:{
+function SectorStartClock({sector,size,rotation,narrowest,palette,inks,preview=false}:{
   sector:PrayerArc;size:number;rotation:SharedValue<number>;narrowest:number;
-  palette:PrayerPalette;preview?:boolean;
+  palette:PrayerPalette;inks:PrayerInks;preview?:boolean;
 }){
   const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
   const point=polar(layout.clockAngle,layout.clockRadius);
@@ -191,8 +192,9 @@ function SectorStartClock({sector,size,rotation,narrowest,palette,preview=false}
   // Owner (03.12.2026): every badge reads in a dark ink of its own colour
   // family, Yatsı's too, inside one dark outline; no badge is singled out
   // (the centre already names the next prayer).
-  // A colour the person chose takes the ink that reads best on it.
-  const ink=prayerDialBadgeInkFor(sector.key,badgeColor);
+  // The app's own colours keep the owner's dark ink, a chosen colour the
+  // ink that reads best on it, unless the person picked Koyu or Açık.
+  const ink=inks[sector.key].badge;
   const badgeBorder='rgba(8,26,38,.56)';
   const unrotate=useAnimatedStyle(()=>({
     transform:[{rotateZ:-rotation.value+'deg'}],
@@ -249,6 +251,7 @@ export function PrayerWheel({
   preview=false, locationName, previousYatsiTime, nextImsakTime, dateLine, kerahatCountdownSettings,
 }: Props) {
   const palette=usePrayerPalette();
+  const inks=usePrayerInks();
   // Placeholders must NEVER be parsed as real clock times or used to calculate phases.
   const sectors = useMemo(() => preview
     ?times.map((item,index)=>({...item,from:index*60,to:(index+1)*60}))
@@ -459,9 +462,9 @@ export function PrayerWheel({
           </G>)}
         </Svg>
         {sectors.map(item=><SectorIcon key={'icon-'+item.key} narrowest={narrowest}
-           sector={item} size={size} rotation={rotation} dark={colors.isDark} palette={palette}/>)}
+           sector={item} size={size} rotation={rotation} dark={colors.isDark} inks={inks}/>)}
         {sectors.map(item=><SectorStartClock key={'clock-'+item.key} narrowest={narrowest}
-          sector={item} size={size} rotation={rotation} preview={preview} palette={palette}/>)}
+          sector={item} size={size} rotation={rotation} preview={preview} palette={palette} inks={inks}/>)}
       </Animated.View>
     </View>
 

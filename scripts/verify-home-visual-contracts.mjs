@@ -351,7 +351,22 @@ assert.doesNotMatch(wheel,/'[^']+(a|e) Kalan'/);
 }
 // The app's own colours keep the dark ink (core prayerDialBadgeInkFor); a
 // colour the person chose takes the ink that reads best on it.
-assert.match(wheel,/const ink=prayerDialBadgeInkFor\(sector\.key,badgeColor\);\n\s*const badgeBorder='rgba\(8,26,38,\.56\)';/);
+assert.match(wheel,/const ink=inks\[sector\.key\]\.badge;\n\s*const badgeBorder='rgba\(8,26,38,\.56\)';/);
+// Kart yazısı (owner, 04.12.2026): Otomatik, Koyu or Açık per prayer, only
+// what reads on the colour; every text on a prayer colour follows it.
+assert.match(wheel,/const contrastInk=inks\[sector\.key\]\.icon;/);
+assert.match(home,/const finalInk=fillInk;/);
+assert.equal((home.match(/fillInk=\{prayerInks\[item\.key\]\.icon\}/g)??[]).length,2,'both prayer-card rows');
+assert.match(read('apps/mobile/src/app/calendar30.tsx'),/color=\{prayerInks\[t\.key\]\.icon\}/);
+{
+  const screen=read('apps/mobile/src/app/prayer-colors.tsx');
+  assert.match(screen,/\(\['auto','dark','light'\] as const\)\.map\(mode=>/);
+  assert.match(screen,/const readable=mode==='auto'\|\|inkOptions\[mode\]\.readable;/);
+  assert.match(screen,/accessibilityRole="radio" disabled=\{!readable\}/,'what would not read cannot be chosen');
+  assert.match(screen,/onPress=\{\(\)=>\{tick\(\);resetPrayer\(selected\);\}\}/,'Varsayılan resets colour and text');
+  const store=read('apps/mobile/src/features/prayer/prayerPaletteStore.ts');
+  assert.match(store,/JSON\.stringify\(\{\.\.\.state\.choice,inks:state\.inkChoice\}\)/,'saved colours keep reading as before');
+}
 // Vakit Renkleri (owner, 04.12.2026): the person's palette paints the dial
 // and every prayer colour in the app; the app's own six stay the defaults
 // (and the widgets').
@@ -369,7 +384,7 @@ assert.match(wheel,/const ink=prayerDialBadgeInkFor\(sector\.key,badgeColor\);\n
   }
   const screen=read('apps/mobile/src/app/prayer-colors.tsx');
   for(const part of ['<PrayerWheel times={times}','PRAYER_PALETTE_PRESETS.map','PRAYER_COLOR_SWATCHES.map',
-    '<Slider label="Renk tonu"','<Slider label="Koyuluk"','choose(selected,DEFAULT_PRAYER_PALETTE[selected])'])
+    '<Slider label="Renk tonu"','<Slider label="Koyuluk"','resetPrayer(selected)'])
     assert.ok(screen.includes(part),'prayer colours screen: '+part);
   assert.match(read('apps/mobile/src/app/(tabs)/more.tsx'),/router\.push\('\/prayer-colors'\)/);
   assert.match(read('apps/mobile/src/app/_layout.tsx'),/<Stack\.Screen name="prayer-colors"/);

@@ -1083,7 +1083,10 @@ console.log('Widget Design 10.0: one system typeface in every widget, '+boxes+
   const paletteSrc=read(p+'WidgetPalette.java');
   const bridge=read(p+'CamideyizWidgetBridge.java');
   const store=read('apps/mobile/src/features/prayer/prayerPaletteStore.ts');
-  assert.match(store,/bridge\.setPrayerPalette\(JSON\.stringify\(widgetPrayerPalette\(palette\)\)\)/);
+  // Colours and the person's Kart yazısı inks travel together.
+  assert.match(store,/bridge\.setPrayerPalette\(JSON\.stringify\(widgetPrayerPalette\(state\.palette,state\.inkChoice\)\)\)/);
+  assert.match(paletteSrc,/return Arrays\.equals\(inks,DEFAULT\.inks\)&&Arrays\.equals\(badgeInks,DEFAULT\.badgeInks\);/,
+    'an ink choice on the app\'s own colours is kept, not dropped as default');
   assert.match(bridge,/boolean changed=WidgetBoundaryScheduler\.setPrayerPalette\(context,json\);\n\s*if\(changed\)WidgetBoundaryAsyncRefresh\.dispatchAppEvent\(context,"palette:changed"\);/);
   assert.match(scheduler,/return \(value\.auto\?"auto":\(value\.light\?"light":"dark"\)\)\+"\|"\+palette\(context\)\.key;/,
     'a new palette changes every render key');

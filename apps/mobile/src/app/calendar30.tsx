@@ -5,13 +5,13 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import Animated,{FadeIn,FadeOut,LinearTransition} from 'react-native-reanimated';
-import {prayerBadgeInk,shiftCalendarDate,splitHijriDate,timeToMinutes,zonedClock,
+import {shiftCalendarDate,splitHijriDate,timeToMinutes,zonedClock,
   type Calendar30Day} from '@camideyiz/core';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import type {ColorTokens} from '@/theme/tokens';
 import {useCalendar30} from '@/features/calendar/useCalendar30';
 import {PRAYER_ICONS} from '@/features/prayer/PrayerWheel';
-import {usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
+import {usePrayerInks,usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
 
 const MONTH_LONG=new Intl.DateTimeFormat('tr-TR',{month:'long',timeZone:'UTC'});
 const WEEKDAY=new Intl.DateTimeFormat('tr-TR',{weekday:'long',timeZone:'UTC'});
@@ -101,6 +101,7 @@ function DayPanel({iso,day,column,cellWidth,pending,today,nowMinutes,sizes,onLay
 }){
   const {colors}=useAppTheme();
   const prayerPalette=usePrayerPalette();
+  const prayerInks=usePrayerInks();
   const look=palette(colors);
   const {date,weekday}=gregorian(iso);
   const next=today&&day?day.times.findIndex(t=>timeToMinutes(t.time)>nowMinutes):-1;
@@ -142,7 +143,7 @@ function DayPanel({iso,day,column,cellWidth,pending,today,nowMinutes,sizes,onLay
           <View style={{width:BADGE,height:BADGE,borderRadius:BADGE/2,backgroundColor:accent,
             alignItems:'center',justifyContent:'center'}}>
             <MaterialCommunityIcons name={PRAYER_ICONS[t.key]} size={14}
-              color={prayerBadgeInk(accent)}/>
+              color={prayerInks[t.key].icon}/>
           </View>
           <View style={{flex:1,minWidth:0}}>
             <Text allowFontScaling={false} numberOfLines={1} style={{
