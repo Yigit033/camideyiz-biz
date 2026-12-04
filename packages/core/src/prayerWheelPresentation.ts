@@ -51,24 +51,33 @@ export function prayerDialBadge(narrowestSectorDegrees:number){
   const height=Math.max(22,Math.min(29,(chord-1)/1.408));
   const width=height*1.32;
   const timeFont=height*.358,nameFont=timeFont*.87;
-  const timeLine=timeFont*DIAL_BADGE_TIME_LINE,nameLine=nameFont*DIAL_BADGE_NAME_LINE;
-  // The two lines touch: the name's taller box already holds the air above
-  // its capitals. What is left goes a little more above than below, since
-  // the name's descender room reads as space under the line.
-  const free=height-timeLine-nameLine;
-  return {radius,width,height,corner:height*.3,timeFont,nameFont,
-    timeLine,nameLine,padTop:free*DIAL_BADGE_TOP_SHARE,padBottom:free*(1-DIAL_BADGE_TOP_SHARE)};
+  // Owner (04.12.2026): three equal spaces, above the clock's digits,
+  // between them and the name's letters, under the name's baseline. Both
+  // lines sit on their own baselines (drawn as SVG / on a canvas), so the
+  // spacing holds whatever font the phone has.
+  const digits=timeFont*DIAL_BADGE_DIGIT_HEIGHT,name=nameFont*DIAL_BADGE_NAME_HEIGHT;
+  const space=(height-digits-name)/3;
+  return {radius,width,height,corner:height*.3,timeFont,nameFont,space,
+    timeBaseline:space+digits,nameBaseline:height-space};
 }
 /**
- * The badge's two line boxes, in em of their own font (owner, 04.12.2026:
- * "Öğle"nin ğ'si görünsün, the clock and the name a touch closer, no font
- * smaller). The clock (digits only) keeps its tight box; the serif name
- * gets one tall enough for the tails of ğ, ş, ç and the marks on Ö and İ,
- * which a 1.05 box cut off. The two lines sit with no gap between them.
+ * The badge's text on its baselines (owner, 04.12.2026: "şu üç çizginin
+ * yüksekliği aynı olacak", with the pinned screenshot). Heights in em of
+ * each line's own font: the clock's digits (the sans cap height), and the
+ * name from its baseline to the top of its capitals and ascenders (İ's dot,
+ * Ö's dots sit above, in the middle space; ğ's tail below, in the last).
  */
-export const DIAL_BADGE_TIME_LINE=1.05;
-export const DIAL_BADGE_NAME_LINE=1.3;
-export const DIAL_BADGE_TOP_SHARE=.56;
+export const DIAL_BADGE_DIGIT_HEIGHT=.711;
+export const DIAL_BADGE_NAME_HEIGHT=.75;
+/** "Fontların etrafında ince bir beyaza yakın çizgi": a thin halo round
+ * both lines, as a stroke this many em wide (half of it shows outside). */
+export const DIAL_BADGE_HALO=.14;
+/** The halo: near-white round a dark ink, deep navy round a light one. */
+export function prayerDialBadgeHalo(ink:string):string{
+  if(!/^#[0-9a-f]{6}$/i.test(ink))throw new RangeError('Expected six-digit ink');
+  const [r,g,b]=[1,3,5].map(i=>parseInt(ink.slice(i,i+2),16));
+  return .299*r+.587*g+.114*b<128?'rgba(255,250,238,0.82)':'rgba(8,26,38,0.6)';
+}
 /** Icons (owner, 03.12.2026): in the middle of the band; never further out
  * than the old three-quarter mark. */
 export const DIAL_ICON={radius:bandAt(.5),outermost:bandAt(.75),size:24} as const;
@@ -104,10 +113,8 @@ export function prayerSectorVisualLayout(from:number,to:number,
     iconSize:DIAL_ICON.size,
     fontSize:badge.nameFont,
     timeFontSize:badge.timeFont,
-    clockPadTop:badge.padTop,
-    clockPadBottom:badge.padBottom,
-    timeLineHeight:badge.timeLine,
-    nameLineHeight:badge.nameLine,
+    clockTimeBaseline:badge.timeBaseline,
+    clockNameBaseline:badge.nameBaseline,
     clockCorner:badge.corner,
     clockAngle:from,
     clockRadius:badge.radius,

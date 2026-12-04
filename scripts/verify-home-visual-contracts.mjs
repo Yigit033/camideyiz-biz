@@ -335,10 +335,13 @@ assert.match(wheel,/style=\{\[StyleSheet\.absoluteFill,innerMarksStyle\]\}/);
 assert.match(wheel,/prayerSectorVisualLayout\(sector\.from,sector\.to,narrowest\)/);
 // Owner (04.12.2026): the clock and the name touch and the name's line is
 // tall enough for the tail of ğ ("Öğle"); all from core prayerDialBadge.
-assert.match(wheel,/paddingTop:layout\.clockPadTop\*scale,paddingBottom:layout\.clockPadBottom\*scale,/);
-assert.match(wheel,/lineHeight:layout\.timeLineHeight\*scale,color:ink,fontWeight:'900',/);
-assert.match(wheel,/fontSize:layout\.fontSize\*scale,lineHeight:layout\.nameLineHeight\*scale,/);
-assert.doesNotMatch(wheel,/clockGap|fontSize\*1\.05\*scale/);
+// Owner (04.12.2026): three equal spaces round the clock and the name, both
+// on their baselines (SVG text), a thin halo round the letters.
+assert.match(wheel,/\{line\(sector\.time,layout\.clockTimeBaseline\*scale,timeFont,'sans-serif','900'\)\}/);
+assert.match(wheel,/\{line\(sector\.label,layout\.clockNameBaseline\*scale,nameFont,'serif','700'\)\}/);
+assert.match(wheel,/\(\['halo','ink'\] as const\)\.map/,'the halo under the ink');
+assert.match(wheel,/strokeWidth=\{pass==='ink'\?0:font\*DIAL_BADGE_HALO\}/);
+assert.doesNotMatch(wheel,/clockGap|fontSize\*1\.05\*scale|clockPadTop/);
 // Owner (04.12.2026): "Akşama kalan", not "Akşama Kalan".
 for(const label of ['İmsağa kalan','Güneşe kalan','Öğleye kalan','İkindiye kalan','Akşama kalan','Yatsıya kalan'])
   assert.ok(wheel.includes("'"+label+"'"),label);

@@ -8,7 +8,7 @@ import {
   prayerSectorIconRadius,prayerDialBadgeInk,prayerDialBadgeReach,
   DIAL_BADGE_RADIUS,DIAL_INNER_RIM,DIAL_KERAHET_TRACK,
   kerahatRingWindows,KERAHAT_APPROACH_SECONDS,kerahatCountdown,KERAHAT_ACTIVE_LABEL,
-  DIAL_BADGE_NAME_LINE,DIAL_BADGE_TIME_LINE,
+  DIAL_BADGE_DIGIT_HEIGHT,DIAL_BADGE_NAME_HEIGHT,DIAL_BADGE_HALO,prayerDialBadgeHalo,
   prayerBadgeForeground,PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,
 } from './prayerWheelPresentation.ts';
 import {makeVisualDialSectors,clockSecondsToVisualAngle} from './visualDial.ts';
@@ -200,10 +200,9 @@ test('badges ride the middle of their divider, icons the middle of the band; not
     assert.equal(layout.labelAngle,(sector.from+sector.to)/2,'icon belongs to wedge centre');
     assert.ok(layout.clockRadius+layout.clockHeight/2<169&&layout.clockRadius-layout.clockHeight/2>108);
     assert.ok(layout.labelRadius+layout.labelHeight/2<=168,'icon stays inside the coloured band');
-    // The two line boxes and the room above and below fill the badge exactly.
-    assert.ok(Math.abs(layout.clockPadTop+layout.timeLineHeight+layout.nameLineHeight+
-      layout.clockPadBottom-layout.clockHeight)<1e-9);
-    assert.ok(layout.clockPadTop>layout.clockPadBottom&&layout.clockPadBottom>0);
+    // Both baselines inside the badge, the clock's above the name's.
+    assert.ok(layout.clockTimeBaseline>0&&layout.clockTimeBaseline<layout.clockNameBaseline&&
+      layout.clockNameBaseline<layout.clockHeight);
   }
   // The dial turns through every angle, so the two closest badges must clear
   // each other in the worst direction: chord ≥ the rounded box's diagonal.
@@ -215,24 +214,27 @@ test('badges ride the middle of their divider, icons the middle of the band; not
   }
   assert.ok(prayerDialBadge(85*.25).timeFont>10.1,'a tick larger than the old 10.1 clock');
 });
-test('a badge name keeps the tails of ğ, ş and ç, with the clock a touch closer',()=>{
+test('a badge: three equal spaces round its clock and name, a thin halo round both',()=>{
   for(const minutes of [70,85,140]){
     const badge=prayerDialBadge(minutes*.25);
     // Fonts unchanged: the clock .358 of the badge, the name .87 of it.
     assert.ok(Math.abs(badge.timeFont-badge.height*.358)<1e-9);
     assert.ok(Math.abs(badge.nameFont-badge.timeFont*.87)<1e-9);
-    // Android serif (Noto Serif): ascent 1.069em, descent .293em, ğ's tail
-    // about .22em under the baseline. A centred 1.05 box kept only .137em
-    // under it; the name's box now keeps at least .25em.
-    const under=(DIAL_BADGE_NAME_LINE-(1.069+.293))/2+.293;
-    assert.ok(under>=.25,'room for the tail of ğ');
-    assert.ok((1.05-(1.069+.293))/2+.293<.22,'the old box cut it off');
-    // The clock and the name sit closer than the old .1-height gap.
-    const oldGap=badge.height*.1+badge.nameFont*((1.05-1.362)/2+1.069-.714);
-    const newGap=badge.nameFont*((DIAL_BADGE_NAME_LINE-1.362)/2+1.069-.714);
-    assert.ok(newGap<oldGap*.8,'clock and name a touch closer');
-    assert.equal(DIAL_BADGE_TIME_LINE,1.05);
+    const top=badge.timeBaseline-badge.timeFont*DIAL_BADGE_DIGIT_HEIGHT;
+    const between=badge.nameBaseline-badge.nameFont*DIAL_BADGE_NAME_HEIGHT-badge.timeBaseline;
+    const bottom=badge.height-badge.nameBaseline;
+    // Owner (04.12.2026): the three yellow lines of equal height.
+    assert.ok(Math.abs(top-between)<1e-9&&Math.abs(between-bottom)<1e-9,'equal: '+[top,between,bottom]);
+    assert.ok(Math.abs(top-badge.space)<1e-9);
+    // ğ's tail (about .22 em under the baseline) stays inside the badge,
+    // and the dots of İ and Ö (up to .93 em) inside the middle space.
+    assert.ok(badge.nameFont*.22<bottom,'tail of ğ inside');
+    assert.ok(badge.nameFont*(.93-DIAL_BADGE_NAME_HEIGHT)<between,'dots of İ, Ö clear of the digits');
   }
+  assert.equal(DIAL_BADGE_HALO,.14);
+  assert.equal(prayerDialBadgeHalo('#081A26'),'rgba(255,250,238,0.82)','near-white round a dark ink');
+  assert.equal(prayerDialBadgeHalo('#EAF2FB'),'rgba(8,26,38,0.6)','deep round a light ink');
+  assert.throws(()=>prayerDialBadgeHalo('black'));
 });
 test('inner red ring responds exactly to the user-selected noon duration',()=>{
   const sectors=makeVisualDialSectors(schedule.times);

@@ -11,7 +11,7 @@ import type {KerahatCountdownSettings,PrayerTime,PrayerKey,RestrictionWindow,Urg
 import {
   nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
   kerahatRingWindows,kerahatCountdown,prayerSectorVisualLayout,nearestLiveDialRotation,
-  type PrayerInks,type PrayerPalette,
+  type PrayerInks,type PrayerPalette,DIAL_BADGE_HALO,prayerDialBadgeHalo,
 } from '@camideyiz/core';
 import {usePrayerInks,usePrayerPalette} from './prayerPaletteStore';
 import {type ColorTokens} from '@/theme/tokens';
@@ -200,24 +200,28 @@ function SectorStartClock({sector,size,rotation,narrowest,palette,inks,preview=f
     transform:[{rotateZ:-rotation.value+'deg'}],
   }));
   if(preview)return null;
-  return <Animated.View pointerEvents="none"
+  // Owner (04.12.2026): three equal spaces round the clock and the name,
+  // each line on its own baseline (core prayerDialBadge), and a thin halo
+  // round the letters: the stroke is drawn first, the ink over it.
+  const halo=prayerDialBadgeHalo(ink);
+  const timeFont=layout.timeFontSize*scale,nameFont=layout.fontSize*scale;
+  const line=(text:string,y:number,font:number,family:string,weight:'900'|'700')=>
+    (['halo','ink'] as const).map(pass=><SvgText key={pass} x={width/2} y={y} textAnchor="middle"
+      fontSize={font} fontFamily={family} fontWeight={weight}
+      fill={pass==='ink'?ink:halo} stroke={pass==='ink'?'none':halo}
+      strokeWidth={pass==='ink'?0:font*DIAL_BADGE_HALO} strokeLinejoin="round">{text}</SvgText>);
+  return <Animated.View pointerEvents="none" accessible
+    accessibilityLabel={sector.label+' '+sector.time}
     style={[styles.sectorStartClock,{
       left:point.x*scale-width/2,top:point.y*scale-height/2,
       width,height,borderRadius:layout.clockCorner*scale,
-      // Owner (04.12.2026): the name's taller line keeps the tail of ğ;
-      // the clock and the name sit a touch closer (core prayerDialBadge).
-      paddingTop:layout.clockPadTop*scale,paddingBottom:layout.clockPadBottom*scale,
       borderWidth:.8*scale,
       backgroundColor:badgeColor,borderColor:badgeBorder,
     },unrotate]}>
-    <Text allowFontScaling={false} numberOfLines={1} style={[styles.badgeLine,{
-      fontVariant:['tabular-nums'],fontSize:layout.timeFontSize*scale,
-      lineHeight:layout.timeLineHeight*scale,color:ink,fontWeight:'900',
-    }]}>{sector.time}</Text>
-    <Text allowFontScaling={false} numberOfLines={1} style={[styles.badgeLine,{
-      fontSize:layout.fontSize*scale,lineHeight:layout.nameLineHeight*scale,
-      color:ink,fontFamily:'serif',fontWeight:'700',
-    }]}>{sector.label}</Text>
+    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+      {line(sector.time,layout.clockTimeBaseline*scale,timeFont,'sans-serif','900')}
+      {line(sector.label,layout.clockNameBaseline*scale,nameFont,'serif','700')}
+    </Svg>
   </Animated.View>;
 }
 
@@ -602,7 +606,6 @@ const styles=StyleSheet.create({
   sectorLabel:{position:'absolute',alignItems:'center',justifyContent:'center'},
   sectorStartClock:{position:'absolute',alignItems:'center',justifyContent:'center',
     borderWidth:.8},
-  badgeLine:{textAlign:'center',includeFontPadding:false,textAlignVertical:'center'},
   crown:{position:'absolute'},
   row:{position:'absolute',alignItems:'center',justifyContent:'center'},
   prayerName:{fontFamily:'serif',fontWeight:'800',textAlign:'center',

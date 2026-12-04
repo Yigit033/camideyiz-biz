@@ -232,13 +232,15 @@ const ring=read(p+'PrayerRingBitmapRenderer.java');
     'badge size follows core prayerDialBadge');
   // Owner (04.12.2026): the clock and the name touch; the name's taller box
   // keeps the tail of ğ ("Öğle"); the air left over sits as in the app.
-  assert.equal(javaFloat('BADGE_TIME_LINE'),dial.DIAL_BADGE_TIME_LINE);
-  assert.equal(javaFloat('BADGE_NAME_LINE'),dial.DIAL_BADGE_NAME_LINE);
-  assert.equal(javaFloat('BADGE_TOP_SHARE'),dial.DIAL_BADGE_TOP_SHARE);
-  assert.match(ring,/float timeLine=timeFont\*BADGE_TIME_LINE,nameLine=nameFont\*BADGE_NAME_LINE;\n\s*float padTop=\(h-timeLine-nameLine\)\*BADGE_TOP_SHARE;/);
-  assert.match(ring,/float top=box\.top\+padTop\*u;/);
-  assert.match(ring,/float second=top\+timeLine\*u;/,'no gap between the two lines');
-  assert.match(ring,/second\+nameLine\*u\/2-\(m\.ascent\+m\.descent\)\/2/);
+  // Owner (04.12.2026): three equal spaces round the clock and the name,
+  // both on baselines, a thin halo round both, as in the app.
+  assert.equal(javaFloat('BADGE_DIGIT_HEIGHT'),dial.DIAL_BADGE_DIGIT_HEIGHT);
+  assert.equal(javaFloat('BADGE_NAME_HEIGHT'),dial.DIAL_BADGE_NAME_HEIGHT);
+  assert.equal(javaFloat('BADGE_HALO'),dial.DIAL_BADGE_HALO);
+  assert.match(ring,/float space=\(h-timeFont\*BADGE_DIGIT_HEIGHT-nameFont\*BADGE_NAME_HEIGHT\)\/3f;/);
+  assert.match(ring,/float timeBaseline=space\+timeFont\*BADGE_DIGIT_HEIGHT,nameBaseline=h-space;/);
+  assert.match(ring,/text\.setStrokeWidth\(size\*BADGE_HALO\);\n\s*text\.setColor\(badgeHalo\(ink\)\);/,'halo stroke first');
+  assert.match(ring,/return luma<128f\?Color\.argb\(209,255,250,238\):Color\.argb\(153,8,26,38\);/,'core prayerDialBadgeHalo');
   assert.doesNotMatch(ring,/gap=h\*\.1f/);
   const hexes=name=>[...ring.match(new RegExp(name+'=\\{([^}]*)\\}'))[1].matchAll(/0xFF([0-9A-F]{6})/g)].map(m=>'#'+m[1]);
   // Filled cells take the same inks as the dial icons: the app's own are

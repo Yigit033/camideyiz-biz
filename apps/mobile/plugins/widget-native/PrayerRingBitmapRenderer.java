@@ -6,6 +6,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import biz.camideyiz.app.R;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.LinearGradient;
 import android.graphics.Path;
@@ -245,10 +246,15 @@ public final class PrayerRingBitmapRenderer {
    * 03.12.2026): badges in the middle of their divider's free stretch. */
   static final float DIAL_INNER_RIM=107.1f,DIAL_KERAHET_TRACK=155.25f;
   static final float DIAL_BADGE_RADIUS=(DIAL_INNER_RIM+DIAL_KERAHET_TRACK)/2f;
-  /** core DIAL_BADGE_TIME_LINE / NAME_LINE / TOP_SHARE: the badge's two
-   * line boxes in em of their own font, and the share of the leftover air
-   * above the clock (owner, 04.12.2026: the tail of ğ in "Öğle"). */
-  static final float BADGE_TIME_LINE=1.05f,BADGE_NAME_LINE=1.3f,BADGE_TOP_SHARE=.56f;
+  /** core DIAL_BADGE_DIGIT_HEIGHT / NAME_HEIGHT / HALO (owner, 04.12.2026):
+   * the clock's digits and the name (baseline to its capitals) in em of
+   * their own font, three equal spaces round them; a thin halo round both. */
+  static final float BADGE_DIGIT_HEIGHT=.711f,BADGE_NAME_HEIGHT=.75f,BADGE_HALO=.14f;
+  /** core prayerDialBadgeHalo: near-white round a dark ink, deep navy round a light one. */
+  static int badgeHalo(int ink){
+    float luma=.299f*Color.red(ink)+.587f*Color.green(ink)+.114f*Color.blue(ink);
+    return luma<128f?Color.argb(209,255,250,238):Color.argb(153,8,26,38);
+  }
   /** core DIAL_ICON: icons in the middle of the band, at most three quarters out. */
   static final float DIAL_ICON_RADIUS=106.5f+.5f*65f,DIAL_ICON_OUTERMOST=106.5f+.75f*65f;
   static final float DIAL_ICON=24f,DIAL_ICON_AIR=2f;
@@ -324,6 +330,21 @@ public final class PrayerRingBitmapRenderer {
     clock.setTimeInMillis(millis);
     return clock.get(java.util.Calendar.HOUR_OF_DAY)*3600+clock.get(java.util.Calendar.MINUTE)*60+
         clock.get(java.util.Calendar.SECOND);
+  }
+
+  /** One badge line on its baseline: the halo stroke first, the ink over it. */
+  private static void badgeLine(Canvas canvas,Paint text,Typeface face,float size,String value,
+      float x,float baseline,int ink){
+    text.setTypeface(face);
+    text.setTextSize(size);
+    text.setStyle(Paint.Style.STROKE);
+    text.setStrokeJoin(Paint.Join.ROUND);
+    text.setStrokeWidth(size*BADGE_HALO);
+    text.setColor(badgeHalo(ink));
+    canvas.drawText(value,x,baseline,text);
+    text.setStyle(Paint.Style.FILL);
+    text.setColor(ink);
+    canvas.drawText(value,x,baseline,text);
   }
 
   public static synchronized Bitmap renderDial(Context context,JSONArray times,JSONArray kerahat,
@@ -517,12 +538,11 @@ public final class PrayerRingBitmapRenderer {
         icon.setBounds(Math.round(cx-half),Math.round(cy-half),Math.round(cx+half),Math.round(cy+half));
         icon.draw(canvas);
       }
-      // core prayerDialBadge (owner, 04.12.2026): the clock and the name
-      // touch, the name's taller box keeps the tail of ğ, the air left over
-      // goes a little more above than below.
+      // core prayerDialBadge (owner, 04.12.2026): three equal spaces above
+      // the digits, between digits and name, under the name's baseline.
       float timeFont=h*.358f,nameFont=timeFont*.87f;
-      float timeLine=timeFont*BADGE_TIME_LINE,nameLine=nameFont*BADGE_NAME_LINE;
-      float padTop=(h-timeLine-nameLine)*BADGE_TOP_SHARE;
+      float space=(h-timeFont*BADGE_DIGIT_HEIGHT-nameFont*BADGE_NAME_HEIGHT)/3f;
+      float timeBaseline=space+timeFont*BADGE_DIGIT_HEIGHT,nameBaseline=h-space;
       Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);
       Paint text=new Paint(Paint.ANTI_ALIAS_FLAG);
       text.setTextAlign(Paint.Align.CENTER);
@@ -540,19 +560,11 @@ public final class PrayerRingBitmapRenderer {
         fill.setStrokeWidth(.8f*u);
         fill.setColor(0x8F081A26);
         canvas.drawRoundRect(box,h*.3f*u,h*.3f*u,fill);
-        text.setColor(palette.badgeInks[i]);
-        text.setTypeface(heavy);
-        text.setTextSize(timeFont*u);
-        float top=box.top+padTop*u;
-        Paint.FontMetrics m=text.getFontMetrics();
-        canvas.drawText(times.getJSONObject(i).optString("time","--:--"),cx,
-            top+timeLine*u/2-(m.ascent+m.descent)/2,text);
-        text.setTypeface(serif);
-        text.setTextSize(nameFont*u);
-        m=text.getFontMetrics();
-        float second=top+timeLine*u;
-        canvas.drawText(times.getJSONObject(i).optString("label",NAMES[i]),cx,
-            second+nameLine*u/2-(m.ascent+m.descent)/2,text);
+        int ink=palette.badgeInks[i];
+        badgeLine(canvas,text,heavy,timeFont*u,times.getJSONObject(i).optString("time","--:--"),
+            cx,box.top+timeBaseline*u,ink);
+        badgeLine(canvas,text,serif,nameFont*u,times.getJSONObject(i).optString("label",NAMES[i]),
+            cx,box.top+nameBaseline*u,ink);
       }
     }
     // The stationary medallion: gradient disc, gold rings, 36 gold dots.
