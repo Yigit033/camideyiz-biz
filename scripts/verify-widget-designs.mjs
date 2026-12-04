@@ -228,8 +228,18 @@ const ring=read(p+'PrayerRingBitmapRenderer.java');
   assert.match(ring,/float reach=\(float\)Math\.hypot\(bw\/2f-corner,h\/2f-corner\)\+corner;\n\s*double half=Math\.toRadians\(Math\.min\(sector,180f\)\/2f\);\n\s*float clearance=reach\+DIAL_ICON\/2f\+DIAL_ICON_AIR;\n\s*float across=\(float\)\(DIAL_BADGE_RADIUS\*Math\.sin\(half\)\);\n\s*if\(clearance<=across\)return DIAL_ICON_RADIUS;\n\s*float needed=\(float\)\(DIAL_BADGE_RADIUS\*Math\.cos\(half\)\+Math\.sqrt\(clearance\*clearance-across\*across\)\);\n\s*return Math\.min\(DIAL_ICON_OUTERMOST,Math\.max\(DIAL_ICON_RADIUS,needed\)\);/,
     'widget icon radius is core prayerSectorIconRadius');
   assert.match(ring,/float angle=\(from\[i\]\+to\[i\]\)\/2f\+turn,radius=dialIconRadius\(to\[i\]-from\[i\],h\);/);
-  assert.match(ring,/Math\.max\(22f,Math\.min\(29f,\(chord-1f\)\/1\.408f\)\),bw=h\*1\.32f,gap=h\*\.1f/,
+  assert.match(ring,/Math\.max\(22f,Math\.min\(29f,\(chord-1f\)\/1\.408f\)\),bw=h\*1\.32f;/,
     'badge size follows core prayerDialBadge');
+  // Owner (04.12.2026): the clock and the name touch; the name's taller box
+  // keeps the tail of ğ ("Öğle"); the air left over sits as in the app.
+  assert.equal(javaFloat('BADGE_TIME_LINE'),dial.DIAL_BADGE_TIME_LINE);
+  assert.equal(javaFloat('BADGE_NAME_LINE'),dial.DIAL_BADGE_NAME_LINE);
+  assert.equal(javaFloat('BADGE_TOP_SHARE'),dial.DIAL_BADGE_TOP_SHARE);
+  assert.match(ring,/float timeLine=timeFont\*BADGE_TIME_LINE,nameLine=nameFont\*BADGE_NAME_LINE;\n\s*float padTop=\(h-timeLine-nameLine\)\*BADGE_TOP_SHARE;/);
+  assert.match(ring,/float top=box\.top\+padTop\*u;/);
+  assert.match(ring,/float second=top\+timeLine\*u;/,'no gap between the two lines');
+  assert.match(ring,/second\+nameLine\*u\/2-\(m\.ascent\+m\.descent\)\/2/);
+  assert.doesNotMatch(ring,/gap=h\*\.1f/);
   const hexes=name=>[...ring.match(new RegExp(name+'=\\{([^}]*)\\}'))[1].matchAll(/0xFF([0-9A-F]{6})/g)].map(m=>'#'+m[1]);
   const fillInk=[...scheduler.match(/PRAYER_FILL_INK=\{([^}]*)\}/)[1].matchAll(/"(#[0-9A-F]{6})"/g)].map(m=>m[1]);
   assert.deepEqual(hexes('BADGE_INK'),fillInk,'dial icons and filled cells share the badge inks');

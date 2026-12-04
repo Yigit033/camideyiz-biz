@@ -1420,12 +1420,12 @@ public final class WidgetBoundaryScheduler {
 
   private static String remainingTitle(String next){
     switch(next){
-      case "İmsak":return "İmsağa Kalan";
-      case "Güneş":return "Güneşe Kalan";
-      case "Öğle":return "Öğleye Kalan";
-      case "İkindi":return "İkindiye Kalan";
-      case "Akşam":return "Akşama Kalan";
-      case "Yatsı":return "Yatsıya Kalan";
+      case "İmsak":return "İmsağa kalan";
+      case "Güneş":return "Güneşe kalan";
+      case "Öğle":return "Öğleye kalan";
+      case "İkindi":return "İkindiye kalan";
+      case "Akşam":return "Akşama kalan";
+      case "Yatsı":return "Yatsıya kalan";
       default:return "Kalan";
     }
   }
@@ -1564,8 +1564,9 @@ public final class WidgetBoundaryScheduler {
       card.setTextViewText(COL_DATE_LINES[i],dateLines[i]);
       card.setViewVisibility(COL_DATE_LINES[i],dateLines[i].isEmpty()?View.GONE:View.VISIBLE);
     }
-    String nextName=data.title.endsWith(" Kalan")
-        ?data.title.substring(0,data.title.length()-" Kalan".length()):"";
+    // "Akşama kalan" (owner, 04.12.2026) splits to "Akşama" over a "Kalan" line.
+    String nextName=data.title.endsWith(" kalan")
+        ?data.title.substring(0,data.title.length()-" kalan".length()):"";
     WidgetTypeScale.ColumnType type=WidgetTypeScale.column(context,size,dates,remaining,gap,
         data.city,dateLines,data.labels,data.clocks,nextName,"Kalan","Kerahet");
     card.setTextViewTextSize(R.id.widget_col_city,TypedValue.COMPLEX_UNIT_PX,type.city);

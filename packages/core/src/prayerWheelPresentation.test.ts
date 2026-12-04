@@ -6,7 +6,8 @@ import {
   prayerSectorLabelAngle,prayerSectorVisualLayout,prayerDialBadge,prayerBadgeInk,currentPrayerArc,
   prayerSectorIconRadius,prayerDialBadgeInk,prayerDialBadgeReach,
   DIAL_BADGE_RADIUS,DIAL_INNER_RIM,DIAL_KERAHET_TRACK,
-  kerahatRingWindows,KERAHAT_APPROACH_SECONDS,kerahatCountdown,
+  kerahatRingWindows,KERAHAT_APPROACH_SECONDS,kerahatCountdown,KERAHAT_ACTIVE_LABEL,
+  DIAL_BADGE_NAME_LINE,DIAL_BADGE_TIME_LINE,
   prayerBadgeForeground,PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,
 } from './prayerWheelPresentation.ts';
 import {makeVisualDialSectors,clockSecondsToVisualAngle} from './visualDial.ts';
@@ -198,8 +199,10 @@ test('badges ride the middle of their divider, icons the middle of the band; not
     assert.equal(layout.labelAngle,(sector.from+sector.to)/2,'icon belongs to wedge centre');
     assert.ok(layout.clockRadius+layout.clockHeight/2<169&&layout.clockRadius-layout.clockHeight/2>108);
     assert.ok(layout.labelRadius+layout.labelHeight/2<=168,'icon stays inside the coloured band');
-    // Equal room above, between and below the two lines.
-    assert.ok(Math.abs(layout.clockHeight-3*layout.clockGap-(layout.timeFontSize+layout.fontSize)*1.05)<1.2);
+    // The two line boxes and the room above and below fill the badge exactly.
+    assert.ok(Math.abs(layout.clockPadTop+layout.timeLineHeight+layout.nameLineHeight+
+      layout.clockPadBottom-layout.clockHeight)<1e-9);
+    assert.ok(layout.clockPadTop>layout.clockPadBottom&&layout.clockPadBottom>0);
   }
   // The dial turns through every angle, so the two closest badges must clear
   // each other in the worst direction: chord ≥ the rounded box's diagonal.
@@ -210,6 +213,25 @@ test('badges ride the middle of their divider, icons the middle of the band; not
     assert.ok(effective<=chord||badge.height===22,'badges collide at '+minutes+' min');
   }
   assert.ok(prayerDialBadge(85*.25).timeFont>10.1,'a tick larger than the old 10.1 clock');
+});
+test('a badge name keeps the tails of ğ, ş and ç, with the clock a touch closer',()=>{
+  for(const minutes of [70,85,140]){
+    const badge=prayerDialBadge(minutes*.25);
+    // Fonts unchanged: the clock .358 of the badge, the name .87 of it.
+    assert.ok(Math.abs(badge.timeFont-badge.height*.358)<1e-9);
+    assert.ok(Math.abs(badge.nameFont-badge.timeFont*.87)<1e-9);
+    // Android serif (Noto Serif): ascent 1.069em, descent .293em, ğ's tail
+    // about .22em under the baseline. A centred 1.05 box kept only .137em
+    // under it; the name's box now keeps at least .25em.
+    const under=(DIAL_BADGE_NAME_LINE-(1.069+.293))/2+.293;
+    assert.ok(under>=.25,'room for the tail of ğ');
+    assert.ok((1.05-(1.069+.293))/2+.293<.22,'the old box cut it off');
+    // The clock and the name sit closer than the old .1-height gap.
+    const oldGap=badge.height*.1+badge.nameFont*((1.05-1.362)/2+1.069-.714);
+    const newGap=badge.nameFont*((DIAL_BADGE_NAME_LINE-1.362)/2+1.069-.714);
+    assert.ok(newGap<oldGap*.8,'clock and name a touch closer');
+    assert.equal(DIAL_BADGE_TIME_LINE,1.05);
+  }
 });
 test('inner red ring responds exactly to the user-selected noon duration',()=>{
   const sectors=makeVisualDialSectors(schedule.times);
@@ -265,9 +287,9 @@ test('the dial counts down to the start and the end of a kerahet window',()=>{
   // Outside the 20-minute notice: no line.
   assert.equal(kerahatCountdown(windows,sunrise.startSeconds-20*60-1),null);
   assert.deepEqual(kerahatCountdown(windows,sunrise.startSeconds-20*60),
-    {state:'approaching',label:'Kerahetin girmesine',clock:'20:00',seconds:1200});
+    {state:'approaching',kind:'sunrise',label:'Kerahetin girmesine',clock:'20:00',seconds:1200});
   assert.deepEqual(kerahatCountdown(windows,sunrise.startSeconds-1),
-    {state:'approaching',label:'Kerahetin girmesine',clock:'00:01',seconds:1});
+    {state:'approaching',kind:'sunrise',label:'Kerahetin girmesine',clock:'00:01',seconds:1});
   // From the first second of the window: the time until it ends.
   const length=sunrise.endSeconds-sunrise.startSeconds;
   const opening=kerahatCountdown(windows,sunrise.startSeconds);
@@ -275,7 +297,7 @@ test('the dial counts down to the start and the end of a kerahet window',()=>{
   assert.equal(opening?.label,'Kerahetin çıkmasına');
   assert.equal(opening?.seconds,length);
   assert.deepEqual(kerahatCountdown(windows,sunrise.endSeconds-(15*60+27)),
-    {state:'active',label:'Kerahetin çıkmasına',clock:'15:27',seconds:927});
+    {state:'active',kind:'sunrise',label:'Kerahetin çıkmasına',clock:'15:27',seconds:927});
   assert.equal(kerahatCountdown(windows,sunrise.endSeconds-1)?.clock,'00:01');
   assert.equal(kerahatCountdown(windows,sunrise.endSeconds),null);
   // Fractions of a second round up; the next window counts on its own.
@@ -285,6 +307,22 @@ test('the dial counts down to the start and the end of a kerahet window',()=>{
   // An hour or more reads H:MM:SS.
   const long=[{...sunrise,startSeconds:sec(7,0),endSeconds:sec(8,5)}];
   assert.equal(kerahatCountdown(long,sec(7,0))?.clock,'1:05:00');
+});
+
+test('the kerahet windows that end as a prayer begins read only "Kerahet Vakti"',()=>{
+  // Owner (04.12.2026): before Öğle and before Akşam the window ends when
+  // the prayer begins, so a countdown would repeat the "… kalan" clock.
+  for(const window of windows.filter(entry=>entry.kind!=='sunrise')){
+    const mid=(window.startSeconds+window.endSeconds)/2;
+    assert.deepEqual(kerahatCountdown(windows,mid),{state:'active',kind:window.kind,
+      label:KERAHAT_ACTIVE_LABEL,clock:null,seconds:Math.ceil(window.endSeconds-mid)});
+    assert.equal(KERAHAT_ACTIVE_LABEL,'Kerahet Vakti');
+    // Its 20-minute notice still counts down: the prayer is further off.
+    const notice=kerahatCountdown(windows,window.startSeconds-300);
+    assert.equal(notice?.label,'Kerahetin girmesine');
+    assert.equal(notice?.clock,'05:00');
+  }
+  assert.equal(windows.filter(entry=>entry.kind!=='sunrise').length,2);
 });
 
 test('the dial badges keep clear of the inner rim and the kerahet track',()=>{

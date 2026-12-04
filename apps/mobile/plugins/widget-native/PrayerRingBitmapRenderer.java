@@ -245,6 +245,10 @@ public final class PrayerRingBitmapRenderer {
    * 03.12.2026): badges in the middle of their divider's free stretch. */
   static final float DIAL_INNER_RIM=107.1f,DIAL_KERAHET_TRACK=155.25f;
   static final float DIAL_BADGE_RADIUS=(DIAL_INNER_RIM+DIAL_KERAHET_TRACK)/2f;
+  /** core DIAL_BADGE_TIME_LINE / NAME_LINE / TOP_SHARE: the badge's two
+   * line boxes in em of their own font, and the share of the leftover air
+   * above the clock (owner, 04.12.2026: the tail of ğ in "Öğle"). */
+  static final float BADGE_TIME_LINE=1.05f,BADGE_NAME_LINE=1.3f,BADGE_TOP_SHARE=.56f;
   /** core DIAL_ICON: icons in the middle of the band, at most three quarters out. */
   static final float DIAL_ICON_RADIUS=106.5f+.5f*65f,DIAL_ICON_OUTERMOST=106.5f+.75f*65f;
   static final float DIAL_ICON=24f,DIAL_ICON_AIR=2f;
@@ -496,7 +500,7 @@ public final class PrayerRingBitmapRenderer {
       float narrowest=360f;
       for(int i=0;i<6;i++)narrowest=Math.min(narrowest,to[i]-from[i]);
       float chord=2f*DIAL_BADGE_RADIUS*(float)Math.sin(Math.toRadians(Math.min(narrowest,120f)/2f));
-      float h=Math.max(22f,Math.min(29f,(chord-1f)/1.408f)),bw=h*1.32f,gap=h*.1f;
+      float h=Math.max(22f,Math.min(29f,(chord-1f)/1.408f)),bw=h*1.32f;
       // Icons in the middle of the band at each prayer's centre angle (a
       // narrow prayer's a little further out) and badges at its start on the
       // middle of the divider, both kept upright.
@@ -511,7 +515,12 @@ public final class PrayerRingBitmapRenderer {
         icon.setBounds(Math.round(cx-half),Math.round(cy-half),Math.round(cx+half),Math.round(cy+half));
         icon.draw(canvas);
       }
+      // core prayerDialBadge (owner, 04.12.2026): the clock and the name
+      // touch, the name's taller box keeps the tail of ğ, the air left over
+      // goes a little more above than below.
       float timeFont=h*.358f,nameFont=timeFont*.87f;
+      float timeLine=timeFont*BADGE_TIME_LINE,nameLine=nameFont*BADGE_NAME_LINE;
+      float padTop=(h-timeLine-nameLine)*BADGE_TOP_SHARE;
       Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);
       Paint text=new Paint(Paint.ANTI_ALIAS_FLAG);
       text.setTextAlign(Paint.Align.CENTER);
@@ -532,16 +541,16 @@ public final class PrayerRingBitmapRenderer {
         text.setColor(BADGE_TEXT_INK[i]);
         text.setTypeface(heavy);
         text.setTextSize(timeFont*u);
-        float top=box.top+gap*u;
+        float top=box.top+padTop*u;
         Paint.FontMetrics m=text.getFontMetrics();
         canvas.drawText(times.getJSONObject(i).optString("time","--:--"),cx,
-            top+timeFont*1.05f*u/2-(m.ascent+m.descent)/2,text);
+            top+timeLine*u/2-(m.ascent+m.descent)/2,text);
         text.setTypeface(serif);
         text.setTextSize(nameFont*u);
         m=text.getFontMetrics();
-        float second=top+timeFont*1.05f*u+gap*u;
+        float second=top+timeLine*u;
         canvas.drawText(times.getJSONObject(i).optString("label",NAMES[i]),cx,
-            second+nameFont*1.05f*u/2-(m.ascent+m.descent)/2,text);
+            second+nameLine*u/2-(m.ascent+m.descent)/2,text);
       }
     }
     // The stationary medallion: gradient disc, gold rings, 36 gold dots.

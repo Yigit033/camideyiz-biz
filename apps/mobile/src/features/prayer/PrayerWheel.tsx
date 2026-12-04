@@ -49,8 +49,8 @@ function blendHex(a:string,b:string,alpha:number):string {
   return '#'+[1,3,5].map(p=>mix(extract(a,p),extract(b,p))).join('');
 }
 const PRAYER_COUNTDOWN_LABELS:Record<PrayerTime['key'],string> = {
-  imsak:'İmsağa Kalan',gunes:'Güneşe Kalan',ogle:'Öğleye Kalan',
-  ikindi:'İkindiye Kalan',aksam:'Akşama Kalan',yatsi:'Yatsıya Kalan',
+  imsak:'İmsağa kalan',gunes:'Güneşe kalan',ogle:'Öğleye kalan',
+  ikindi:'İkindiye kalan',aksam:'Akşama kalan',yatsi:'Yatsıya kalan',
 };
 export const PRAYER_ICONS: Record<PrayerTime['key'], ComponentProps<typeof MaterialCommunityIcons>['name']> = {
   imsak:'moon-waning-crescent',gunes:'weather-sunset-up',ogle:'white-balance-sunny',
@@ -192,16 +192,18 @@ function SectorStartClock({sector,size,rotation,narrowest,preview=false}:{
     style={[styles.sectorStartClock,{
       left:point.x*scale-width/2,top:point.y*scale-height/2,
       width,height,borderRadius:layout.clockCorner*scale,
-      paddingVertical:layout.clockGap*scale,gap:layout.clockGap*scale,
+      // Owner (04.12.2026): the name's taller line keeps the tail of ğ;
+      // the clock and the name sit a touch closer (core prayerDialBadge).
+      paddingTop:layout.clockPadTop*scale,paddingBottom:layout.clockPadBottom*scale,
       borderWidth:.8*scale,
       backgroundColor:badgeColor,borderColor:badgeBorder,
     },unrotate]}>
     <Text allowFontScaling={false} numberOfLines={1} style={[styles.badgeLine,{
       fontVariant:['tabular-nums'],fontSize:layout.timeFontSize*scale,
-      lineHeight:layout.timeFontSize*1.05*scale,color:ink,fontWeight:'900',
+      lineHeight:layout.timeLineHeight*scale,color:ink,fontWeight:'900',
     }]}>{sector.time}</Text>
     <Text allowFontScaling={false} numberOfLines={1} style={[styles.badgeLine,{
-      fontSize:layout.fontSize*scale,lineHeight:layout.fontSize*1.05*scale,
+      fontSize:layout.fontSize*scale,lineHeight:layout.nameLineHeight*scale,
       color:ink,fontFamily:'serif',fontWeight:'700',
     }]}>{sector.label}</Text>
   </Animated.View>;
@@ -503,12 +505,13 @@ export function PrayerWheel({
           </Text>
           {kerahet?<Text allowFontScaling={false} numberOfLines={1}
             adjustsFontSizeToFit minimumFontScale={.8}
-            accessibilityLabel={kerahet.label+' '+kerahet.clock}
+            accessibilityLabel={kerahet.clock?kerahet.label+' '+kerahet.clock:kerahet.label}
             style={[styles.kerahet,{
               color:KERAHET_LABEL_COLOR[kerahet.state][colors.isDark?'dark':'light'],
               fontSize:12.5*unit,lineHeight:CENTER_ROWS.kerahet*unit,
               maxWidth:layout.kerahetMaxWidth,
-            }]}>{kerahet.label+' '}<Text style={styles.kerahetClock}>{kerahet.clock}</Text></Text>:null}
+            }]}>{kerahet.clock?<>{kerahet.label+' '}<Text style={styles.kerahetClock}>{kerahet.clock}</Text></>
+              :kerahet.label}</Text>:null}
         </View>
         <CenterOrnament unit={unit} color={colors.gold}/>
         {/* As wide as the inner gold ring allows at the row's lowest edge. */}

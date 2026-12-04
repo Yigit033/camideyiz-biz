@@ -310,7 +310,22 @@ assert.match(wheel,/style=\{\[StyleSheet\.absoluteFill,innerMarksStyle\]\}/);
 // size and font for all six (prayerDialBadge in core). Every badge reads in
 // a dark ink (Yatsı's too) inside one dark outline; none is singled out.
 assert.match(wheel,/prayerSectorVisualLayout\(sector\.from,sector\.to,narrowest\)/);
-assert.match(wheel,/paddingVertical:layout\.clockGap\*scale,gap:layout\.clockGap\*scale/);
+// Owner (04.12.2026): the clock and the name touch and the name's line is
+// tall enough for the tail of ğ ("Öğle"); all from core prayerDialBadge.
+assert.match(wheel,/paddingTop:layout\.clockPadTop\*scale,paddingBottom:layout\.clockPadBottom\*scale,/);
+assert.match(wheel,/lineHeight:layout\.timeLineHeight\*scale,color:ink,fontWeight:'900',/);
+assert.match(wheel,/fontSize:layout\.fontSize\*scale,lineHeight:layout\.nameLineHeight\*scale,/);
+assert.doesNotMatch(wheel,/clockGap|fontSize\*1\.05\*scale/);
+// Owner (04.12.2026): "Akşama kalan", not "Akşama Kalan".
+for(const label of ['İmsağa kalan','Güneşe kalan','Öğleye kalan','İkindiye kalan','Akşama kalan','Yatsıya kalan'])
+  assert.ok(wheel.includes("'"+label+"'"),label);
+assert.doesNotMatch(wheel,/'[^']+(a|e) Kalan'/);
+{
+  const scheduler=read('apps/mobile/plugins/widget-native/WidgetBoundaryScheduler.java');
+  for(const label of ['İmsağa kalan','Güneşe kalan','Öğleye kalan','İkindiye kalan','Akşama kalan','Yatsıya kalan'])
+    assert.ok(scheduler.includes('return "'+label+'"'),'widget '+label);
+  assert.match(scheduler,/String nextName=data\.title\.endsWith\(" kalan"\)/);
+}
 assert.match(wheel,/const ink=prayerDialBadgeInk\(badgeColor\);\n\s*const badgeBorder='rgba\(8,26,38,\.56\)';/);
 assert.match(wheel,/borderWidth:\.8\*scale,/);
 assert.doesNotMatch(wheel,/next=\{!preview&&item\.key===nextKey\}|badgeBorder=next/,'no white frame on the next prayer');
@@ -324,7 +339,11 @@ assert.match(wheel,/const KERAHET_LABEL_COLOR=\{\n\s*active:\{dark:'#F2A54A',lig
 assert.match(wheel,/const kerahet=preview\|\|isManualSelection\?null:kerahatCountdown\(indicativeWindows,nowSeconds\);\n\s*const showKerahet=kerahet!==null;/);
 assert.match(wheel,/\{kerahet\?<Text allowFontScaling=\{false\} numberOfLines=\{1\}\n\s*adjustsFontSizeToFit minimumFontScale=\{\.8\}/);
 assert.match(wheel,/color:KERAHET_LABEL_COLOR\[kerahet\.state\]\[colors\.isDark\?'dark':'light'\],\n\s*fontSize:12\.5\*unit,lineHeight:CENTER_ROWS\.kerahet\*unit,\n\s*maxWidth:layout\.kerahetMaxWidth,/);
-assert.match(wheel,/\{kerahet\.label\+' '\}<Text style=\{styles\.kerahetClock\}>\{kerahet\.clock\}<\/Text><\/Text>/);
+// Owner (04.12.2026): before Öğle and before Akşam the window ends as the
+// prayer begins; core gives no clock there and the line reads "Kerahet Vakti".
+assert.match(wheel,/\{kerahet\.clock\?<>\{kerahet\.label\+' '\}<Text style=\{styles\.kerahetClock\}>\{kerahet\.clock\}<\/Text><\/>\n\s*:kerahet\.label\}<\/Text>/);
+assert.match(read('packages/core/src/prayerWheelPresentation.ts'),
+  /if\(active&&window\.kind!=='sunrise'\)\n\s*return \{state:'active',kind:window\.kind,label:KERAHAT_ACTIVE_LABEL,clock:null,seconds\};/);
 assert.match(wheel,/kerahetClock:\{fontVariant:\['tabular-nums'\]\}/);
 for(const dial of [260,310,366]){
   // The longest line ("Kerahetin çıkmasına 15:27", ~12em bold) fits its

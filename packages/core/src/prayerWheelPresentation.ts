@@ -49,10 +49,25 @@ export function prayerDialBadge(narrowestSectorDegrees:number){
   // width = 1.32 height, corner = .3 height: effective diagonal ≈ 1.408 height.
   const height=Math.max(22,Math.min(29,(chord-1)/1.408));
   const width=height*1.32;
-  const gap=height*.1;
-  const timeFont=height*.358;
-  return {radius,width,height,gap,corner:height*.3,timeFont,nameFont:timeFont*.87};
+  const timeFont=height*.358,nameFont=timeFont*.87;
+  const timeLine=timeFont*DIAL_BADGE_TIME_LINE,nameLine=nameFont*DIAL_BADGE_NAME_LINE;
+  // The two lines touch: the name's taller box already holds the air above
+  // its capitals. What is left goes a little more above than below, since
+  // the name's descender room reads as space under the line.
+  const free=height-timeLine-nameLine;
+  return {radius,width,height,corner:height*.3,timeFont,nameFont,
+    timeLine,nameLine,padTop:free*DIAL_BADGE_TOP_SHARE,padBottom:free*(1-DIAL_BADGE_TOP_SHARE)};
 }
+/**
+ * The badge's two line boxes, in em of their own font (owner, 04.12.2026:
+ * "Öğle"nin ğ'si görünsün, the clock and the name a touch closer, no font
+ * smaller). The clock (digits only) keeps its tight box; the serif name
+ * gets one tall enough for the tails of ğ, ş, ç and the marks on Ö and İ,
+ * which a 1.05 box cut off. The two lines sit with no gap between them.
+ */
+export const DIAL_BADGE_TIME_LINE=1.05;
+export const DIAL_BADGE_NAME_LINE=1.3;
+export const DIAL_BADGE_TOP_SHARE=.56;
 /** Icons (owner, 03.12.2026): in the middle of the band; never further out
  * than the old three-quarter mark. */
 export const DIAL_ICON={radius:bandAt(.5),outermost:bandAt(.75),size:24} as const;
@@ -88,7 +103,10 @@ export function prayerSectorVisualLayout(from:number,to:number,
     iconSize:DIAL_ICON.size,
     fontSize:badge.nameFont,
     timeFontSize:badge.timeFont,
-    clockGap:badge.gap,
+    clockPadTop:badge.padTop,
+    clockPadBottom:badge.padBottom,
+    timeLineHeight:badge.timeLine,
+    nameLineHeight:badge.nameLine,
     clockCorner:badge.corner,
     clockAngle:from,
     clockRadius:badge.radius,
@@ -237,13 +255,22 @@ export function kerahatRingWindows(
  * window lasts: the time until it ends; within the ring's 20-minute notice
  * before one (KERAHAT_APPROACH_SECONDS): the time until it starts. Seconds
  * round up, so the line never shows 00:00 while the state still holds.
+ *
+ * Owner (04.12.2026): the windows before Öğle and before Akşam end exactly
+ * when that prayer begins, so their countdown would repeat the "… kalan"
+ * clock right above it; while one of them lasts the line reads only
+ * "Kerahet Vakti". The sunrise window ends well before Öğle and keeps its
+ * own countdown.
  */
+export const KERAHAT_ACTIVE_LABEL='Kerahet Vakti';
 export type KerahatCountdown={
   state:'active'|'approaching';
-  /** "Kerahetin çıkmasına" or "Kerahetin girmesine". */
+  kind:RestrictionWindow['kind'];
+  /** "Kerahetin çıkmasına", "Kerahetin girmesine" or "Kerahet Vakti". */
   label:string;
-  /** MM:SS, or H:MM:SS from an hour on. */
-  clock:string;
+  /** MM:SS, or H:MM:SS from an hour on; null where it would repeat the
+   * next prayer's countdown. */
+  clock:string|null;
   seconds:number;
 };
 export function kerahatCountdown(
@@ -258,8 +285,10 @@ export function kerahatCountdown(
   const window=active??next;
   if(!window)return null;
   const seconds=Math.max(1,Math.ceil((active?window.endSeconds:window.startSeconds)-secondsOfDay));
+  if(active&&window.kind!=='sunrise')
+    return {state:'active',kind:window.kind,label:KERAHAT_ACTIVE_LABEL,clock:null,seconds};
   return {
-    state:active?'active':'approaching',
+    state:active?'active':'approaching',kind:window.kind,
     label:active?'Kerahetin çıkmasına':'Kerahetin girmesine',
     clock:countdownClock(seconds),seconds,
   };
