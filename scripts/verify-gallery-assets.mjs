@@ -12,9 +12,9 @@ const full=[...catalog.matchAll(/require\('\.\.\/\.\.\/\.\.\/assets\/gallery\/([
   .map(x=>x[1]);
 const photos=full.filter(name=>!name.endsWith('-thumb.webp'));
 const thumbs=full.filter(name=>name.endsWith('-thumb.webp'));
-// Galeri 3.0 (05.12.2026): 36 photographs, every category represented,
+// Galeri 3.0 (05.12.2026): 48 Islamic photographs, every category represented,
 // every one credited in docs/GALLERY_PHOTOS.md, nothing unused left behind.
-const GALLERY_PHOTOS=36;
+const GALLERY_PHOTOS=48;
 if(photos.length!==GALLERY_PHOTOS||thumbs.length!==GALLERY_PHOTOS)
   throw Error('Expected '+GALLERY_PHOTOS+' full and '+GALLERY_PHOTOS+' thumbnail imports');
 const onDisk=fs.readdirSync(dir).filter(name=>name.endsWith('.webp'));
@@ -49,6 +49,11 @@ for(const name of full){
  }else{
    photoRatios.set(name,ratio);
  }
+ // Tile previews: 600 px wide, sharper than a tile (≤224 pt, about 170 pt
+ // on phones) at any common density, never the tiny, blurry thumbnails
+ // the tiles once had.
+ if(name.endsWith('-thumb.webp')&&meta.width!==600)
+   throw Error('Tile preview must be 600 px wide: '+name+' '+meta.width);
  // The 1080 px wide share needs a 1080 px wide portrait photograph.
  if(!name.endsWith('-thumb.webp')&&(meta.width!==1080||meta.height<meta.width))
    throw Error('Gallery photo must be a 1080 px wide portrait: '+name+' '+meta.width+'x'+meta.height);
@@ -70,11 +75,15 @@ if(!screen.includes('const TILE_PHOTO_RATIO=2/3')||
   throw Error('Gallery tiles must show uncropped full sources with identical row heights');
 if(screen.includes('StyleSheet.absoluteFill')||
    screen.includes('resizeMethod="resize"')||
-   screen.includes('galleryThumbnail(')||
    screen.includes('previewAspectRatio(')||
    screen.includes('heights[0]<=heights[1]'))
   throw Error('Gallery image scaling/masonry regression: full images may zoom or rows stagger');
-if(!screen.includes('galleryPhoto(item.id)'))
-  throw Error('Gallery tiles must use the full images rather than the tiny thumbnails');
+// 48 full 1080 px decodes at once would hold ~340 MB of bitmaps: tiles show
+// the 600 px preview of the same shape; the editor and the share the full.
+if(!screen.includes('<Image source={galleryThumbnail(item.id)??photo}')||!screen.includes('const photo=galleryPhoto(item.id);'))
+  throw Error('Gallery tiles must show the 600 px previews, only for photos that exist');
+const editorScreen=fs.readFileSync(path.join(root,'apps/mobile/src/app/gallery-editor.tsx'),'utf8');
+if(!editorScreen.includes('const photo=asset?galleryPhoto(asset.id):null;')||editorScreen.includes('galleryThumbnail('))
+  throw Error('The editor and the share must use the full 1080 px photograph');
 
 console.log(`Gallery QA OK: ${photos.length} photos + ${thumbs.length} thumbnails`);

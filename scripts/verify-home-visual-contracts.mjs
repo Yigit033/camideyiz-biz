@@ -327,10 +327,12 @@ assert.match(panel,/Ağır Kerahet/);
 assert.match(panel,/Hafif Kerahet/);
 
 // Never silently substitute a pre-cropped thumbnail for the full photograph.
+// Tiles show the 600 px preview of the same shape (verify-gallery-assets
+// checks width and ratio): 48 full decodes at once would hold ~340 MB.
 // A fixed portrait frame with explicit Android Image width/height prevents
 // unexpected source zooming; aligned rows are now the product requirement.
 assert.match(gallery,/const photo=galleryPhoto\(item\.id\)/);
-assert.doesNotMatch(gallery,/galleryThumbnail\(/);
+assert.match(gallery,/<Image source=\{galleryThumbnail\(item\.id\)\?\?photo\}/);
 assert.doesNotMatch(gallery,/previewAspectRatio\(/);
 assert.doesNotMatch(gallery,/StyleSheet\.absoluteFill/);
 assert.doesNotMatch(gallery,/resizeMethod="resize"/);

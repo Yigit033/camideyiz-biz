@@ -11,7 +11,7 @@ import {
   GALLERY_CATEGORIES,type GalleryCategory,
 } from '@camideyiz/core';
 import {
-  GALLERY_SLOTS,READY_GALLERY_COUNT,galleryPhoto,
+  GALLERY_SLOTS,READY_GALLERY_COUNT,galleryPhoto,galleryThumbnail,
   type GallerySlot,
 } from '@/features/gallery/galleryCatalog';
 
@@ -24,6 +24,9 @@ const CATEGORY_NAME:Record<GalleryCategory,string>={
  * Android WebP images must receive explicit pixel dimensions; using
  * absoluteFill + resizeMethod=resize led to top-left enlargement on devices.
  * "contain" preserves every original pixel's composition without cropping.
+ * Tiles show the 600 px preview of each photograph (same shape, sharper
+ * than a ~170 pt tile on any phone): 48 full 1080 px decodes at once would
+ * hold ~340 MB of bitmaps. The editor and the share use the full photo.
  */
 const TILE_PHOTO_RATIO=2/3;
 const TILE_META_HEIGHT=63;
@@ -43,7 +46,7 @@ function GalleryTile({item,width}:{
       height:imageHeight,
       backgroundColor:colors.isDark?'#183346':'#EEECE7',
     }]}>
-      {photo?<Image source={photo}
+      {photo?<Image source={galleryThumbnail(item.id)??photo}
         accessibilityLabel={item.title+' fotoğrafının tamamı'}
         resizeMode="contain" fadeDuration={0}
         style={{width:width-2,height:imageHeight}}
