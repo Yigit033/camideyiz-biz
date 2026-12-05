@@ -263,7 +263,7 @@ export default function GalleryEditor(){
             transform:[{scale}]}}>
             <GalleryCanvas key={asset.id} ref={canvasRef}
               source={photo} slot={asset} draft={draft} hideText={typing}
-              width={exportWidth} aspect={aspect} onImageLoaded={setImageLoaded}/>
+              width={exportWidth} aspect={aspect} photoAspect={photoAspect} onImageLoaded={setImageLoaded}/>
           </View>
           {dragging?<View pointerEvents="none" style={[styles.guide,{top:previewHeight*textY,
             backgroundColor:drag.current.snapped?INK.gold:'rgba(255,255,255,.45)'}]}/>:null}

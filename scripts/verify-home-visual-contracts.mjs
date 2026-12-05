@@ -537,14 +537,20 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
   // app's, in its own shape by default or filling 9:16 / 4:5.
   assert.doesNotMatch(canvas,/blurRadius|resizeMode="contain"|galleryPhotoFraming|borderRadius:12/,'nothing of the app around the photograph');
   assert.equal((canvas.match(/<Image /g)??[]).length,1,'one photograph, edge to edge');
-  assert.match(canvas,/<Image key=\{'photo-'\+slot\.id\} source=\{source\} resizeMode="cover"\n\s*fadeDuration=\{0\} style=\{StyleSheet\.absoluteFill\}/);
-  assert.match(canvas,/const height=Math\.round\(width\/aspect\);/);
+  // The photograph gets exact numbers from core galleryCoverRect (tested):
+  // given absoluteFill, Android drew the WebP from its top-left at its
+  // pixel size, 2.75× too large (05.12.2026; the tiles on 18.11.2026).
+  assert.match(canvas,/<Image key=\{'photo-'\+slot\.id\} source=\{source\} resizeMode="stretch" resizeMethod="scale"\n\s*fadeDuration=\{0\} style=\{\{position:'absolute',left:photo\.left,top:photo\.top,\n\s*width:photo\.width,height:photo\.height\}\}/);
+  assert.match(canvas,/const height=Math\.round\(width\/aspect\);\n\s*const photo=galleryCoverRect\(width,height,photoAspect\);/);
+  const photoImage=canvas.slice(canvas.indexOf("<Image key={'photo-'"),canvas.indexOf('</View>:<Svg'));
+  assert.doesNotMatch(photoImage,/absoluteFill|width:'100%'|resizeMethod="resize"/,'the photograph never sized by the platform');
+  assert.match(editor,/aspect=\{aspect\} photoAspect=\{photoAspect\}/);
   assert.match(canvas,/canvas:\{overflow:'hidden',position:'relative'\},/);
   assert.match(editor,/\{id:'original',label:'Orijinal',name:'Fotoğrafın kendi boyutu'\},/);
   assert.match(editor,/const resolved=Image\.resolveAssetSource\(photo\);/);
   assert.match(editor,/const aspect=galleryAspect\(draft\.format,photoAspect\);/);
   assert.match(editor,/const exportHeight=Math\.round\(exportWidth\/aspect\);/);
-  assert.match(editor,/width=\{exportWidth\} aspect=\{aspect\} onImageLoaded=\{setImageLoaded\}/);
+  assert.match(editor,/width=\{exportWidth\} aspect=\{aspect\} photoAspect=\{photoAspect\} onImageLoaded=\{setImageLoaded\}/);
   assert.doesNotMatch(editor,/photoFit/,'no mat to switch to');
 }
 

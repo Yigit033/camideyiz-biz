@@ -18,6 +18,22 @@ export function galleryAspect(shape:GalleryShape,photoAspect:number|null):number
   return photoAspect!==null&&Number.isFinite(photoAspect)&&photoAspect>0
     ?Math.min(16/9,Math.max(9/16,photoAspect)):4/5;
 }
+/** Where the photograph lies on a canvas `width` × `height`: filling it,
+ * centred, any overflow cropped evenly on the long side (CSS "cover"). The
+ * canvas lays the photograph out with these exact numbers: Android draws a
+ * WebP given only absoluteFill from its top-left at its pixel size, 2.75×
+ * too large on a 2.75× phone (05.12.2026, as the gallery tiles once did on
+ * 18.11.2026). An unknown shape fills the canvas exactly. */
+export function galleryCoverRect(width:number,height:number,photoAspect:number|null):{left:number;top:number;width:number;height:number}{
+  if(photoAspect===null||!Number.isFinite(photoAspect)||photoAspect<=0||!(width>0)||!(height>0))
+    return {left:0,top:0,width,height};
+  if(photoAspect>width/height){
+    const w=height*photoAspect;
+    return {left:(width-w)/2,top:0,width:w,height};
+  }
+  const h=width/photoAspect;
+  return {left:0,top:(height-h)/2,width,height:h};
+}
 /** The shared PNG's pixels: 1080 wide, as tall as its shape. */
 export function galleryExportDimensions(shape:GalleryShape,photoAspect:number|null):{width:number;height:number}{
   return {width:GALLERY_EXPORT_WIDTH,height:Math.round(GALLERY_EXPORT_WIDTH/galleryAspect(shape,photoAspect))};

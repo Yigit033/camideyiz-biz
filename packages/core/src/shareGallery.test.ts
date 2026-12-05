@@ -5,7 +5,7 @@ import {
   DEFAULT_GALLERY_DRAFT,canExportGalleryDesign,cleanGalleryText,
   galleryFormatDimensions,galleryTextRelativeTop,galleryTextFitScale,parseGalleryDraft,
   galleryTextTop,galleryTextDrag,GALLERY_TEXT_Y_MIN,GALLERY_TEXT_Y_MAX,
-  galleryAspect,galleryExportDimensions,GALLERY_EXPORT_WIDTH,
+  galleryAspect,galleryExportDimensions,GALLERY_EXPORT_WIDTH,galleryCoverRect,
 } from './shareGallery.ts';
 
 test('Turkish ready greetings are unique, plain text and do not claim verses',()=>{
@@ -91,4 +91,30 @@ test('the text is dragged on the picture, inside the safe band, settling on the 
   assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,textY:.63})?.textY,.63);
   assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,textY:1.4})?.textY,null);
   assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,textY:'up'})?.textY,null);
+});
+
+test('the photograph is laid out with exact numbers: the whole of it in its own shape, centred and evenly cropped otherwise',()=>{
+  const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-9,a+' ≠ '+b);
+  // Its own shape ('original'): exactly the canvas, nothing cropped or enlarged.
+  for(const aspect of [2/3,1080/1578,9/16,4/5,3/4]){
+    const w=392.7,h=w/galleryAspect('original',aspect);
+    const rect=galleryCoverRect(w,h,aspect);
+    close(rect.left,0);close(rect.top,0);close(rect.width,w);close(rect.height,h);
+  }
+  // 9:16 from a 2:3 photograph: full height, sides cropped evenly.
+  const story=galleryCoverRect(360,640,2/3);
+  close(story.height,640);close(story.width,640*2/3);close(story.left,(360-640*2/3)/2);close(story.top,0);
+  // 4:5 from a 2:3 photograph: full width, top and bottom cropped evenly.
+  const post=galleryCoverRect(400,500,2/3);
+  close(post.width,400);close(post.height,600);close(post.top,-50);close(post.left,0);
+  // Always covers the canvas, centred, never larger than needed to cover it.
+  for(const [w,h,a] of [[300,533,.5],[300,375,1.2],[1080,1920,9/16],[500,500,2/3]] as const){
+    const r=galleryCoverRect(w,h,a);
+    assert.ok(r.left<=1e-9&&r.top<=1e-9&&r.left+r.width>=w-1e-9&&r.top+r.height>=h-1e-9,'covers');
+    close(r.left*2+r.width,w);close(r.top*2+r.height,h);
+    close(r.width/r.height,a);
+    assert.ok(Math.abs(r.width-w)<1e-9||Math.abs(r.height-h)<1e-9,'one side exact');
+  }
+  // Unknown shape or empty canvas: exactly the canvas.
+  for(const odd of [null,0,-2,Number.NaN])assert.deepEqual(galleryCoverRect(300,400,odd),{left:0,top:0,width:300,height:400});
 });

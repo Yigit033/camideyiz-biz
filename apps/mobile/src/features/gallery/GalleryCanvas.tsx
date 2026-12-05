@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import Svg,{Defs,LinearGradient,Stop,Rect,Path,Circle} from 'react-native-svg';
 import type {GalleryDraft,GalleryFont,GalleryTextTone} from '@camideyiz/core';
-import {galleryTextTop,galleryTextFitScale} from '@camideyiz/core';
+import {galleryCoverRect,galleryTextTop,galleryTextFitScale} from '@camideyiz/core';
 import type {GallerySlot} from './galleryCatalog';
 
 export const GALLERY_TONES:Record<GalleryTextTone,string>={
@@ -21,7 +21,10 @@ export const GALLERY_FONTS:Record<GalleryFont,string>=Platform.select({
 
 type Props={
   /** Width, and width ÷ height of the shared picture (core galleryAspect). */
-  width:number;aspect:number;slot:GallerySlot;source:ImageSourcePropType|null;
+  width:number;aspect:number;
+  /** The photograph's own width ÷ height (null when unknown). */
+  photoAspect:number|null;
+  slot:GallerySlot;source:ImageSourcePropType|null;
   draft:GalleryDraft;onImageLoaded?:(loaded:boolean)=>void;
   /** While the text is being typed in the editor's own field. */
   hideText?:boolean;
@@ -54,9 +57,10 @@ export function galleryTextStyle(draft:Pick<GalleryDraft,'font'|'tone'|'textSize
  * ('original') nothing is cropped; 9:16 and 4:5 fill the shape.
  */
 export const GalleryCanvas=forwardRef<ComponentRef<typeof View>,Props>(function GalleryCanvas({
-  width,aspect,slot,source,draft,onImageLoaded,hideText=false,
+  width,aspect,photoAspect,slot,source,draft,onImageLoaded,hideText=false,
 },ref){
   const height=Math.round(width/aspect);
+  const photo=galleryCoverRect(width,height,photoAspect);
   const scale=width/360;
   const y=galleryTextTop(draft);
   const textStyle=useMemo(()=>galleryTextStyle(draft,width),
@@ -68,8 +72,13 @@ export const GalleryCanvas=forwardRef<ComponentRef<typeof View>,Props>(function 
       :'Fotoğraf henüz eklenmemiş şablon önizlemesi'}
     style={[styles.canvas,{width,height,backgroundColor:slot.accent}]}>
     {source?<View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Image key={'photo-'+slot.id} source={source} resizeMode="cover"
-        fadeDuration={0} style={StyleSheet.absoluteFill}
+      {/* Exact numbers, never absoluteFill: Android drew the WebP from its
+          top-left at its pixel size, 2.75× too large (05.12.2026). The box
+          has the photograph's own shape, so stretch draws it 1:1; "scale"
+          keeps Android from re-decoding it at a size of its own guessing. */}
+      <Image key={'photo-'+slot.id} source={source} resizeMode="stretch" resizeMethod="scale"
+        fadeDuration={0} style={{position:'absolute',left:photo.left,top:photo.top,
+          width:photo.width,height:photo.height}}
         onLoad={()=>onImageLoaded?.(true)}
         onError={()=>onImageLoaded?.(false)}/>
     </View>:<Svg width="100%" height="100%"

@@ -16,6 +16,8 @@ Sahibin istekleri (04.12.2026):
   - **Orijinal (varsayılan):** Fotoğrafın kendi oranında, 1080 piksel genişlikte; hiçbir yeri kırpılmaz.
   - **9:16 ve 4:5:** Fotoğraf alanı kenardan kenara doldurur.
   - **Eski taslaklar:** "Tamamını göster" ile kaydedilmiş taslaklar Orijinal olarak açılır. Yazı ve diğer seçimler korunur.
+  - **Fotoğrafın yerleşimi:** Fotoğrafın tuvaldeki yeri kesin sayılarla verilir (core `galleryCoverRect`). Orijinal'de fotoğraf tuvalin tamamıdır, 9:16 ve 4:5'te ortalanır ve taşan kısım iki yandan eşit kırpılır.
+    - Neden: Android, yalnızca `absoluteFill` verilen WebP'yi sol üst köşesinden ve kendi piksel boyutunda çiziyordu. 2,75× yoğunluklu bir telefonda bu, 2,75 kat büyüme demekti; galerideki resim atölyede fazlasıyla büyüyordu (05.12.2026). Galeri kartları aynı sorunu 18.11.2026'da yaşamıştı.
 - **Yazma (WhatsApp gibi):**
   - Resim kararır ve yazı son hâliyle (yazı tipi, renk, boyut) yazılır.
   - Renkler sağda, yazı tipleri ve boyutlar klavyenin üstünde durur.
