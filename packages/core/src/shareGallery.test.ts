@@ -5,7 +5,7 @@ import {
   DEFAULT_GALLERY_DRAFT,canExportGalleryDesign,cleanGalleryText,
   galleryFormatDimensions,galleryTextRelativeTop,galleryTextFitScale,parseGalleryDraft,
   galleryTextTop,galleryTextDrag,GALLERY_TEXT_Y_MIN,GALLERY_TEXT_Y_MAX,
-  galleryPhotoFraming,
+  galleryAspect,galleryExportDimensions,GALLERY_EXPORT_WIDTH,
 } from './shareGallery.ts';
 
 test('Turkish ready greetings are unique, plain text and do not claim verses',()=>{
@@ -32,12 +32,19 @@ test('invalid locally saved draft cannot override validated editor preferences',
   assert.deepEqual(parseGalleryDraft(DEFAULT_GALLERY_DRAFT),DEFAULT_GALLERY_DRAFT);
   assert.equal(parseGalleryDraft({ ...DEFAULT_GALLERY_DRAFT,font:'unknown'}),null);
   assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,text:'x'.repeat(500)}),null);
-  assert.equal(DEFAULT_GALLERY_DRAFT.photoFit,'contain');
-  assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,photoFit:'cover'})?.photoFit,'cover');
-  const {photoFit:_legacyFit,...legacyDraft}=DEFAULT_GALLERY_DRAFT;
-  assert.equal(parseGalleryDraft(legacyDraft)?.photoFit,'contain',
-    'existing saved user messages must survive framing migration');
+  assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,format:'square'}),null);
+  // Drafts from before 05.12.2026 keep their messages: the whole photograph
+  // on a mat ('contain') opens as the photograph's own shape, a filled 9:16
+  // or 4:5 stays as it was, an odd framing value is still rejected.
+  for(const format of ['story','post'] as const){
+    const legacy={...DEFAULT_GALLERY_DRAFT,format,text:'Selam'};
+    assert.equal(parseGalleryDraft({...legacy,photoFit:'contain'})?.format,'original');
+    assert.equal(parseGalleryDraft({...legacy,photoFit:'cover'})?.format,format);
+    assert.equal(parseGalleryDraft({...legacy,photoFit:'cover'})?.text,'Selam');
+    assert.equal(parseGalleryDraft(legacy)?.format,format);
+  }
   assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,photoFit:'stretch'}),null);
+  assert.ok(!('photoFit' in parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,photoFit:'cover'})!),'no framing in new drafts');
 
 });
 
@@ -48,19 +55,22 @@ test('long greetings shrink before they can be truncated by the exported canvas'
   assert.ok(galleryTextRelativeTop('bottom')<=.75);
 });
 
-test('photo framing modes have measurably different layout even for near-9:16 images',()=>{
-  const full=galleryPhotoFraming('contain');
-  const crop=galleryPhotoFraming('cover');
-  assert.deepEqual(full,{horizontalInset:.045,verticalInset:.065,resizeMode:'contain'});
-  assert.deepEqual(crop,{horizontalInset:0,verticalInset:0,resizeMode:'cover'});
-  assert.ok(full.horizontalInset>crop.horizontalInset);
-  assert.ok(full.verticalInset>crop.verticalInset);
-  // Switching 9:16 to 4:5 must not turn "Tam Fotoğraf" into a crop.
-  for(const f of ['story','post'] as const){
-    const dims=galleryFormatDimensions(f);
-    assert.ok(dims.width*(1-2*full.horizontalInset)<dims.width);
-    assert.ok(dims.height*(1-2*full.verticalInset)<dims.height);
-  }
+test('the shared picture is the photograph itself: its own shape by default, or 9:16 / 4:5 filled',()=>{
+  assert.equal(DEFAULT_GALLERY_DRAFT.format,'original');
+  // The photograph's own shape, 1080 wide, nothing added around it.
+  assert.deepEqual(galleryExportDimensions('original',2/3),{width:1080,height:1620});
+  assert.deepEqual(galleryExportDimensions('original',3/4),{width:1080,height:1440});
+  assert.deepEqual(galleryExportDimensions('original',9/16),{width:1080,height:1920});
+  assert.equal(galleryExportDimensions('original',4/3).height,810,'a landscape photograph stays landscape');
+  // Odd panoramas are held between 9:16 and 16:9; an unknown shape is 4:5.
+  assert.equal(galleryAspect('original',.2),9/16);
+  assert.equal(galleryAspect('original',5),16/9);
+  for(const odd of [null,0,-1,Number.NaN,Number.POSITIVE_INFINITY])
+    assert.equal(galleryAspect('original',odd),4/5);
+  // 9:16 and 4:5 do not depend on the photograph.
+  assert.deepEqual(galleryExportDimensions('story',2/3),{width:1080,height:1920});
+  assert.deepEqual(galleryExportDimensions('post',2/3),{width:1080,height:1350});
+  assert.equal(GALLERY_EXPORT_WIDTH,1080);
 });
 
 test('the text is dragged on the picture, inside the safe band, settling on the classic places',()=>{

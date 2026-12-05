@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState,type ComponentRef,type ReactNode} from 'react';
 import {
-  ActivityIndicator,Alert,Keyboard,KeyboardAvoidingView,PanResponder,PixelRatio,Platform,
+  ActivityIndicator,Alert,Image,Keyboard,KeyboardAvoidingView,PanResponder,PixelRatio,
   Pressable,ScrollView,StyleSheet,Text,TextInput,View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -12,7 +12,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   GALLERY_PRESETS,GALLERY_TEXT_MAX_LENGTH,DEFAULT_GALLERY_DRAFT,
   cleanGalleryText,canExportGalleryDesign,parseGalleryDraft,galleryTextDrag,galleryTextTop,
-  type GalleryDraft,type GalleryFont,
+  galleryAspect,galleryExportDimensions,
+  type GalleryDraft,type GalleryFont,type GalleryShape,
   type GalleryTextTone,type GalleryTextPosition,
   type GalleryTextSize,type GalleryShade,
 } from '@camideyiz/core';
@@ -29,8 +30,15 @@ import {captureDesignPng,saveDesignPng,shareDesignPng} from '@/features/gallery/
  * dragged straight on the picture to where it should sit.
  *
  * The canvas is laid out at the export's native 1080 px and only shown
- * scaled, so the shared PNG is as sharp as the phone can draw it.
+ * scaled, so the shared PNG is as sharp as the phone can draw it. What is
+ * shared is the picture itself (owner, 05.12.2026): in its own shape by
+ * default, or filling 9:16 / 4:5; never the studio around it.
  */
+const SHAPES:readonly {id:GalleryShape;label:string;name:string}[]=[
+  {id:'original',label:'Orijinal',name:'Fotoğrafın kendi boyutu'},
+  {id:'story',label:'9:16',name:'WhatsApp Durumu'},
+  {id:'post',label:'4:5',name:'Gönderi'},
+];
 const FONT_OPTIONS:readonly {id:GalleryFont;name:string}[]=[
   {id:'serif',name:'Klasik'},{id:'modern',name:'Modern'},
   {id:'handwriting',name:'El Yazısı'},{id:'condensed',name:'Vurgu'},
@@ -124,9 +132,16 @@ export default function GalleryEditor(){
       ...GALLERY_PRESETS.filter(p=>p.category!==asset.category)]
     :GALLERY_PRESETS,[asset?.category]);
 
+  // The photograph's own shape, read from the bundled image.
+  const photoAspect=useMemo(()=>{
+    if(!photo)return null;
+    const resolved=Image.resolveAssetSource(photo);
+    return resolved?.width&&resolved.height?resolved.width/resolved.height:null;
+  },[photo]);
+  const aspect=galleryAspect(draft.format,photoAspect);
   // Laid out at the export's native size; the stage shows it scaled to fit.
   const exportWidth=1080/PixelRatio.get();
-  const exportHeight=Math.round(exportWidth*(draft.format==='story'?16/9:5/4));
+  const exportHeight=Math.round(exportWidth/aspect);
   const scale=area?Math.min(1,(area.width-28)/exportWidth,(area.height-16)/exportHeight):0;
   const previewWidth=exportWidth*scale,previewHeight=exportHeight*scale;
 
@@ -165,7 +180,7 @@ export default function GalleryEditor(){
       !canExportGalleryDesign(true,draft.text)){
       throw new Error('Onaylı fotoğraf ve mesaj hazır olmalı.');
     }
-    return captureDesignPng(canvasRef,draft.format);
+    return captureDesignPng(canvasRef,galleryExportDimensions(draft.format,photoAspect));
   };
   const share=async()=>{
     if(busy)return;
@@ -214,7 +229,7 @@ export default function GalleryEditor(){
   return <View style={{flex:1,backgroundColor:INK.stage}}>
     <StatusBar style="light"/>
     <SafeAreaView edges={['top','bottom']} style={{flex:1}}>
-      {/* Top: back, the design's name, its shape and the photo's framing. */}
+      {/* Top: back, the design's name and its shape. */}
       <View style={styles.top}>
         <Pressable accessibilityRole="button" accessibilityLabel="Galeriye dön"
           onPress={()=>router.back()} style={styles.round}>
@@ -225,20 +240,14 @@ export default function GalleryEditor(){
           <Text numberOfLines={1} style={{fontSize:11,color:INK.muted}}>{asset.title}</Text>
         </View>
         <View style={styles.segment} accessibilityRole="radiogroup">
-          {([['story','9:16','WhatsApp Durumu'],['post','4:5','Gönderi']] as const).map(([format,ratio,name])=>
-            <Pressable key={format} accessibilityRole="radio" accessibilityLabel={name+' · '+ratio}
-              accessibilityState={{selected:draft.format===format}}
-              onPress={()=>update('format',format)}
-              style={[styles.segmentItem,draft.format===format?{backgroundColor:INK.chipOn}:null]}>
-              <Text style={{color:draft.format===format?INK.gold:INK.muted,fontWeight:'800',fontSize:11.5}}>{ratio}</Text>
+          {SHAPES.map(shape=>
+            <Pressable key={shape.id} accessibilityRole="radio" accessibilityLabel={shape.name+' · '+shape.label}
+              accessibilityState={{selected:draft.format===shape.id}}
+              onPress={()=>update('format',shape.id)}
+              style={[styles.segmentItem,draft.format===shape.id?{backgroundColor:INK.chipOn}:null]}>
+              <Text style={{color:draft.format===shape.id?INK.gold:INK.muted,fontWeight:'800',fontSize:11.5}}>{shape.label}</Text>
             </Pressable>)}
         </View>
-        <Pressable accessibilityRole="button"
-          accessibilityLabel={draft.photoFit==='contain'?'Fotoğrafı çerçeveye doldur (kenarlar kırpılabilir)':'Fotoğrafın tamamını göster'}
-          onPress={()=>{setImageLoaded(false);update('photoFit',draft.photoFit==='contain'?'cover':'contain');}}
-          style={styles.round}>
-          <Feather name={draft.photoFit==='contain'?'maximize-2':'minimize-2'} size={17} color={INK.text}/>
-        </Pressable>
       </View>
 
       {/* The stage: the picture as large as the screen allows, the tools
@@ -254,7 +263,7 @@ export default function GalleryEditor(){
             transform:[{scale}]}}>
             <GalleryCanvas key={asset.id} ref={canvasRef}
               source={photo} slot={asset} draft={draft} hideText={typing}
-              width={exportWidth} onImageLoaded={setImageLoaded}/>
+              width={exportWidth} aspect={aspect} onImageLoaded={setImageLoaded}/>
           </View>
           {dragging?<View pointerEvents="none" style={[styles.guide,{top:previewHeight*textY,
             backgroundColor:drag.current.snapped?INK.gold:'rgba(255,255,255,.45)'}]}/>:null}

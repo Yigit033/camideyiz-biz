@@ -45,11 +45,11 @@ for(const file of walk(resolve(root,'apps/mobile/src'))){
 }
 const exporter=r(pipeline);
 assert.match(exporter,/captureRef\(view,\{\s*result:'tmpfile',format:'png',quality:1,\s*width:dims\.width,height:dims\.height,/);
-assert.match(exporter,/galleryFormatDimensions\(format\)/);
+assert.match(exporter,/const dims=typeof size==='string'\?galleryFormatDimensions\(size\):size;/);
 assert.match(exporter,/Sharing\.shareAsync\(uri,\{\s*mimeType:'image\/png',UTI:'public\.png',/);
 assert.match(exporter,/requestPermissionsAsync\(true,\['photo'\]\)/,'saving stays write-only');
 const editor=r('apps/mobile/src/app/gallery-editor.tsx');
-assert.match(editor,/captureDesignPng\(canvasRef,draft\.format\)/);
+assert.match(editor,/captureDesignPng\(canvasRef,galleryExportDimensions\(draft\.format,photoAspect\)\)/);
 assert.match(editor,/shareDesignPng\(imageForExport\)/);
 assert.match(editor,/saveDesignPng\(imageForExport\)/);
 

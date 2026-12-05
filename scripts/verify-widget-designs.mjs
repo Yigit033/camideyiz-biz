@@ -882,7 +882,15 @@ assert.equal(headerDates,12,'three date headers in both themes');
   close(javaFloat('DATE_RADIUS'),L[0].dateArc.radius,'dates radius');close(javaFloat('DATE_FONT'),L[0].dateArc.fontSize,'dates font');
   close(javaFloat('DATE_MIN_FONT'),layout.DATE_ARC.minFontSize*360/366,'dates min font');
   assert.equal(javaFloat('DATE_SWEEP'),layout.DATE_ARC.maxSweep);
-  assert.match(ring,/canvas\.drawTextOnPath\(dateLine,arc,\(float\)\(Math\.PI\*radius\/2\.0\),0f,date\);/,'the dates centred at the top');
+  // Centred by hand on the upper half-circle with LEFT alignment: CENTER
+  // would make Android add half the path again (05.12.2026, the line's
+  // middle at 3 o'clock). verify-widget-java.mjs runs the arithmetic.
+  assert.match(ring,/arc\.addArc\(new RectF\(mid-radius,mid-radius,mid\+radius,mid\+radius\),180f,180f\);/,'the upper half-circle');
+  assert.match(ring,/canvas\.drawTextOnPath\(dateLine,arc,\n\s*dateArcOffset\(radius,date\.measureText\(dateLine\)\),0f,date\);/,'the dates centred at the top');
+  assert.match(ring,/date\.setTextSize\(dateArcFont\(DATE_FONT\*u,DATE_MIN_FONT\*u,radius,perPx\)\);/,'the dates never cut off');
+  const datePaint=ring.slice(ring.indexOf('Paint date=new Paint'),ring.indexOf('canvas.drawTextOnPath(dateLine'));
+  assert.doesNotMatch(datePaint,/setTextAlign/,'the dates paint keeps LEFT alignment');
+  assert.equal(javaFloat('DATE_SAFE_SWEEP'),170);
   assert.match(ring,/date\.setColor\(dark\?0xFFF4D392:0xFF91652D\);/,'the home dial\'s date gold');
   assert.match(scheduler,/return dates\[0\]\.isEmpty\(\)\?dates\[1\]:dates\[1\]\.isEmpty\(\)\?dates\[0\]:dates\[0\]\+" \| "\+dates\[1\];/);
   const DIAL_LIGHT={...LIGHT,'#3CC8F5':'#0C76B4','#F2A54A':'#A64B0B'};

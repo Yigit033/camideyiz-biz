@@ -530,6 +530,20 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
   assert.match(editor,/transform:\[\{scale\}\]\}\}>\n\s*<GalleryCanvas key=\{asset\.id\} ref=\{canvasRef\}/);
   assert.match(canvas,/const y=galleryTextTop\(draft\);/);
   assert.match(canvas,/export function galleryTextStyle\(/);
+  // Owner (05.12.2026): the shared picture is the photograph itself with
+  // its text: no mat, blurred fill, frame, bars or rounded corners of the
+  // app's, in its own shape by default or filling 9:16 / 4:5.
+  assert.doesNotMatch(canvas,/blurRadius|resizeMode="contain"|galleryPhotoFraming|borderRadius:12/,'nothing of the app around the photograph');
+  assert.equal((canvas.match(/<Image /g)??[]).length,1,'one photograph, edge to edge');
+  assert.match(canvas,/<Image key=\{'photo-'\+slot\.id\} source=\{source\} resizeMode="cover"\n\s*fadeDuration=\{0\} style=\{StyleSheet\.absoluteFill\}/);
+  assert.match(canvas,/const height=Math\.round\(width\/aspect\);/);
+  assert.match(canvas,/canvas:\{overflow:'hidden',position:'relative'\},/);
+  assert.match(editor,/\{id:'original',label:'Orijinal',name:'Fotoğrafın kendi boyutu'\},/);
+  assert.match(editor,/const resolved=Image\.resolveAssetSource\(photo\);/);
+  assert.match(editor,/const aspect=galleryAspect\(draft\.format,photoAspect\);/);
+  assert.match(editor,/const exportHeight=Math\.round\(exportWidth\/aspect\);/);
+  assert.match(editor,/width=\{exportWidth\} aspect=\{aspect\} onImageLoaded=\{setImageLoaded\}/);
+  assert.doesNotMatch(editor,/photoFit/,'no mat to switch to');
 }
 
 // Zikir and Namaz Duaları (owner, 04.12.2026): a second Seçki row, Zikir

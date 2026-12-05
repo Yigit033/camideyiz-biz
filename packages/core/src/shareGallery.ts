@@ -4,19 +4,23 @@
 export const GALLERY_TEXT_MAX_LENGTH=160;
 export type GalleryCategory='cuma'|'dua'|'kandil'|'ramazan'|'bayram'|'gunaydin'|'genel';
 export type GalleryFormat='story'|'post';
-export type GalleryPhotoFit='contain'|'cover';
-/** Exact same framing math is shared by on-screen preview and export capture.
- * Full mode reserves deliberate breathing room around an uncropped image.
- * Fill mode is edge-to-edge and may crop the source by aspect ratio.
- */
-export function galleryPhotoFraming(fit:GalleryPhotoFit){
-  if(fit==='contain')return {
-    horizontalInset:.045,verticalInset:.065,resizeMode:'contain' as const,
-  };
-  if(fit==='cover')return {
-    horizontalInset:0,verticalInset:0,resizeMode:'cover' as const,
-  };
-  throw new RangeError('Unknown gallery framing mode');
+/** The shape of a shared Atölye picture. Owner (05.12.2026): what is shared
+ * is the photograph itself with the text on it, never the app's mat, frame
+ * or bars around it. 'original' (the default) keeps the photograph's own
+ * shape; 'story' (9:16) and 'post' (4:5) fill it edge to edge. */
+export type GalleryShape='original'|GalleryFormat;
+export const GALLERY_EXPORT_WIDTH=1080;
+/** Width ÷ height of the shared picture. The photograph's own shape is kept
+ * between 9:16 and 16:9, so no odd panorama becomes a sliver. */
+export function galleryAspect(shape:GalleryShape,photoAspect:number|null):number{
+  if(shape==='story')return 9/16;
+  if(shape==='post')return 4/5;
+  return photoAspect!==null&&Number.isFinite(photoAspect)&&photoAspect>0
+    ?Math.min(16/9,Math.max(9/16,photoAspect)):4/5;
+}
+/** The shared PNG's pixels: 1080 wide, as tall as its shape. */
+export function galleryExportDimensions(shape:GalleryShape,photoAspect:number|null):{width:number;height:number}{
+  return {width:GALLERY_EXPORT_WIDTH,height:Math.round(GALLERY_EXPORT_WIDTH/galleryAspect(shape,photoAspect))};
 }
 
 export type GalleryFont='serif'|'modern'|'handwriting'|'condensed';
@@ -59,7 +63,7 @@ export function canExportGalleryDesign(hasOwnerPhoto:boolean,text:string):boolea
   return hasOwnerPhoto&&cleanGalleryText(text).trim().length>0;
 }
 export function galleryFormatDimensions(format:GalleryFormat):{width:number;height:number}{
-  return format==='story'?{width:1080,height:1920}:{width:1080,height:1350};
+  return galleryExportDimensions(format,null);
 }
 export function galleryTextRelativeTop(position:GalleryTextPosition):number{
   // Keep captions inside the safe visual band of WhatsApp Story chrome.
@@ -76,30 +80,30 @@ export type GalleryTextSize='small'|'normal'|'large';
 export type GalleryShade='light'|'medium'|'deep';
 export type GalleryDraft={
   text:string;font:GalleryFont;position:GalleryTextPosition;tone:GalleryTextTone;
-  format:GalleryFormat;textSize:GalleryTextSize;shade:GalleryShade;
-  photoFit:GalleryPhotoFit;
+  format:GalleryShape;textSize:GalleryTextSize;shade:GalleryShade;
   /** Where the text was dragged to (0 top … 1 bottom of the canvas); null
    * keeps the chosen top/center/bottom. */
   textY:number|null;
 };
 export const DEFAULT_GALLERY_DRAFT:GalleryDraft={
-  text:'Hayırlı Cumalar',font:'serif',position:'center',tone:'ivory',format:'story',
-  textSize:'normal',shade:'medium',photoFit:'contain',textY:null,
+  text:'Hayırlı Cumalar',font:'serif',position:'center',tone:'ivory',format:'original',
+  textSize:'normal',shade:'medium',textY:null,
 };
 export function parseGalleryDraft(value:unknown):GalleryDraft|null{
   if(!value||typeof value!=='object'||Array.isArray(value))return null;
-  const d=value as Partial<GalleryDraft>;
+  // Drafts saved before 05.12.2026 also carry photoFit: 'contain' (the
+  // whole photograph on a mat) opens as the photograph's own shape now.
+  const d=value as Partial<GalleryDraft>&{photoFit?:unknown};
   if(typeof d.text!=='string'||d.text.length>GALLERY_TEXT_MAX_LENGTH*3||
     !(['serif','modern','handwriting','condensed'] as unknown[]).includes(d.font)||
     !(['top','center','bottom'] as unknown[]).includes(d.position)||
     !(['ivory','white','gold','dark'] as unknown[]).includes(d.tone)||
-    !(['story','post'] as unknown[]).includes(d.format)||
+    !(['original','story','post'] as unknown[]).includes(d.format)||
     !(['small','normal','large'] as unknown[]).includes(d.textSize)||
     !(['light','medium','deep'] as unknown[]).includes(d.shade)||
     (d.photoFit!==undefined&&!(['contain','cover'] as unknown[]).includes(d.photoFit)))return null;
   return {text:cleanGalleryText(d.text),font:d.font!,position:d.position!,
-    tone:d.tone!,format:d.format!,textSize:d.textSize!,shade:d.shade!,
-    photoFit:d.photoFit??'contain',
+    tone:d.tone!,format:d.photoFit==='contain'?'original':d.format!,textSize:d.textSize!,shade:d.shade!,
     // Drafts from before dragging have no textY; an odd one is dropped.
     textY:typeof d.textY==='number'&&d.textY>=GALLERY_TEXT_Y_MIN&&d.textY<=GALLERY_TEXT_Y_MAX?d.textY:null};
 }

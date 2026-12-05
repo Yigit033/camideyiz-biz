@@ -148,8 +148,51 @@ function initialise(work){
     console.error('Widget classes fail to initialise: the app or a widget would crash on first use.');
     process.exit(1);
   }
+  // The dial widgets' dates arc, run for real (05.12.2026: CENTER alignment
+  // plus a hand-made offset put the line's middle at 3 o'clock and cut the
+  // Gregorian date off): every line, short to longest, at every widget
+  // size, is centred at 12 o'clock and stays inside the half-circle.
+  const check=join(fakes,'src','DateArcCheck.java');
+  writeFileSync(check,`package biz.camideyiz.app.widget;
+public final class DateArcCheck{
+  public static void main(String[] args){
+    float R=PrayerRingBitmapRenderer.DATE_RADIUS,F=PrayerRingBitmapRenderer.DATE_FONT,
+      M=PrayerRingBitmapRenderer.DATE_MIN_FONT;
+    double sweep=Math.toRadians(PrayerRingBitmapRenderer.DATE_SWEEP);
+    double safe=Math.toRadians(PrayerRingBitmapRenderer.DATE_SAFE_SWEEP);
+    int failed=0,cases=0;
+    for(float u:new float[]{.5f,1f,1.6f,2.75f,4f})
+      // Lines from "1 Ocak 2027" to well past the longest Hijri | Gregorian
+      // pair, as px of width per px of font (serif bold, ~.5–.62 em a letter).
+      for(int chars=8;chars<=72;chars++)for(float em:new float[]{.5f,.56f,.62f}){
+        cases++;
+        float r=R*u,perPx=chars*em;
+        float size=PrayerRingBitmapRenderer.dateArcFont(F*u,M*u,r,perPx);
+        float width=perPx*size,offset=PrayerRingBitmapRenderer.dateArcOffset(r,width);
+        String at=" (u="+u+", "+chars+" letters × "+em+" em)";
+        if(Math.abs(offset+width/2f-Math.PI*r/2.0)>1e-3*r){failed++;System.err.println("not centred at 12"+at);}
+        if(offset<0f||offset+width>Math.PI*r+1e-3*r){failed++;System.err.println("runs off the half-circle"+at);}
+        if(width>safe*r+1e-3*r){failed++;System.err.println("sweeps past the safe sweep"+at);}
+        if(size>F*u+1e-4f){failed++;System.err.println("larger than the dates font"+at);}
+        if(perPx*F*u<=sweep*r&&Math.abs(size-F*u)>1e-4f){failed++;System.err.println("shrunk although it fits"+at);}
+        if(perPx*M*u<=safe*r&&size<M*u-1e-4f){failed++;System.err.println("below the minimum although it fits"+at);}
+      }
+    if(failed>0)System.exit(1);
+    System.out.println(cases);
+  }
+}`);
+  const built=spawnSync(javac,['-nowarn','-d',join(fakes,'out'),'-cp',[join(work,'out'),jar].join(delimiter),check],{encoding:'utf8'});
+  if(built.status!==0){console.error(built.stdout+built.stderr);process.exit(1);}
+  const arc=spawnSync(java,['-cp',path,'biz.camideyiz.app.widget.DateArcCheck'],{encoding:'utf8'});
+  if(arc.status!==0){
+    console.error(arc.stdout+arc.stderr);
+    console.error('The dial widgets\' dates arc is off: the line is not centred at the top or is cut off.');
+    process.exit(1);
+  }
+  arcCases=Number(arc.stdout.trim());
   return classes.length;
 }
+let arcCases=0;
 
 const work=mkdtempSync(join(tmpdir(),'widget-java-'));
 try{
@@ -173,4 +216,5 @@ try{
 }
 console.log('Widget Java: the '+sources.length+' sources the APK gets compile against '+
   jar.split(/[\\/]/).slice(-2,-1)[0]+' (every widget source is copied by the config plugin); '+
-  initialised+' classes initialise on a JVM, each loaded first');
+  initialised+' classes initialise on a JVM, each loaded first; the dates arc is centred at the top and never cut in '+
+  arcCases+' cases');

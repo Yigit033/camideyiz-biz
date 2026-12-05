@@ -351,6 +351,25 @@ public final class PrayerRingBitmapRenderer {
    * radius, largest and smallest font, widest sweep in degrees) and core
    * DATE_ARC.charWidth is not needed here: the canvas measures the line. */
   static final float DATE_RADIUS=85.981f,DATE_FONT=9.344f,DATE_MIN_FONT=7.377f,DATE_SWEEP=140f;
+  /** The most the line may ever sweep: the upper half-circle less 5° at
+   * each end, so no letter is ever cut off where the path ends. */
+  static final float DATE_SAFE_SWEEP=170f;
+
+  /** The dates' font for a line `perPx` wide per px of font size: as large
+   * as `max` while it sweeps at most DATE_SWEEP, not below `min` for that,
+   * and never so large that it sweeps more than DATE_SAFE_SWEEP. */
+  static float dateArcFont(float max,float min,float radius,float perPx){
+    if(!(perPx>0f))return max;
+    float fit=radius*(float)Math.toRadians(DATE_SWEEP)/perPx;
+    float safe=radius*(float)Math.toRadians(DATE_SAFE_SWEEP)/perPx;
+    return Math.min(Math.min(max,safe),Math.max(min,fit));
+  }
+
+  /** Where a line `width` long starts on the upper half-circle (length
+   * π·radius, 9 o'clock to 3 o'clock) so that its middle sits at 12. */
+  static float dateArcOffset(float radius,float width){
+    return Math.max(0f,((float)Math.PI*radius-width)/2f);
+  }
 
   public static synchronized Bitmap renderDial(Context context,JSONArray times,JSONArray kerahat,
       long nowMs,int size,boolean dark,WidgetPalette palette,String dateLine)throws JSONException{
@@ -592,21 +611,25 @@ public final class PrayerRingBitmapRenderer {
       canvas.drawCircle(mid+101f*k*(float)Math.cos(a),mid+101f*k*(float)Math.sin(a),.68f*k,dot);
     }
     // Owner (04.12.2026): the day's dates along an arc under the gold dots,
-    // in the home dial's gold; shrunk to sweep no more than DATE_SWEEP.
+    // in the home dial's gold, centred at the top.
     if(dateLine!=null&&!dateLine.isEmpty()){
       Paint date=new Paint(Paint.ANTI_ALIAS_FLAG);
       date.setTypeface(Typeface.create(Typeface.SERIF,Typeface.BOLD));
-      date.setTextAlign(Paint.Align.CENTER);
       date.setColor(dark?0xFFF4D392:0xFF91652D);
       date.setLetterSpacing(.025f);
       float radius=DATE_RADIUS*u;
+      // The line's width grows with the font (letter spacing is in em).
       date.setTextSize(DATE_FONT*u);
-      float room=radius*(float)Math.toRadians(DATE_SWEEP),width=date.measureText(dateLine);
-      if(width>room)date.setTextSize(Math.max(DATE_MIN_FONT*u,DATE_FONT*u*room/width));
+      float perPx=date.measureText(dateLine)/(DATE_FONT*u);
+      date.setTextSize(dateArcFont(DATE_FONT*u,DATE_MIN_FONT*u,radius,perPx));
+      // The upper half-circle, left (9 o'clock) to right (3 o'clock).
       Path arc=new Path();
       arc.addArc(new RectF(mid-radius,mid-radius,mid+radius,mid+radius),180f,180f);
-      // CENTER aligns on hOffset: half the half-circle puts it at the top.
-      canvas.drawTextOnPath(dateLine,arc,(float)(Math.PI*radius/2.0),0f,date);
+      // LEFT alignment, centred by hand: CENTER makes Android add half the
+      // path's length on its own (05.12.2026: an extra quarter turn put the
+      // line's middle at 3 o'clock and cut the Gregorian date off).
+      canvas.drawTextOnPath(dateLine,arc,
+          dateArcOffset(radius,date.measureText(dateLine)),0f,date);
     }
     // Inner kerahet marks just inside the inner rim, turning with the dial.
     if(ready&&windows>0){

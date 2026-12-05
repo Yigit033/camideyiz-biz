@@ -10,7 +10,12 @@ Sahibin istekleri (04.12.2026):
 
 - **Görünüm:** Resim koyu bir zeminde ekranın tamamını kaplar ve hiç kaymaz. Atölye, uygulamanın açık ve koyu temasından bağımsız olarak koyudur; fotoğraf düzenleyicileri de böyledir.
 - **Araçlar resmin sağında, yuvarlak düğmeler olarak durur:** yazı, yazı tipi, boyut, renk, yer, karartma ve hazır mesajlar. Seçilen aracın seçenekleri resmin hemen altında açılır, böylece her değişiklik anında görülür.
-- **Üstte:** 9:16 / 4:5 seçimi ve fotoğrafı tam gösterme ya da çerçeveyi doldurma düğmesi.
+- **Üstte:** Orijinal / 9:16 / 4:5 seçimi.
+- **Paylaşılan görsel resmin kendisidir** (sahibin revizesi, 05.12.2026: "resmin kendisini paylaşmak lazım üzerine yazdıklarımız ile beraber"):
+  - Fotoğraf, karartması ve yazı. Uygulamanın zemini, bulanık dolgu, çerçeve, koyu bantlar ve yuvarlak köşeler paylaşılmaz.
+  - **Orijinal (varsayılan):** Fotoğrafın kendi oranında, 1080 piksel genişlikte; hiçbir yeri kırpılmaz.
+  - **9:16 ve 4:5:** Fotoğraf alanı kenardan kenara doldurur.
+  - **Eski taslaklar:** "Tamamını göster" ile kaydedilmiş taslaklar Orijinal olarak açılır. Yazı ve diğer seçimler korunur.
 - **Yazma (WhatsApp gibi):**
   - Resim kararır ve yazı son hâliyle (yazı tipi, renk, boyut) yazılır.
   - Renkler sağda, yazı tipleri ve boyutlar klavyenin üstünde durur.

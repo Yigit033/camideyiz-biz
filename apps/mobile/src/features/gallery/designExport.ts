@@ -7,15 +7,17 @@ import {galleryFormatDimensions,type GalleryFormat} from '@camideyiz/core';
 
 /**
  * The one PNG export pipeline for every shareable design (Gallery photos and
- * religious-day cards): native view capture at the Gallery's 1080 px formats,
- * the system share sheet, or a write-only save to the phone's gallery.
+ * religious-day cards): native view capture at 1080 px wide (a 9:16 or 4:5
+ * format, or the exact pixels of a photograph's own shape), the system
+ * share sheet, or a write-only save to the phone's gallery. Only the
+ * design's own view is captured, never the screen around it.
  */
 export async function captureDesignPng(view:RefObject<ComponentRef<typeof View>|null>,
-  format:GalleryFormat):Promise<string>{
+  size:GalleryFormat|{width:number;height:number}):Promise<string>{
   if(!view.current)throw new Error('Görsel henüz hazır değil.');
   // Give Android one frame to draw image layers after a scroll or a change.
   await new Promise<void>(resolve=>setTimeout(resolve,100));
-  const dims=galleryFormatDimensions(format);
+  const dims=typeof size==='string'?galleryFormatDimensions(size):size;
   const uri=await captureRef(view,{
     result:'tmpfile',format:'png',quality:1,
     width:dims.width,height:dims.height,
