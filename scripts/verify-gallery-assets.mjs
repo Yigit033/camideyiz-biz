@@ -12,7 +12,21 @@ const full=[...catalog.matchAll(/require\('\.\.\/\.\.\/\.\.\/assets\/gallery\/([
   .map(x=>x[1]);
 const photos=full.filter(name=>!name.endsWith('-thumb.webp'));
 const thumbs=full.filter(name=>name.endsWith('-thumb.webp'));
-if(photos.length!==27||thumbs.length!==27)throw Error('Expected 27 full and 27 thumbnail imports');
+// Galeri 3.0 (05.12.2026): 36 photographs, every category represented,
+// every one credited in docs/GALLERY_PHOTOS.md, nothing unused left behind.
+const GALLERY_PHOTOS=36;
+if(photos.length!==GALLERY_PHOTOS||thumbs.length!==GALLERY_PHOTOS)
+  throw Error('Expected '+GALLERY_PHOTOS+' full and '+GALLERY_PHOTOS+' thumbnail imports');
+const onDisk=fs.readdirSync(dir).filter(name=>name.endsWith('.webp'));
+for(const name of onDisk)if(!full.includes(name))throw Error('Unused gallery file bundled: '+name);
+const credits=fs.readFileSync(path.join(root,'docs/GALLERY_PHOTOS.md'),'utf8');
+for(const name of photos){
+  const id=name.replace('.webp','');
+  if(!new RegExp('^\\| '+id+' \\|.*\\]\\(https://(unsplash\\.com|www\\.pexels\\.com)/photo','m').test(credits))
+    throw Error('Photo without an Unsplash/Pexels source in docs/GALLERY_PHOTOS.md: '+id);
+}
+for(const category of ['cuma','dua','kandil','ramazan','bayram','gunaydin','genel'])
+  if(!photos.some(name=>name.startsWith(category+'-')))throw Error('No photo for category '+category);
 const seen=new Set();
 const photoRatios=new Map();
 for(const name of full){
@@ -35,10 +49,9 @@ for(const name of full){
  }else{
    photoRatios.set(name,ratio);
  }
- // 1080px-wide WhatsApp exports cannot recover detail from a narrower
- // original. Warn without rejecting owner-provided photographs.
- if(!name.endsWith('-thumb.webp') && meta.width<1080)
-   console.warn('Source narrower than 1080px: inspect Story export on device:',name,meta.width,meta.height);
+ // The 1080 px wide share needs a 1080 px wide portrait photograph.
+ if(!name.endsWith('-thumb.webp')&&(meta.width!==1080||meta.height<meta.width))
+   throw Error('Gallery photo must be a 1080 px wide portrait: '+name+' '+meta.width+'x'+meta.height);
 }
 
 // The original photograph must fill its own complete *image box*, not be
@@ -62,6 +75,6 @@ if(screen.includes('StyleSheet.absoluteFill')||
    screen.includes('heights[0]<=heights[1]'))
   throw Error('Gallery image scaling/masonry regression: full images may zoom or rows stagger');
 if(!screen.includes('galleryPhoto(item.id)'))
-  throw Error('Gallery must use 27 full images rather than 27 tiny thumbnails');
+  throw Error('Gallery tiles must use the full images rather than the tiny thumbnails');
 
 console.log(`Gallery QA OK: ${photos.length} photos + ${thumbs.length} thumbnails`);
