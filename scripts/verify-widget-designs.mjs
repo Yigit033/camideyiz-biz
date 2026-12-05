@@ -856,10 +856,11 @@ assert.equal(headerDates,12,'three date headers in both themes');
 // minaret, the brand mark while a kerahet window lasts), the fixed title and
 // countdown (its top on the centre line), then an ornament, the one-line
 // "Kerahet vakti" or a label over its own countdown, then the district.
-// The dates run along an arc drawn in the dial art.
+// The dates run along an arc drawn in the dial art (the widgets' alone: the
+// home dial shows them in a row above it, owner 05.12.2026).
 {
   const layout=await import('../apps/mobile/src/features/prayer/centerMedallionLayout.ts');
-  const L=[0,1,2].map(lines=>layout.centerMedallionLayout(360,lines));
+  const L=[0,1,2].map(lines=>layout.centerMedallionLayout(360,lines,'arc'));
   const top=(360-L[0].medallion)/2;
   const crownTop=top+L[0].crown.top,crownBase=top+L[0].crown.base,titleTop=top+L[0].title.top;
   const below=top+L[0].countdown.top+L[0].countdown.height;

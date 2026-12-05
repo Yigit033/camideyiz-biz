@@ -8,9 +8,12 @@
  * identical at every dial size.
  *
  * Owner (04.12.2026), top to bottom:
- * - the day's two dates along an arc under the gold dot ring;
- * - the crown under them: the Ottoman minaret, or the camideyiz logo while
- *   a kerahet window lasts;
+ * - the widgets only: the day's two dates along an arc under the gold dot
+ *   ring. On the home screen they sit in their row above the dial (owner,
+ *   05.12.2026: "sadece widgetlerde uygulayalım, ana sayfamız eskisi gibi
+ *   çemberin üstünde"), so the crown rises to one breath under the dots;
+ * - the crown: the Ottoman minaret, or the camideyiz logo while a kerahet
+ *   window lasts;
  * - "<vakit>a kalan" and its blue countdown, the countdown's top on the
  *   medallion's centre line, its widest place ("kırmızı çizgi"). These
  *   never move;
@@ -37,16 +40,16 @@ export const MEDALLION_RINGS={
 export const MINARET_VIEWBOX={width:40,height:96,top:3.2,bottom:95.8} as const;
 /** The camideyiz logo (home-logo.png, 800×689) and its share of the crown's
  * height: a little shorter than the minaret, so its wide top clears the
- * dates' arc. */
+ * dates' arc, or the dot ring where there is none. */
 export const LOGO_ASPECT=800/689;
 export const LOGO_HEIGHT_SHARE=.8;
-/** One even breath between the dot ring, the dates, the crown. */
+/** One even breath between the dot ring, the dates (if any), the crown. */
 export const CENTER_BREATH=3;
 /** From the crown's base to the title. */
 export const CROWN_TO_TITLE=4;
 
-/** The dates' arc: one line of the medallion's serif, no larger than
- * `fontSize`, shrunk (never below `minFontSize`) to sweep at most
+/** The widgets' dates arc: one line of the medallion's serif, no larger
+ * than `fontSize`, shrunk (never below `minFontSize`) to sweep at most
  * `maxSweep` degrees, so its ends stay above the title row. Ascent and
  * descent in em; `charWidth` is the serif's average advance in em. */
 export const DATE_ARC={fontSize:9.5,minFontSize:7.5,maxSweep:140,ascent:.76,descent:.24,charWidth:.56} as const;
@@ -61,14 +64,18 @@ export const CENTER_GAP={normal:6.5,oneLine:4,twoLines:3} as const;
 export const CENTER_STACK_WIDTH=180;
 
 export type CenterKerahetLines=0|1|2;
+/** Where the day's dates are: on an arc inside the medallion (the dial
+ * widgets) or in the home screen's row above the dial. */
+export type CenterDates='arc'|'above';
 type Box={left:number;top:number;width:number;height:number};
 type Row={top:number;height:number};
 export type CenterMedallionLayout={
   unit:number;
   /** Side of the square medallion, and its centre. */
   medallion:number;centre:number;
-  /** Baseline radius of the dates' arc, and its largest font size. */
-  dateArc:{radius:number;fontSize:number};
+  /** Baseline radius of the dates' arc, and its largest font size (null
+   * when the dates sit above the dial). */
+  dateArc:{radius:number;fontSize:number}|null;
   /** The crown's gold, top to base; the minaret's and the logo's boxes. */
   crown:{top:number;base:number};
   minaret:Box;logo:Box;
@@ -85,7 +92,7 @@ export type CenterMedallionLayout={
   location:Row&{maxWidth:number};
 };
 
-export function centerMedallionLayout(size:number,lines:CenterKerahetLines):CenterMedallionLayout{
+export function centerMedallionLayout(size:number,lines:CenterKerahetLines,dates:CenterDates):CenterMedallionLayout{
   const unit=size/CENTER_DESIGN_DIAL;
   const medallion=size*MEDALLION_FRACTION;
   const ring=medallion/MEDALLION_VIEWBOX;
@@ -99,10 +106,12 @@ export function centerMedallionLayout(size:number,lines:CenterKerahetLines):Cent
   const title={top:centre-(CENTER_ROWS.title+CENTER_ROWS.countdownGap)*unit,height:CENTER_ROWS.title*unit};
 
   // The dates' arc one breath under the dot ring; the crown one breath
-  // under the arc's descenders, down to CROWN_TO_TITLE above the title.
+  // under the arc's descenders (or the dots, without an arc), down to
+  // CROWN_TO_TITLE above the title.
   const fontSize=DATE_ARC.fontSize*unit;
   const radius=dotRing-breath-DATE_ARC.ascent*fontSize;
-  const crownTop=centre-(radius-DATE_ARC.descent*fontSize)+breath;
+  const crownTop=dates==='arc'?centre-(radius-DATE_ARC.descent*fontSize)+breath
+    :centre-dotRing+breath;
   const crownBase=title.top-CROWN_TO_TITLE*unit;
   const gold=crownBase-crownTop;
   const goldShare=(MINARET_VIEWBOX.bottom-MINARET_VIEWBOX.top)/MINARET_VIEWBOX.height;
@@ -132,7 +141,7 @@ export function centerMedallionLayout(size:number,lines:CenterKerahetLines):Cent
   const depth=locationTop+locationHeight-centre;
   return {
     unit,medallion,centre,
-    dateArc:{radius,fontSize},
+    dateArc:dates==='arc'?{radius,fontSize}:null,
     crown:{top:crownTop,base:crownBase},
     minaret:{left:(medallion-minaretWidth)/2,
       top:crownTop-minaretHeight*MINARET_VIEWBOX.top/MINARET_VIEWBOX.height,
@@ -143,12 +152,4 @@ export function centerMedallionLayout(size:number,lines:CenterKerahetLines):Cent
     location:{top:locationTop,height:locationHeight,
       maxWidth:Math.min(CENTER_STACK_WIDTH*unit,2*Math.sqrt(Math.max(0,innerRing**2-depth**2)))},
   };
-}
-
-/** The dates' font size on the arc: as large as DATE_ARC allows while the
- * line sweeps no more than DATE_ARC.maxSweep degrees. */
-export function centerDateFontSize(layout:Pick<CenterMedallionLayout,'unit'|'dateArc'>,text:string):number{
-  const chars=Math.max(1,Array.from(text).length);
-  const fit=layout.dateArc.radius*DATE_ARC.maxSweep*Math.PI/180/(chars*DATE_ARC.charWidth);
-  return Math.max(DATE_ARC.minFontSize*layout.unit,Math.min(layout.dateArc.fontSize,fit));
 }

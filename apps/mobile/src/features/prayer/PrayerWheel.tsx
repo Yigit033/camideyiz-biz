@@ -1,6 +1,6 @@
 import {memo, useEffect, useMemo, useRef, type ComponentProps} from 'react';
 import {Image,StyleSheet,Text,View} from 'react-native';
-import Svg, {Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Stop, Text as SvgText, TextPath} from 'react-native-svg';
+import Svg, {Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Stop, Text as SvgText} from 'react-native-svg';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import Animated, {
   cancelAnimation, Easing, FadeIn, FadeOut, LayoutAnimationConfig, useAnimatedStyle,
@@ -17,7 +17,7 @@ import {usePrayerInks,usePrayerPalette} from './prayerPaletteStore';
 import {type ColorTokens} from '@/theme/tokens';
 import {DialLighting} from './DialLighting';
 import {
-  centerDateFontSize,centerMedallionLayout,CENTER_ROWS,MEDALLION_RINGS,MEDALLION_VIEWBOX,MINARET_VIEWBOX,
+  centerMedallionLayout,CENTER_ROWS,MEDALLION_RINGS,MEDALLION_VIEWBOX,MINARET_VIEWBOX,
 } from './centerMedallionLayout';
 
 /** The camideyiz logo crowns the medallion while a kerahet window lasts. */
@@ -248,8 +248,6 @@ type Props = {
   locationName?: string;
   previousYatsiTime?:string|null;
   nextImsakTime?:string|null;
-  /** "25 Cemaziyelahir 1448 | 4 Aralık 2026 Cuma", along the medallion's top. */
-  dateLine?:string|null;
   /** The person's kerahet countdown choices (Kerahet Vakitleri settings). */
   kerahatCountdownSettings?:KerahatCountdownSettings;
 };
@@ -257,7 +255,7 @@ export function PrayerWheel({
   times, selectedIndex, focusRequest, size,
   colors, countdown, isManualSelection, nowSeconds,
   urgency, nextKey, restriction, indicativeWindows,
-  preview=false, locationName, previousYatsiTime, nextImsakTime, dateLine, kerahatCountdownSettings,
+  preview=false, locationName, previousYatsiTime, nextImsakTime, kerahatCountdownSettings,
 }: Props) {
   const palette=usePrayerPalette();
   const inks=usePrayerInks();
@@ -345,13 +343,13 @@ export function PrayerWheel({
   // 20-minute notice before it. Exploring a prayer hides the line.
   const kerahet=preview||isManualSelection?null
     :kerahatCountdown(indicativeWindows,nowSeconds,kerahatCountdownSettings);
-  const layout=centerMedallionLayout(size,kerahet?kerahet.clock?2:1:0);
+  // The dates sit in the home row above the dial, not on an arc (owner,
+  // 05.12.2026: the arc is the widgets' alone).
+  const layout=centerMedallionLayout(size,kerahet?kerahet.clock?2:1:0,'above');
   const unit=layout.unit;
   // Owner (04.12.2026): while a kerahet window lasts the logo crowns the
   // medallion in the minaret's place.
   const crownLogo=!preview&&kerahatActive;
-  const dateFont=dateLine?centerDateFontSize(layout,dateLine):0;
-  const dateInk=colors.isDark?'#F4D392':'#91652D';
   const kerahetInk=kerahet?KERAHET_LABEL_COLOR[kerahet.state][colors.isDark?'dark':'light']:'';
   const kerahatArcs=ringWindows.flatMap(window=>{
     const from=clockSecondsToVisualAngle(window.startSeconds,times,sectors);
@@ -504,22 +502,10 @@ export function PrayerWheel({
         })}
       </Svg>
       {/* Stationary centre (outside the rotating dial), laid out by
-          centerMedallionLayout: the dates on their arc, the crown, the title
+          centerMedallionLayout: the crown one breath under the gold dots, the title
           and countdown fixed on the centre line, then an ornament or the
           kerahet lines, then the location. Every size scales with the dial;
           texts do not font-scale, so all of it stays inside the ring. */}
-      {dateLine?<Svg pointerEvents="none" style={StyleSheet.absoluteFill}
-        width={layout.medallion} height={layout.medallion}>
-        <Defs>
-          <Path id="centerDateArc" d={'M '+(layout.centre-layout.dateArc.radius)+' '+layout.centre+
-            ' A '+layout.dateArc.radius+' '+layout.dateArc.radius+' 0 0 1 '+
-            (layout.centre+layout.dateArc.radius)+' '+layout.centre}/>
-        </Defs>
-        <SvgText fill={dateInk} fontSize={dateFont} fontFamily="serif" fontWeight="700"
-          letterSpacing={.25*unit} textAnchor="middle">
-          <TextPath href="#centerDateArc" startOffset="50%">{dateLine}</TextPath>
-        </SvgText>
-      </Svg>:null}
       <LayoutAnimationConfig skipEntering>
         {crownLogo
           ?<Animated.View key="crown-logo" entering={FadeIn.duration(450)} exiting={FadeOut.duration(300)}

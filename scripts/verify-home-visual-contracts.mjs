@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
-  centerDateFontSize,centerMedallionLayout,CENTER_BREATH,CENTER_DESIGN_DIAL,CENTER_GAP,CENTER_ROWS,
+  centerMedallionLayout,CENTER_BREATH,CENTER_DESIGN_DIAL,CENTER_GAP,CENTER_ROWS,
   CENTER_STACK_WIDTH,CROWN_TO_TITLE,DATE_ARC,LOGO_ASPECT,LOGO_HEIGHT_SHARE,
   MEDALLION_FRACTION,MEDALLION_RINGS,MEDALLION_VIEWBOX,MINARET_VIEWBOX,
 } from '../apps/mobile/src/features/prayer/centerMedallionLayout.ts';
@@ -66,15 +66,29 @@ assert.match(header,/const timeWidth=Math\.max\(HEADER_MIN_CLOCK,Math\.round\(\(
 assert.match(header,/<View style=\{\{flexDirection:'row',alignItems:'center',gap\}\}/);
 // Place texts in grey; both dates in the widgets' gold, bold.
 assert.match(header,/color:placeInk\}\} numberOfLines=\{1\}/);
-// Owner (04.12.2026): the two dates left the row above the dial; they run
-// along the medallion's top in the widgets' gold.
-assert.doesNotMatch(home,/DateDivider|dateRule|DATE_RULE_GAP/,'no date row above the dial');
-assert.match(home,/return hijri\?hijri\+' \| '\+date:date;/);
-assert.match(home,/dateLine=\{centerDateLine\(now,SCHEDULE\.timezone,official\.days\?\.today\.hijriDate\?\?null\)\}/);
+// Owner (05.12.2026): the dates' arc inside the medallion is the dial
+// widgets' alone; on the home screen the two dates sit in their row above
+// the dial again, in the widgets' gold.
+assert.match(home,/const dateInk=colors\.isDark\?'#F4D392':'#91652D';/);
+assert.match(home,/dateText:\{fontFamily:'serif',fontSize:12\.6,fontWeight:'700',/);
 assert.match(home,/kerahatCountdownSettings=\{kerahatSettings\.countdown\}/);
-assert.match(wheel,/const dateInk=colors\.isDark\?'#F4D392':'#91652D';/);
+assert.doesNotMatch(home,/centerDateLine|dateLine=\{/,'no dates handed to the dial');
+assert.doesNotMatch(wheel,/TextPath|centerDateArc|dateLine|dateInk/,'no dates on an arc in the home dial');
+// Both home states show the row right under the header, above the dial.
+assert.match(home,/onEnableAutoLocation=\{official\.enableAutoLocation\}\/>\n\s*<DateDivider now=\{now\} timezone=\{SCHEDULE\.timezone\} hijriDate=\{official\.days\?\.today\.hijriDate\?\?null\}\/>\n\s*<View style=\{styles\.wheelStage\}>/);
+assert.match(home,/onEnableAutoLocation=\{official\.enableAutoLocation\}\/>\n\s*<DateDivider now=\{now\} timezone="Europe\/Istanbul" hijriDate=\{null\}\/>/);
 assert.match(home,/contentContainerStyle=\{\[styles\.content,\{paddingTop:compact\?7:11\}\]\}/);
 assert.equal((home.match(/<SafeAreaView edges=\{\['top'\]\}/g)??[]).length,2,'both home states sit under the status bar inset');
+
+// Date row: the rule sits at the screen centre with identical gaps; the
+// Hijri date hugs it from the left, the Gregorian date from the right.
+assert.match(home,/const DATE_RULE_GAP=9;/);
+assert.match(home,/dateHijri:\{textAlign:'right'\}/);
+assert.match(home,/dateGregorian:\{textAlign:'left'\}/);
+assert.match(home,/dateRule:\{width:1,height:18,marginHorizontal:DATE_RULE_GAP,/);
+assert.match(home,/styles\.dateText,styles\.dateHijri/);
+assert.match(home,/styles\.dateText,hijri\?styles\.dateGregorian:null/);
+assert.match(home,/accessible accessibilityLabel=\{hijri\?hijri\+'; '\+date:date\}/);
 
 // No status row between the dial and the prayer cards ("● Akşam vaktine …",
 // "KERAHET · …", "Kerahete N dk"): the dial centre carries that information.
@@ -90,24 +104,22 @@ assert.match(wheel,/<View style=\{\{width: size, height: size\}\} pointerEvents=
   'the turning dial lets touches through');
 assert.doesNotMatch(home,/onGestureStart|onGestureEnd|Çevirerek/,'no "turn to explore" hint or wiring');
 // Owner (04.12.2026): the centre is stationary (outside the turning dial),
-// top to bottom: the dates on their arc; the crown (the minaret, the logo
-// while a kerahet window lasts); "<vakit>a kalan" and its countdown, fixed on
-// the centre line; an ornament or the kerahet lines; the location.
+// top to bottom: the crown (the minaret, the logo while a kerahet window
+// lasts); "<vakit>a kalan" and its countdown, fixed on the centre line; an
+// ornament or the kerahet lines; the location.
 const gestureClosed=wheel.indexOf('</Animated.View>\n    </View>');
-const order=['<TextPath href="#centerDateArc"','<LayoutAnimationConfig skipEntering>','key="crown-logo"',
+const order=['<LayoutAnimationConfig skipEntering>','key="crown-logo"',
   'key="crown-minaret"','PRAYER_COUNTDOWN_LABELS[nextKey]',':countdown}','<CenterOrnament unit','{kerahet.label}',
   '{kerahet.clock}','map-marker-outline'].reduce((positions,token)=>
     [...positions,wheel.indexOf(token,positions.length?positions.at(-1)+1:gestureClosed)],[]);
-assert.ok(gestureClosed>=0&&order.every(i=>i>gestureClosed),'centre order: dates, crown, title, countdown, ornament or kerahet, location');
+assert.ok(gestureClosed>=0&&order.every(i=>i>gestureClosed),'centre order: crown, title, countdown, ornament or kerahet, location');
 assert.match(wheel,/const crownLogo=!preview&&kerahatActive;/,'the logo crowns the medallion while a kerahet window lasts');
 assert.match(wheel,/\{crownLogo\n\s*\?<Animated\.View key="crown-logo" entering=\{FadeIn\.duration\(450\)\} exiting=\{FadeOut\.duration\(300\)\}/,
   'minaret and logo cross-fade');
 assert.match(wheel,/<Image source=\{HOME_LOGO\} resizeMode="contain"/);
 assert.match(wheel,/const HOME_LOGO=require\('\.\.\/\.\.\/\.\.\/assets\/home-logo\.png'\) as number;/);
 assert.equal((wheel.match(/<OttomanMinaret /g)??[]).length,1);
-assert.match(wheel,/const layout=centerMedallionLayout\(size,kerahet\?kerahet\.clock\?2:1:0\);\n\s*const unit=layout\.unit;/);
-assert.match(wheel,/fontSize=\{dateFont\} fontFamily="serif" fontWeight="700"/);
-assert.match(wheel,/<TextPath href="#centerDateArc" startOffset="50%">\{dateLine\}<\/TextPath>/);
+assert.match(wheel,/const layout=centerMedallionLayout\(size,kerahet\?kerahet\.clock\?2:1:0,'above'\);\n\s*const unit=layout\.unit;/);
 for(const row of ['title','countdown'])
   assert.match(wheel,new RegExp('top:layout\\.'+row+'\\.top,height:layout\\.'+row+'\\.height\\}\\]\\}>'),row+' at its fixed row');
 assert.match(wheel,/top:layout\.location\.top,height:layout\.location\.height\}\]\}>/);
@@ -161,12 +173,16 @@ assert.equal(MINARET_ART_BOTTOM,MINARET_VIEWBOX.bottom);
 assert.equal(Math.min(...minaretGold.map(([,y])=>y)),MINARET_VIEWBOX.top,'alem horns are the top of the gold');
 assert.equal(Math.max(...minaretGold.map(([,y])=>y)),MINARET_VIEWBOX.bottom,'plinth is the base of the gold');
 assert.ok(minaretGold.every(([x])=>x>0&&x<MINARET_VIEWBOX.width),'minaret inside its viewBox');
-const reference=[0,1,2].map(lines=>centerMedallionLayout(CENTER_DESIGN_DIAL,lines));
+// Two centres share this geometry: the home dial's, its dates in the row
+// above ('above'), and the dial widgets', its dates on an arc inside the
+// medallion ('arc'; verify-widget-designs.mjs pins the widgets to it).
 const longestDates='29 Cemaziyelevvel 1448 | 30 Kasım 2026 Pazartesi';
+for(const dates of ['above','arc'])
 for(const dial of [260,280,300,310,320,340,350,360,366]){
+  const reference=[0,1,2].map(lines=>centerMedallionLayout(CENTER_DESIGN_DIAL,lines,dates));
   for(const lines of [0,1,2]){
-    const label=dial+'pt dial, '+lines+' kerahet line(s)';
-    const layout=centerMedallionLayout(dial,lines);
+    const label=dial+'pt dial, dates '+dates+', '+lines+' kerahet line(s)';
+    const layout=centerMedallionLayout(dial,lines,dates);
     const unit=dial/CENTER_DESIGN_DIAL,side=dial*MEDALLION_FRACTION,centre=side/2;
     const ring=side/MEDALLION_VIEWBOX;
     const dotRing=(MEDALLION_RINGS.dots-MEDALLION_RINGS.dotRadius)*ring;
@@ -185,25 +201,39 @@ for(const dial of [260,280,300,310,320,340,350,360,366]){
     // never move, whatever is under them.
     close(layout.countdown.top,centre,label+': countdown on the centre line');
     for(const row of ['title','countdown'])for(const key of ['top','height'])
-      close(layout[row][key],centerMedallionLayout(dial,0)[row][key],label+': '+row+' fixed');
+      close(layout[row][key],centerMedallionLayout(dial,0,dates)[row][key],label+': '+row+' fixed');
     close(layout.title.top+layout.title.height+CENTER_ROWS.countdownGap*unit,layout.countdown.top,label+': title right above');
     // Title and countdown, as wide as the stack, inside the dot ring.
     for(const y of [layout.title.top,layout.countdown.top+layout.countdown.height])
       assert.ok(Math.hypot(CENTER_STACK_WIDTH*unit/2,y-centre)<dotRing,label+': title/countdown inside the ring');
-    // The dates: one breath under the dot ring; even the longest pair of
-    // dates sweeps no more than DATE_ARC.maxSweep, its ends above the title.
-    close(layout.dateArc.radius+DATE_ARC.ascent*layout.dateArc.fontSize,dotRing-breath,label+': dates one breath under the dots');
-    const font=centerDateFontSize(layout,longestDates);
-    assert.ok(font>=DATE_ARC.minFontSize*unit-1e-9,label+': dates readable');
-    const sweep=Array.from(longestDates).length*DATE_ARC.charWidth*font/layout.dateArc.radius;
-    assert.ok(sweep<=DATE_ARC.maxSweep*Math.PI/180+1e-9,label+': dates within their sweep');
-    const endY=centre-layout.dateArc.radius*Math.cos(DATE_ARC.maxSweep/2*Math.PI/180);
-    assert.ok(endY+DATE_ARC.descent*layout.dateArc.fontSize<layout.title.top,label+': dates\' ends above the title');
-    // The crown: one breath under the dates' descenders, CROWN_TO_TITLE above
-    // the title. Every minaret vertex and both of the logo's top corners
-    // keep a breath from the arc's inner edge.
-    const arcInner=layout.dateArc.radius-DATE_ARC.descent*layout.dateArc.fontSize;
-    close(layout.crown.top,centre-arcInner+breath,label+': crown one breath under the dates');
+    // The ceiling over the crown: the arc's inner edge in the widgets; at
+    // home the gold dot ring itself, with nothing between dots and crown.
+    let ceiling=dotRing;
+    if(dates==='arc'){
+      // The dates: one breath under the dot ring; even the longest pair of
+      // dates, shrunk as the widget art shrinks it, sweeps no more than
+      // DATE_ARC.maxSweep at DATE_ARC.minFontSize or more, its ends above
+      // the title.
+      close(layout.dateArc.radius+DATE_ARC.ascent*layout.dateArc.fontSize,dotRing-breath,label+': dates one breath under the dots');
+      const chars=Array.from(longestDates).length;
+      const fit=layout.dateArc.radius*DATE_ARC.maxSweep*Math.PI/180/(chars*DATE_ARC.charWidth);
+      assert.ok(Math.min(layout.dateArc.fontSize,fit)>=DATE_ARC.minFontSize*unit-1e-9,label+': dates readable within their sweep');
+      const endY=centre-layout.dateArc.radius*Math.cos(DATE_ARC.maxSweep/2*Math.PI/180);
+      assert.ok(endY+DATE_ARC.descent*layout.dateArc.fontSize<layout.title.top,label+': dates\' ends above the title');
+      ceiling=layout.dateArc.radius-DATE_ARC.descent*layout.dateArc.fontSize;
+    }else{
+      assert.equal(layout.dateArc,null,label+': no dates inside the home medallion');
+      // The crown takes the arc's room back: it rises by the arc's line
+      // and a breath over the widgets' crown, its base where it was.
+      const widget=centerMedallionLayout(dial,lines,'arc');
+      close((widget.crown.top-layout.crown.top)/unit,DATE_ARC.fontSize+CENTER_BREATH,label+': crown rises into the arc\'s room');
+      close(widget.crown.base,layout.crown.base,label+': crown base unchanged');
+    }
+    // The crown: one breath under its ceiling, CROWN_TO_TITLE above the
+    // title. Every minaret vertex and both of the logo's top corners keep a
+    // breath from the ceiling.
+    const under=dates==='arc'?'the dates':'the dots';
+    close(layout.crown.top,centre-ceiling+breath,label+': crown one breath under '+under);
     close(layout.title.top-layout.crown.base,CROWN_TO_TITLE*unit,label+': crown above the title');
     const m=layout.minaret;
     close(m.top+m.height*MINARET_VIEWBOX.top/MINARET_VIEWBOX.height,layout.crown.top,label+': minaret alem on the crown top');
@@ -212,14 +242,14 @@ for(const dial of [260,280,300,310,320,340,350,360,366]){
     close(m.left*2+m.width,side,label+': minaret centred');
     for(const [x,y] of minaretGold){
       const r=Math.hypot(m.left+x/40*m.width-centre,m.top+y/96*m.height-centre);
-      if(!(r<=arcInner-.99*breath))assert.fail(label+': minaret gold ('+x+','+y+') keeps clear of the dates');
+      if(!(r<=ceiling-.99*breath))assert.fail(label+': minaret gold ('+x+','+y+') keeps a breath from '+under);
     }
     const g=layout.logo;
     close(g.width/g.height,LOGO_ASPECT,label+': logo proportions');
     close(g.height,(layout.crown.base-layout.crown.top)*LOGO_HEIGHT_SHARE,label+': logo height');
     close(g.left*2+g.width,side,label+': logo centred');
     assert.ok(g.top>=layout.crown.top&&g.top+g.height<=layout.crown.base+1e-9,label+': logo within the crown');
-    assert.ok(Math.hypot(g.width/2,g.top-centre)<=arcInner-breath,label+': logo corners clear of the dates');
+    assert.ok(Math.hypot(g.width/2,g.top-centre)<=ceiling-breath,label+': logo corners a breath from '+under);
     // Under the countdown: an ornament, or the kerahet lines.
     const below=layout.countdown.top+layout.countdown.height;
     if(lines===0){
@@ -240,7 +270,7 @@ for(const dial of [260,280,300,310,320,340,350,360,366]){
       assert.ok(layout.kerahet.maxWidth>=10*10.5*unit*.8,label+': room for the kerahet label');
     }
     // The location stays put for none or one line, steps down for two only.
-    const home0=centerMedallionLayout(dial,0).location.top;
+    const home0=centerMedallionLayout(dial,0,dates).location.top;
     if(lines<2)close(layout.location.top,home0,label+': location in its place');
     else assert.ok(layout.location.top>home0,label+': location steps down for two lines');
     const bottom=layout.location.top+layout.location.height;
@@ -280,7 +310,7 @@ for(const color of darkMinaret){
   const h=hue(color);
   assert.ok(h===null||h<85||h>175,'dark minaret colour '+color+' must not be green');
 }
-// One ornament, under the countdown (the dates' arc crowns the top now).
+// One ornament, under the countdown (the crown takes the top).
 assert.equal((wheel.match(/<CenterOrnament unit=\{unit\}/g)??[]).length,1);
 assert.doesNotMatch(wheel,/name="mosque"/);
 assert.doesNotMatch(wheel,/SIRADAKİ VAKİT|'KERAHET VAKTİ'|KERAHET YAKLAŞIYOR/);
@@ -580,4 +610,4 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
   assert.match(more,/Linking\.openURL\(METNO_LICENSE_URL\)/);
 }
 
-console.log('Home visual QA: the owner logo kept small, dial fitted above the fold, the dates arched in the medallion, the minaret (the logo in kerahet) under them, the countdown fixed on the centre line with one or two kerahet lines under it on every dial size, uncropped aligned gallery, removed redundant rows, strong kerahet cues and reminders titles that fit beside their switches OK');
+console.log('Home visual QA: the owner logo kept small, dial fitted above the fold, the dates in their centred row above it (arched only in the dial widgets), the minaret (the logo in kerahet) one breath under the gold dots, the countdown fixed on the centre line with one or two kerahet lines under it on every dial size, uncropped aligned gallery, removed redundant rows, strong kerahet cues and reminders titles that fit beside their switches OK');
