@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERATED from widget_ring_premium_wide.xml by scripts/sync-widget-light-layouts.mjs. Do not edit. The home dial with the six prayers listed on its left (owner, 02.12.2026): the "Vakit Çemberi Listeli" widget, and the 4×4 dial when it is widened. The list (weight .3): the mark (1.1) over six prayer boxes (1 each, 4dp apart), each the column widget's box: icon and name centred over the centred clock, outlined in the prayer's colour, the current one filled. The dial stage (weight 1, 8dp after) holds the 4×4's frame. Centre (owner, 04.12.2026), as the home dial's centerMedallionLayout at 360 units (weightSum 360): the day's dates run along an arc drawn in the dial art; the crown (minaret, the brand mark while a kerahet window lasts); the blue "… kalan" and its countdown, fixed, the countdown's top on the centre line; then an ornament, or "Kerahet vakti", or a kerahet label over its own countdown; the district behind a gold pin. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/widget_ring_premium_root" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:background="@drawable/widget_bg_light" android:orientation="horizontal" android:padding="8dp" android:baselineAligned="false">
+ <LinearLayout android:id="@+id/widget_ring_premium_list" android:layout_width="0dp" android:layout_height="match_parent"
+  android:layout_weight="0.3" android:orientation="vertical">
+ <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.1"
+  android:src="@drawable/widget_brand_mark_light" android:scaleType="fitCenter" android:contentDescription="Camideyiz.biz"/>
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_0" android:layout_width="match_parent" android:layout_height="0dp"
+  android:layout_weight="1" android:layout_marginTop="4dp" android:paddingStart="3dp" android:paddingEnd="3dp"
+  android:orientation="vertical" android:background="@drawable/widget_cell_light">
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:orientation="horizontal" android:gravity="center">
+ <ImageView android:id="@+id/widget_ring_premium_icon_0" android:layout_width="12dp" android:layout_height="12dp"
+  android:src="@drawable/widget_ic_imsak" android:tint="#A88A5C" android:scaleType="fitCenter"
+  android:contentDescription="İmsak"/>
+ <TextView android:id="@+id/widget_ring_premium_label_0" android:layout_width="wrap_content" android:layout_height="wrap_content"
+  android:layout_marginStart="3dp" android:text="İmsak" android:textSize="12sp" android:textColor="#163045"
+  android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false"/>
+ </LinearLayout>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <TextView android:id="@+id/widget_ring_premium_clock_0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_1" android:layout_width="match_parent" android:layout_height="0dp"
+  android:layout_weight="1" android:layout_marginTop="4dp" android:paddingStart="3dp" android:paddingEnd="3dp"
+  android:orientation="vertical" android:background="@drawable/widget_cell_light">
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:orientation="horizontal" android:gravity="center">
+ <ImageView android:id="@+id/widget_ring_premium_icon_1" android:layout_width="12dp" android:layout_height="12dp"
+  android:src="@drawable/widget_ic_gunes" android:tint="#A88A5C" android:scaleType="fitCenter"
+  android:contentDescription="Güneş"/>
+ <TextView android:id="@+id/widget_ring_premium_label_1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+  android:layout_marginStart="3dp" android:text="Güneş" android:textSize="12sp" android:textColor="#163045"
+  android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false"/>
+ </LinearLayout>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <TextView android:id="@+id/widget_ring_premium_clock_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_2" android:layout_width="match_parent" android:layout_height="0dp"
+  android:layout_weight="1" android:layout_marginTop="4dp" android:paddingStart="3dp" android:paddingEnd="3dp"
+  android:orientation="vertical" android:background="@drawable/widget_cell_light">
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:orientation="horizontal" android:gravity="center">
+ <ImageView android:id="@+id/widget_ring_premium_icon_2" android:layout_width="12dp" android:layout_height="12dp"
+  android:src="@drawable/widget_ic_ogle" android:tint="#A88A5C" android:scaleType="fitCenter"
+  android:contentDescription="Öğle"/>
+ <TextView android:id="@+id/widget_ring_premium_label_2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+  android:layout_marginStart="3dp" android:text="Öğle" android:textSize="12sp" android:textColor="#163045"
+  android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false"/>
+ </LinearLayout>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <TextView android:id="@+id/widget_ring_premium_clock_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_3" android:layout_width="match_parent" android:layout_height="0dp"
+  android:layout_weight="1" android:layout_marginTop="4dp" android:paddingStart="3dp" android:paddingEnd="3dp"
+  android:orientation="vertical" android:background="@drawable/widget_cell_light">
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:orientation="horizontal" android:gravity="center">
+ <ImageView android:id="@+id/widget_ring_premium_icon_3" android:layout_width="12dp" android:layout_height="12dp"
+  android:src="@drawable/widget_ic_ikindi" android:tint="#A88A5C" android:scaleType="fitCenter"
+  android:contentDescription="İkindi"/>
+ <TextView android:id="@+id/widget_ring_premium_label_3" android:layout_width="wrap_content" android:layout_height="wrap_content"
+  android:layout_marginStart="3dp" android:text="İkindi" android:textSize="12sp" android:textColor="#163045"
+  android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false"/>
+ </LinearLayout>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <TextView android:id="@+id/widget_ring_premium_clock_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_4" android:layout_width="match_parent" android:layout_height="0dp"
+  android:layout_weight="1" android:layout_marginTop="4dp" android:paddingStart="3dp" android:paddingEnd="3dp"
+  android:orientation="vertical" android:background="@drawable/widget_cell_light">
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:orientation="horizontal" android:gravity="center">
+ <ImageView android:id="@+id/widget_ring_premium_icon_4" android:layout_width="12dp" android:layout_height="12dp"
+  android:src="@drawable/widget_ic_aksam" android:tint="#A88A5C" android:scaleType="fitCenter"
+  android:contentDescription="Akşam"/>
+ <TextView android:id="@+id/widget_ring_premium_label_4" android:layout_width="wrap_content" android:layout_height="wrap_content"
+  android:layout_marginStart="3dp" android:text="Akşam" android:textSize="12sp" android:textColor="#163045"
+  android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false"/>
+ </LinearLayout>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <TextView android:id="@+id/widget_ring_premium_clock_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/widget_ring_premium_cell_5" android:layout_width="match_parent" android:layout_height="0dp"
+  android:layout_weight="1" android:layout_marginTop="4dp" android:paddingStart="3dp" android:paddingEnd="3dp"
+  android:orientation="vertical" android:background="@drawable/widget_cell_light">
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:orientation="horizontal" android:gravity="center">
+ <ImageView android:id="@+id/widget_ring_premium_icon_5" android:layout_width="12dp" android:layout_height="12dp"
+  android:src="@drawable/widget_ic_yatsi" android:tint="#A88A5C" android:scaleType="fitCenter"
+  android:contentDescription="Yatsı"/>
+ <TextView android:id="@+id/widget_ring_premium_label_5" android:layout_width="wrap_content" android:layout_height="wrap_content"
+  android:layout_marginStart="3dp" android:text="Yatsı" android:textSize="12sp" android:textColor="#163045"
+  android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false"/>
+ </LinearLayout>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <TextView android:id="@+id/widget_ring_premium_clock_5" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--" android:textSize="14sp" android:textColor="#163045" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ </LinearLayout>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/widget_ring_premium_stage" android:layout_width="0dp" android:layout_height="match_parent"
+  android:layout_weight="1" android:layout_marginStart="8dp" android:gravity="center" android:orientation="vertical">
+ <FrameLayout android:id="@+id/widget_ring_premium_frame" android:layout_width="match_parent"
+  android:layout_height="match_parent">
+  <ImageView android:id="@+id/widget_ring_premium_art" android:src="@drawable/widget_ring_track" android:layout_width="match_parent"
+   android:layout_height="match_parent" android:scaleType="fitCenter"
+   android:contentDescription="Vakit aralıklarını gösteren premium zaman çemberi"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+   android:orientation="horizontal" android:baselineAligned="false">
+  <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="90" android:text=""/>
+  <LinearLayout android:id="@+id/widget_ring_premium_centre" android:layout_width="0dp" android:layout_height="match_parent"
+   android:layout_weight="180" android:orientation="vertical" android:weightSum="360">
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="99.212" android:text=""/>
+  <ImageView android:id="@+id/widget_ring_premium_minaret" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="55.214" android:src="@drawable/widget_minaret_light" android:scaleType="fitCenter"
+   android:contentDescription="Osmanlı minaresi"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="3.934" android:text=""/>
+  <TextView android:id="@+id/widget_ring_premium_next" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="20.656" android:text="Takvim" android:textSize="13sp" android:textColor="#0C76B4" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.984" android:text=""/>
+  <Chronometer android:id="@+id/widget_ring_premium_countdown" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="35.41" android:text="--:--" android:textSize="30sp" android:textColor="#0C76B4" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp" android:autoSizeMaxTextSize="52sp" android:autoSizeStepGranularity="1sp"/>
+  <LinearLayout android:id="@+id/widget_ring_premium_rest_ornament" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="22.623" android:orientation="vertical" android:weightSum="22.623">
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6.393" android:text=""/>
+  <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="9.836"
+   android:src="@drawable/widget_ornament_light" android:scaleType="fitCenter" android:contentDescription="@null"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6.393" android:text=""/>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/widget_ring_premium_rest_line" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="22.623" android:orientation="vertical" android:weightSum="22.623" android:visibility="gone">
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="3.934" android:text=""/>
+  <TextView android:id="@+id/widget_ring_premium_kerahet" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="14.754" android:text="Kerahet vakti" android:textSize="10sp" android:textColor="#A64B0B" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="3.934" android:text=""/>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/widget_ring_premium_rest_count" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="33.443" android:orientation="vertical" android:weightSum="33.443" android:visibility="gone">
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.951" android:text=""/>
+  <TextView android:id="@+id/widget_ring_premium_kerahet_label" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="12.787" android:text="Kerahete kalan" android:textSize="9sp" android:textColor="#A64B0B" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <Chronometer android:id="@+id/widget_ring_premium_kerahet_clock" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="14.754" android:text="--:--" android:textSize="11sp" android:textColor="#A64B0B" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.951" android:text=""/>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/widget_ring_premium_place" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="15.738" android:orientation="horizontal" android:gravity="center">
+  <ImageView android:id="@+id/widget_ring_premium_pin" android:layout_width="10dp" android:layout_height="10dp"
+   android:layout_marginEnd="3dp" android:src="@drawable/widget_pin_light" android:scaleType="fitCenter" android:contentDescription="@null"/>
+  <TextView android:id="@+id/widget_ring_premium_city" android:layout_width="wrap_content" android:layout_height="match_parent"
+   android:text="Konum" android:textSize="10sp" android:textColor="#607481"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <ImageView android:id="@+id/widget_ring_premium_pin_twin" android:layout_width="10dp" android:layout_height="10dp"
+   android:layout_marginStart="3dp" android:contentDescription="@null"/>
+  </LinearLayout>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="95.41" android:text=""/>
+  </LinearLayout>
+  <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="90" android:text=""/>
+  </LinearLayout>
+ </FrameLayout>
+ </LinearLayout>
+</LinearLayout>

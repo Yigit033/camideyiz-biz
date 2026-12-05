@@ -1,6 +1,6 @@
-# Kerahat 2.0 + Günün Ayeti ve Hadisi 2.0 — Mimari ve kalite
+# Kerahet 2.0 + Günün Ayeti ve Hadisi 2.0 — Mimari ve kalite
 
-## 1. Kerahat 2.0: konuma göre yaklaşık zamanlar
+## 1. Kerahet 2.0: konuma göre yaklaşık zamanlar
 Kaynak: Diyanet Din İşleri Yüksek Kurulu, "Mekruh vakitler hangileridir?"
 https://kurul.diyanet.gov.tr/tr/fetva/mekruh-vakitler-hangileridir-hangi-vakitlerde-kaza-ve-hangi-vakitlerde-nafile-namaz-kilinmaz/0193c42d-52b7-7186-d5b4-f1d3c950ad73
 
@@ -42,49 +42,43 @@ değerleri başka bir ilçe için sabitlenmez. Namaz saatlerini değiştirmez.
 - Mevcut \`indicativeKerahatWindows\` hesabı yeniden kullanılır.
 - Herhangi bir ilave sunucu, ödeme, API anahtarı veya Supabase tablo migration'ı yoktur.
 
-## 2. Günün Ayeti / Günün Hadisi 2.0: güvenilir içerik kataloğu
-Kaynaklar:
-- https://kuran.diyanet.gov.tr/
-- https://hadislerleislam.diyanet.gov.tr/
+## 2. Günün Ayeti / Günün Hadisi 3.0: her gün Diyanet'ten (03.12.2026)
+Ürün sahibinin isteğiyle yerel 30 günlük seçki kaldırıldı. Ayet ve hadis her
+gün diyanet.gov.tr'nin ana sayfasındaki "Günlük Manevi Rehber"den gelir.
 
-**Karar: İlk sürümde veritabanı DEĞİL, uygulamayla birlikte gelen sürümlü
-TypeScript içerik kataloğu kullanılır.** Sebepler: ödeme/sunucu gerektirmez;
-çevrimdışı çalışır; kullanıcı aynı tarihte aynı seçkiyi görür; hatalı veya
-doğrulanmamış metinlerin üretim veritabanından aniden dağıtılması engellenir.
-
-### İlk doğrulanmış kataloğun kapsamı
-- **12 ayrı ayet** ve **7 ayrı hadis** kısa alıntısı, kimlik, kategori, ayet numarası /
-  rivayet referansı, Diyanet kaynak URL'si, meal/baskı bilgisi ve **editoryal not**.
-- Kartlarda **tam ayet/hadis olduğu iddia edilmeyen kısa alıntı** gösterilir.
-  Detay modali kullanıcıyı Diyanet'teki tam metin ve bağlama yönlendirir.
-  Özet ile kutsal metin ayrımı korunur.
-- Yerel \`dailyWisdom(dateISO)\` aynı gün aynı ayet ve hadisi seçer; ertesi gün değişir.
-  12 ve 7 farklı uzunlukta dizi nedeniyle ikili kombinasyon 84 günde tekrar eder;
-  **tekil ayetler 12, hadisler 7 günde yeniden döner**. Bunu daha geniş katalog için
-  nihai yeterlilik sanmamalıyız.
-- Favoriler AsyncStorage içinde yalnızca katalog kimlikleriyle saklanır;
-  "Kaydedilenler" listesi, detay ve işletim sisteminin paylaşım menüsü bulunur.
-- Paylaşılan metnin **kısa alıntı olduğu** ve kaynak bağlantısı belirtilir.
-- Dinî açıklamaları AI ile üretmek, rastgele hadis API'siyle doğrulanmamış
-  alıntılar çekmek veya çevirileri lisanssız topluca kopyalamak yoktur.
-
-### Yayın öncesi açık noktalar
-- Editoryal/yayın izinleri: Diyanet çevirilerinin ve Hadislerle İslâm alıntılarının
-  ticari uygulamada nasıl kullanılabileceği yayınlanmadan önce teyit edilmeli.
-- Katalog küçük bir başlangıçtır; yaygınlaştırma için 90–365 gün editoryal onaylı
-  içerik kaynağı, çeviri sürüm yönetimi, atıf ve düzeltme sistemi gerekir.
-- Günlük seçki otomatik, fakat önceden seçilmiş güvenilir kaynaklardan gelir.
-  Eş zamanlı içerik değiştirmek/yönetim paneli yazmak gerekirse ancak o zaman
-  yönetimli CMS/veritabanı ve içerik onay iş akışı kurmak anlamlıdır.
-- Fiziksel Android/iOS görsel QA: 320 dp ekranlarda iki kartın satır/ikon yerleşimi,
-  büyük yazı, erişilebilirlik, Modal klavye/geriye dönüşü, offline favoriler.
-- Kerahat dinî doğruluk için uzman incelemesi ve mezhepsel açıklamaların kontrolü.
+- **Kaynak:** `https://www.diyanet.gov.tr/proxy/home/daily-content?lang=tr-TR`
+  (ana sayfanın kendi yüklediği JSON; giriş/anahtar yok). `items` içinde
+  `contentTypeCode` "ayet", "hadis", "dua"; her birinde `title` (metin),
+  `source` (ör. "(Tahrim, 66/6)") ve çoğu zaman boş `sourceUrl`; ayrıca
+  `dayOfYear` (3 Aralık 2026 = 337). Bu, Diyanet'in yayımlanmış bir API'si
+  değil, sitesinin iç adresidir: değişirse uygulama son kaydettiğini gösterir.
+  Resmî alternatif Awqat Salah API'sinin `/api/DailyContent` ucudur (Diyanet'ten
+  kullanıcı adı/şifre gerekir, uygulamaya gömülemez; ancak kendi sunucumuz olursa).
+- **Okuma:** `packages/core/src/dailyWisdom.ts` → `parseDiyanetDailyContent`
+  (doğrulama, metin temizliği, kararlı kimlik) ve `dailyWisdom.test.ts`
+  (3 Aralık 2026'nın gerçek yanıtıyla).
+- **Kaynak bağlantısı:** Diyanet bir `sourceUrl` gönderirse (yalnızca https ve
+  diyanet.gov.tr) o kullanılır. Yoksa ayet için Kur'an portalında ayetin meal
+  sayfası (`https://kuran.diyanet.gov.tr/kuran?sure=66&ayet=6&mode=kuran-meal`;
+  portalın eski bağlantıları yönlendirdiği adres), hadis için Diyanet'in
+  "Hadislerle İslâm" sitesi (Diyanet günlük hadis için sayfa yayımlamıyor).
+  Detay sayfasının en altında "Kur'an-ı Kerim'de oku" / "Hadislerle İslâm'da oku".
+- **Uygulama:** `useDailyWisdom` günde bir kez (İstanbul tarihi) sorar ve
+  saklar (`@camideyiz/daily-wisdom/v1`): kartlar anında açılır, internetsiz
+  çalışır; bugününki gelene kadar son gün gösterilir. Gece yarısından hemen sonra
+  Diyanet hâlâ dünkünü veriyorsa (`dayOfYear` tutmazsa) gösterilir ama bugününki
+  sayılmaz; uygulama öne geldiğinde yeniden sorulur. Hiç kayıt yoksa ve internet
+  yoksa kart "tekrar dene" olur.
+- **Favoriler:** tam içerikle saklanır (`@camideyiz/wisdom-favorites/v4`),
+  internetsiz açılır; eski katalog kimlikleri (v3) silinir.
+- **Yayın öncesi:** Diyanet içeriğinin uygulamada gösterimi ve sitenin iç
+  adresinin kullanımı için Diyanet'ten izin/teyit alınmalı.
 
 ## Testler ve güvenlik
 - \`kerahat.test.ts\`: 3 aralık ve gerçek İstanbul takvim saati, ilçe kaydırma, manuel
   aralık sınırları, yanlış tarihte gösterim yasağı, kesin boundary saniyeleri.
-- \`dailyWisdom.test.ts\`: benzersiz ID, HTTPS/Diyanet domain, farklı gün döngüsü,
-  kaynak ve metin minimum doğrulaması.
+- \`dailyWisdom.test.ts\`: Diyanet yanıtının okunması, kaynak bağlantıları (yalnızca
+  https diyanet.gov.tr), metin temizliği, bozuk yanıtların reddi, gün kontrolü.
 - Native e2e, gerçek cihaz ve dinî uzman onayı **otomatik testlerle kanıtlanamaz**.
 - Resmî Diyanet Awqat Salah sunucusu hâlen ayrı; seçilmiş İdamedya üçüncü taraf takvimi devam eder.
 - **Değişiklikler feature branch üzerindedir; main merge/deploy/migration yok.**
