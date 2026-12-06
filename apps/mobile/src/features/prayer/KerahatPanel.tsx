@@ -3,7 +3,7 @@ import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import {
   formatWindowClock,kerahatWindowLabel,kerahatRingWindows,
-  type KerahatKind,type KerahatView,type KerahatSettings,
+  type KerahatKind,type KerahatView,
 } from '@camideyiz/core';
 import {useAppTheme} from '@/theme/ThemeProvider';
 
@@ -17,23 +17,36 @@ const WINDOWS:{
   {key:'sunset',icon:'weather-sunset-down',title:'Gün batımı'},
 ];
 
+const GUIDES:readonly {
+  tab:'heavy'|'light'|'settings';label:string;a11y:string;
+  icon:'weather-sunset'|'information-outline'|'tune-variant';
+  dark:string;light:string;inkDark:string;inkLight:string;
+}[]=[
+  {tab:'heavy',label:'Ağır Kerahet',a11y:'Ağır kerahet vakitleri rehberini aç',icon:'weather-sunset',
+    dark:'#493334',light:'#F9ECE7',inkDark:'#EEC1AC',inkLight:'#9B564C'},
+  {tab:'light',label:'Hafif Kerahet',a11y:'Hafif kerahet vakitleri rehberini aç',icon:'information-outline',
+    dark:'#17415C',light:'#E7F5F1',inkDark:'#6CCCF7',inkLight:'#168D8B'},
+  {tab:'settings',label:'Ayarlar',a11y:'Kerahet ayarlarını aç: çemberdeki halka, geri sayım ve süreler',
+    icon:'tune-variant',dark:'#463C2E',light:'#F7EEDC',inkDark:'#E8C18A',inkLight:'#8A6526'},
+];
+
 /** The three bands are adjustable *approximate* guides, NOT an assertion
  * about whether an individual prayer is permissible. Detail stays in the
  * Heavy/Light guides; three compact range cards show individual states.
  * The redundant 'Bugünün aralıkları' status card is intentionally removed.
  */
-export function KerahatPanel({view,settings,locationName,secondsOfDay}:{
-  view:KerahatView;settings:KerahatSettings;
-  locationName:string;secondsOfDay:number;
+export function KerahatPanel({view,locationName,secondsOfDay}:{
+  view:KerahatView;locationName:string;secondsOfDay:number;
 }){
   const {colors}=useAppTheme();
   const dark=colors.isDark;
-  const enabled=settings.mode!=='hidden';
+  // The three windows are always listed here; the ring on the dial has its
+  // own switch (Ayarlar).
   const bands=kerahatRingWindows(view.windows,secondsOfDay);
   const active=bands.find(w=>w.state==='active')??null;
   const approaching=bands.find(w=>w.state==='approaching')??null;
-  const showBands=enabled&&bands.length>0;
-  const openGuide=(tab:'heavy'|'light')=>router.push({
+  const showBands=bands.length>0;
+  const openGuide=(tab:'heavy'|'light'|'settings')=>router.push({
     pathname:'/kerahat-guide',params:{tab},
   });
 
@@ -109,42 +122,29 @@ export function KerahatPanel({view,settings,locationName,secondsOfDay}:{
         </Pressable>;
       })}
     </View>:<View style={[styles.empty,{backgroundColor:colors.soft}]}>
-      <Feather name={enabled?'clock':'eye-off'} size={17} color={colors.gold}/>
+      <Feather name="clock" size={17} color={colors.gold}/>
       <Text style={{flex:1,fontSize:11,lineHeight:18,color:colors.muted}}>
-        {enabled?'İlçenin güncel takvimi alındığında aralıklar gösterilir.'
-          :'Kerahet halkası ayarlardan gizlenmiş.'}
+        İlçenin güncel takvimi alındığında aralıklar gösterilir.
       </Text>
     </View>}
 
+    {/* Owner (06.12.2026): a third heading, Ayarlar, beside the two guides. */}
     <View style={styles.guideRow}>
-      <Pressable accessibilityRole="button"
-        accessibilityLabel="Ağır kerahet vakitleri rehberini aç"
-        onPress={()=>openGuide('heavy')}
-        style={[styles.guideButton,{
+      {GUIDES.map(item=><Pressable key={item.tab} accessibilityRole="button"
+        accessibilityLabel={item.a11y}
+        onPress={()=>openGuide(item.tab)}
+        style={({pressed})=>[styles.guideButton,{
           borderColor:colors.border,
-          backgroundColor:dark?'#493334':'#F9ECE7',
+          backgroundColor:dark?item.dark:item.light,
+          opacity:pressed?.8:1,
         }]}>
-        <MaterialCommunityIcons name="weather-sunset" size={19}
-          color={dark?'#EEC1AC':'#9B564C'}/>
-        <Text style={[styles.guideText,{color:colors.text}]}>
-          Ağır Kerahet
+        <MaterialCommunityIcons name={item.icon} size={19}
+          color={dark?item.inkDark:item.inkLight}/>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
+          style={[styles.guideText,{color:colors.text}]}>
+          {item.label}
         </Text>
-        <Feather name="chevron-right" size={15} color={colors.gold}/>
-      </Pressable>
-      <Pressable accessibilityRole="button"
-        accessibilityLabel="Hafif kerahet vakitleri rehberini aç"
-        onPress={()=>openGuide('light')}
-        style={[styles.guideButton,{
-          borderColor:colors.border,
-          backgroundColor:dark?'#17415C':'#E7F5F1',
-        }]}>
-        <MaterialCommunityIcons name="information-outline" size={19}
-          color={dark?'#6CCCF7':'#168D8B'}/>
-        <Text style={[styles.guideText,{color:colors.text}]}>
-          Hafif Kerahet
-        </Text>
-        <Feather name="chevron-right" size={15} color={colors.gold}/>
-      </Pressable>
+      </Pressable>)}
     </View>
   </View>;
 }
@@ -165,8 +165,8 @@ const styles=StyleSheet.create({
   hours:{fontSize:10.8,fontWeight:'800',fontVariant:['tabular-nums'],textAlign:'center'},
   bandFoot:{height:3,width:'67%',borderRadius:6,marginTop:1},
   empty:{flexDirection:'row',alignItems:'center',gap:9,padding:12,borderRadius:13},
-  guideRow:{flexDirection:'row',gap:8},
-  guideButton:{flex:1,minWidth:0,alignItems:'center',flexDirection:'row',
-    gap:6,minHeight:48,paddingHorizontal:9,borderWidth:1,borderRadius:13},
-  guideText:{flex:1,fontSize:11.5,fontWeight:'800'},
+  guideRow:{flexDirection:'row',gap:7},
+  guideButton:{flex:1,minWidth:0,alignItems:'center',justifyContent:'center',
+    gap:5,minHeight:58,paddingHorizontal:6,paddingVertical:8,borderWidth:1,borderRadius:13},
+  guideText:{fontSize:11.5,fontWeight:'800',textAlign:'center'},
 });

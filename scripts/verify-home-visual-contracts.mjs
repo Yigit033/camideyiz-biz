@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {
   centerMedallionLayout,CENTER_BREATH,CENTER_DESIGN_DIAL,CENTER_GAP,CENTER_ROWS,
   CENTER_STACK_WIDTH,CROWN_TO_TITLE,DATE_ARC,LOGO_ASPECT,LOGO_HEIGHT_SHARE,
@@ -106,14 +106,20 @@ assert.doesNotMatch(home,/onGestureStart|onGestureEnd|Çevirerek/,'no "turn to e
 // Owner (04.12.2026): the centre is stationary (outside the turning dial),
 // top to bottom: the crown (the minaret, the logo while a kerahet window
 // lasts); "<vakit>a kalan" and its countdown, fixed on the centre line; an
-// ornament or the kerahet lines; the location.
+// ornament or the kerahet lines; the location (owner, 06.12.2026: the
+// district alone, no location icon).
 const gestureClosed=wheel.indexOf('</Animated.View>\n    </View>');
+assert.doesNotMatch(wheel,/map-marker/,'no location icon in the dial');
 const order=['<LayoutAnimationConfig skipEntering>','key="crown-logo"',
   'key="crown-minaret"','PRAYER_COUNTDOWN_LABELS[nextKey]',':countdown}','<CenterOrnament unit','{kerahet.label}',
-  '{kerahet.clock}','map-marker-outline'].reduce((positions,token)=>
+  '{kerahet.clock}',"locationName??'İlçe seçilmedi'"].reduce((positions,token)=>
     [...positions,wheel.indexOf(token,positions.length?positions.at(-1)+1:gestureClosed)],[]);
 assert.ok(gestureClosed>=0&&order.every(i=>i>gestureClosed),'centre order: crown, title, countdown, ornament or kerahet, location');
-assert.match(wheel,/const crownLogo=!preview&&kerahatActive;/,'the logo crowns the medallion while a kerahet window lasts');
+assert.match(wheel,/const crownLogo=!preview&&ringWindows\.some\(window=>window\.state==='active'\);/,'the logo crowns the medallion while a kerahet window lasts');
+// Owner (06.12.2026): the ring on its own switch; off, no marks and no rim.
+assert.match(wheel,/const kerahatArcs=\(kerahatRing\?ringWindows:\[\]\)\.flatMap\(/);
+assert.match(wheel,/const kerahatActive=kerahatRing&&ringWindows\.some/);
+assert.match(home,/kerahatRing=\{kerahatSettings\.ring\}/);
 assert.match(wheel,/\{crownLogo\n\s*\?<Animated\.View key="crown-logo" entering=\{FadeIn\.duration\(450\)\} exiting=\{FadeOut\.duration\(300\)\}/,
   'minaret and logo cross-fade');
 assert.match(wheel,/<Image source=\{HOME_LOGO\} resizeMode="contain"/);
@@ -344,7 +350,7 @@ assert.match(gallery,/tiles\.map\(slot=>/);
 assert.match(gallery,/maxWidth:tileWidth\*2\+TILE_SPACING/);
 
 // Keep ring calculation unchanged; kerahet stands out at a glance.
-assert.match(wheel,/const kerahatArcs=ringWindows\.flatMap/);
+assert.match(wheel,/const kerahatArcs=\(kerahatRing\?ringWindows:\[\]\)\.flatMap/);
 // Owner (26.11.2026): the band is one clean ring. No faint concentric
 // strokes inside it (mid-band sheen, inner hairline, a full kerahet track, a
 // second inner rim) and no halo outside the selected prayer.
@@ -369,10 +375,10 @@ assert.match(wheel,/prayerSectorVisualLayout\(sector\.from,sector\.to,narrowest\
 // tall enough for the tail of ğ ("Öğle"); all from core prayerDialBadge.
 // Owner (04.12.2026): three equal spaces round the clock and the name, both
 // on their baselines (SVG text), a thin halo round the letters.
-assert.match(wheel,/\{line\(sector\.time,layout\.clockTimeBaseline\*scale,timeFont,'sans-serif','900'\)\}/);
-assert.match(wheel,/\{line\(sector\.label,layout\.clockNameBaseline\*scale,nameFont,'serif','700'\)\}/);
+// Owner (06.12.2026): the name on top, the clock under it.
+assert.match(wheel,/\{line\(sector\.label,layout\.clockNameBaseline\*scale,nameFont,'serif','700'\)\}\n\s*\{line\(sector\.time,layout\.clockTimeBaseline\*scale,timeFont,'sans-serif','900'\)\}/);
 assert.match(wheel,/\(\['halo','ink'\] as const\)\.map/,'the halo under the ink');
-assert.match(wheel,/strokeWidth=\{pass==='ink'\?0:font\*DIAL_BADGE_HALO\}/);
+assert.match(wheel,/strokeWidth=\{pass==='ink'\?0:font\*badge\.outlineWidth\}/);
 assert.doesNotMatch(wheel,/clockGap|fontSize\*1\.05\*scale|clockPadTop/);
 // Owner (04.12.2026): "Akşama kalan", not "Akşama Kalan".
 for(const label of ['İmsağa kalan','Güneşe kalan','Öğleye kalan','İkindiye kalan','Akşama kalan','Yatsıya kalan'])
@@ -386,20 +392,20 @@ assert.doesNotMatch(wheel,/'[^']+(a|e) Kalan'/);
 }
 // The app's own colours keep the dark ink (core prayerDialBadgeInkFor); a
 // colour the person chose takes the ink that reads best on it.
-assert.match(wheel,/const ink=inks\[sector\.key\]\.badge;\n\s*const badgeBorder='rgba\(8,26,38,\.56\)';/);
+// Each piece of the card a colour of one's own (core resolveDialBadge, 06.12.2026).
+assert.match(wheel,/const badgeColor=badge\.card;\n\s*const ink=badge\.text;\n\s*const badgeBorder=badge\.border;/);
+assert.match(wheel,/resolveDialBadge\(item\.key,palette,inks,style\)/);
 // Kart yazısı (owner, 04.12.2026): Otomatik, Koyu or Açık per prayer, only
 // what reads on the colour; every text on a prayer colour follows it.
 // Owner (04.12.2026): the dial's icons follow the badges' rule (Yatsı's moon dark).
-assert.match(wheel,/const contrastInk=inks\[sector\.key\]\.badge;/);
+assert.match(wheel,/const contrastInk=badge\.icon;/);
 // The cards: four equal spaces round icon, name and clock, a size larger,
 // on baselines from the card's outer edge (the border taken off).
 assert.match(home,/const card=prayerCardLayout\(width,title,clock\);/);
 assert.match(home,/y=\{card\.nameBaseline-CHIP_BORDER\}/);
 assert.match(home,/y=\{card\.timeBaseline-CHIP_BORDER\}/);
 assert.match(home,/<View style=\{\[styles\.chipIcon,\{top:card\.iconTop-CHIP_BORDER\}\]\}>/);
-assert.match(wheel,/const border=\.8\*scale,inner=width-2\*border;/,'badge text centred inside its border');
-// The district centred on its own: the pin's unseen twin on the right.
-assert.match(wheel,/<View style=\{\{width:13\*unit,height:13\*unit\}\}\/>/);
+assert.match(wheel,/const border=badge\.borderWidth\*scale,inner=width-2\*border;/,'badge text centred inside its border');
 assert.match(home,/const finalInk=fillInk;/);
 assert.equal((home.match(/fillInk=\{prayerInks\[item\.key\]\.icon\}/g)??[]).length,2,'both prayer-card rows');
 assert.match(read('apps/mobile/src/app/calendar30.tsx'),/color=\{prayerInks\[t\.key\]\.icon\}/);
@@ -408,7 +414,8 @@ assert.match(read('apps/mobile/src/app/calendar30.tsx'),/color=\{prayerInks\[t\.
   assert.match(screen,/\(\['auto','dark','light'\] as const\)\.map\(mode=>/);
   assert.match(screen,/const readable=mode==='auto'\|\|inkOptions\[mode\]\.readable;/);
   assert.match(screen,/accessibilityRole="radio" disabled=\{!readable\}/,'what would not read cannot be chosen');
-  assert.match(screen,/onPress=\{\(\)=>\{tick\(\);resetPrayer\(selected\);\}\}/,'Varsayılan resets colour and text');
+  assert.match(screen,/onPress=\{\(\)=>\{tick\(\);resetPrayer\(selected\);dial\.resetBadge\(selected\);\}\}/,
+    'Varsayılan resets colour, text and card');
   const store=read('apps/mobile/src/features/prayer/prayerPaletteStore.ts');
   assert.match(store,/JSON\.stringify\(\{\.\.\.state\.choice,inks:state\.inkChoice\}\)/,'saved colours keep reading as before');
 }
@@ -428,36 +435,81 @@ assert.match(read('apps/mobile/src/app/calendar30.tsx'),/color=\{prayerInks\[t\.
     assert.match(src,/usePrayerPalette\(\)/,file+' reads the palette');
   }
   const screen=read('apps/mobile/src/app/prayer-colors.tsx');
-  for(const part of ['<PrayerWheel times={times}','PRAYER_PALETTE_PRESETS.map','PRAYER_COLOR_SWATCHES.map',
+  for(const part of ['<PrayerWheel times={times}','PRAYER_PALETTE_PRESETS.map',
+    "badgeTarget==='band'?PRAYER_COLOR_SWATCHES:DIAL_STYLE_SWATCHES",'swatches.map',
     '<Slider label="Renk tonu"','<Slider label="Koyuluk"','resetPrayer(selected)'])
     assert.ok(screen.includes(part),'prayer colours screen: '+part);
+  // Owner (06.12.2026: "herkes kendine göre bir görsel oluşturmuş olur"):
+  // per prayer the band and each piece of its card; for the centre the
+  // countdown and the kerahet lines (colour and font), the minaret, the gold
+  // ring and the kerahet ring; each Otomatik until chosen.
+  for(const label of ["label:'Bant'","label:'Kart'","label:'Yazı'","label:'Kontur'","label:'Kenarlık'","label:'İkon'",
+    "label:'Kalan süre'","label:'Kerahet yazısı'","label:'Minare'","label:'Altın halka'","label:'Kerahet halkası'"])
+    assert.ok(screen.includes(label),'Vakit Renkleri piece: '+label);
+  for(const part of ['DIAL_TEXT_PRESETS.map','DIAL_FONTS.map','dial.copyToAll(selected)','onPress={toAuto}','kerahetSample='])
+    assert.ok(screen.includes(part),'Vakit Renkleri: '+part);
+  assert.match(read('apps/mobile/src/features/prayer/dialStyleStore.ts'),/const KEY='@camideyiz\/dial-style\/v1';/);
+  // The dial paints every piece from the style.
+  for(const part of ['kerahetRingColors(style.colors.kerahetRing)','minaretTone(style.colors.minaret)',
+    'const medallionRim=style.colors.ring??rim;','const countdownInk=style.colors.countdown??colors.emerald;',
+    "DIAL_FONT_FACES[style.fonts.kerahet??'classic']","DIAL_FONT_FACES[style.fonts.countdown??'classic']"])
+    assert.ok(wheel.includes(part),'dial style: '+part);
   assert.match(read('apps/mobile/src/app/(tabs)/more.tsx'),/router\.push\('\/prayer-colors'\)/);
   assert.match(read('apps/mobile/src/app/_layout.tsx'),/<Stack\.Screen name="prayer-colors"/);
   assert.match(read('apps/mobile/src/features/prayer/prayerPaletteStore.ts'),/const KEY='@camideyiz\/prayer-colors\/v1';/);
 }
 assert.match(wheel,/borderWidth:border,\n\s*backgroundColor:badgeColor,borderColor:badgeBorder,/);
 assert.doesNotMatch(wheel,/next=\{!preview&&item\.key===nextKey\}|badgeBorder=next/,'no white frame on the next prayer');
-// "… Kalan" takes the countdown's blue.
-assert.match(wheel,/color:preview\|\|isManualSelection\?colors\.text:colors\.emerald/);
+// "… Kalan" takes the countdown's blue (or the countdown's own colour).
+assert.match(wheel,/color:preview\|\|isManualSelection\?colors\.text:countdownInk/);
 // Owner (04.12.2026): under the countdown, from core's kerahatCountdown with
 // the person's countdown settings: two lines ("Kerahetin çıkmasına" /
 // "Kerahete kalan" over a tabular countdown) or one ("Kerahet vakti").
 assert.match(wheel,/const KERAHET_LABEL_COLOR=\{\n\s*active:\{dark:'#F2A54A',light:'#A64B0B'\},\n\s*approaching:\{dark:'#E9C27A',light:'#8A5A12'\},\n\} as const;/);
-assert.match(wheel,/const kerahet=preview\|\|isManualSelection\?null\n\s*:kerahatCountdown\(indicativeWindows,nowSeconds,kerahatCountdownSettings\);/);
+assert.match(wheel,/const kerahet=kerahetSample\?\?\(preview\|\|isManualSelection\?null\n\s*:kerahatCountdown\(indicativeWindows,nowSeconds,kerahatCountdownSettings\)\);/);
 assert.match(wheel,/\{kerahet\.clock\?<>/,'two lines with a countdown, one without');
-assert.match(wheel,/style=\{\[styles\.kerahet,styles\.kerahetClock,\{color:kerahetInk,fontSize:13\*unit,/);
+assert.match(wheel,/style=\{\[styles\.kerahet,styles\.kerahetClock,\{color:kerahetInk,\.\.\.kerahetFace,fontSize:13\*unit,/);
 assert.match(wheel,/kerahetClock:\{fontVariant:\['tabular-nums'\]\}/);
 {
   const core=read('packages/core/src/prayerWheelPresentation.ts');
   for(const label of ["KERAHAT_ACTIVE_LABEL='Kerahet vakti'","KERAHAT_ENDS_LABEL='Kerahetin çıkmasına'","KERAHAT_STARTS_LABEL='Kerahete kalan'"])
     assert.ok(core.includes(label),label);
-  const screen=read('apps/mobile/src/app/kerahat-settings.tsx');
+  const screen=read('apps/mobile/src/features/prayer/KerahatSettingsPanel.tsx');
   for(const part of ["{key:'sunrise',title:'Sabah: kerahetin çıkmasına kalan süre'",
     "{key:'zenith',lead:'zenithLead',title:'Öğle: kerahete kalan süre'",
     "{key:'sunset',lead:'sunsetLead',title:'İkindi: kerahete kalan süre'",'KERAHAT_LEAD_RANGE.step'])
     assert.ok(screen.includes(part),'kerahet settings: '+part);
   assert.doesNotMatch(screen,/update\(\{\.\.\.DEFAULT_KERAHAT_SETTINGS,mode:'custom'\}\)/,
     'resetting the durations keeps the countdown choices');
+  // Owner (06.12.2026): the settings are the home Kerahet Vakitleri's third
+  // tab, Ayarlar, beside Ağır and Hafif Kerahet, no longer under Diğer. In
+  // order: the ring (its own switch), the countdowns, then the durations;
+  // none of them hidden behind the ring.
+  const ring=screen.indexOf('Çemberde kerahet halkası'),countdown=screen.indexOf('Çemberde geri sayım'),
+    durations=screen.indexOf('Kerahet süreleri');
+  assert.ok(ring>0&&ring<countdown&&countdown<durations,'halka, geri sayım, süreler');
+  assert.match(screen,/onValueChange=\{value=>update\(\{\.\.\.settings,ring:value\}\)\}/);
+  assert.doesNotMatch(screen,/mode:value\?'custom':'hidden'|\{enabled\?<Panel>/,'no switch hides the others');
+  const guide=read('apps/mobile/src/app/kerahat-guide.tsx');
+  assert.match(guide,/\{key:'settings',label:'Ayarlar',tint:'#8A6526'\}/);
+  assert.match(guide,/<KerahatSettingsPanel\/>/);
+  assert.match(panel,/\{tab:'settings',label:'Ayarlar'/);
+  assert.match(panel,/onPress=\{\(\)=>openGuide\(item\.tab\)\}/);
+  assert.ok(!existsSync(new URL('../apps/mobile/src/app/kerahat-settings.tsx',import.meta.url)),'no separate kerahet settings screen');
+  const more=read('apps/mobile/src/app/(tabs)/more.tsx');
+  assert.doesNotMatch(more,/kerahat-settings|Kerahet Vakitleri|Namaz Takvimi Ayarları/,'not under Diğer');
+  assert.doesNotMatch(read('apps/mobile/src/app/_layout.tsx'),/kerahat-settings/);
+  // "Sistem ne?": the third theme follows the phone and says which is on now.
+  assert.match(more,/\{value:'system',title:'Telefona göre',icon:'smartphone'\}/);
+  assert.match(more,/const phone=useColorScheme\(\)==='dark'\?'Koyu':'Açık';/);
+}
+// Owner (06.12.2026): the weather tile split down its middle, the degree
+// centred in the left half, the sky's look in the right.
+{
+  const tile=read('apps/mobile/src/features/weather/HomeWeatherTile.tsx');
+  assert.equal((tile.match(/<View style=\{\{flex:1,minWidth:0,alignItems:'center',justifyContent:'center'/g)??[]).length,2,
+    'two equal halves, each centred');
+  assert.ok(tile.indexOf('{temperature}</Text>')<tile.indexOf('<WeatherGlyph'),'degree left, look right');
 }
 
 // Reminders screen: each section title shares its row with a switch or a

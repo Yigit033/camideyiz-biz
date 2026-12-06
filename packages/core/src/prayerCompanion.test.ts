@@ -280,9 +280,12 @@ test('widget kerahet follows the home-screen rule and adds on-time boundaries',(
     [at('07:43'),at('08:28')],[at('12:23'),at('12:53')],[at('17:09'),at('17:54')],
   ]);
   assert.ok(plain.every(e=>e.snapshot.kerahatWindows.length===0),'no settings: no marks');
-  const hidden=buildPrayerWidgetTimeline([base,next],now,160,{...settings,mode:'hidden'});
-  assert.equal(hidden.length,plain.length);
-  assert.ok(hidden.every(e=>!e.snapshot.kerahat&&e.snapshot.kerahatWindows.length===0));
+  // Owner (06.12.2026): the ring switched off takes the dial's marks away;
+  // the countdown line keeps its own switches.
+  const noRing=buildPrayerWidgetTimeline([base,next],now,160,{...settings,ring:false});
+  assert.ok(noRing.every(e=>e.snapshot.kerahatWindows.length===0),'no marks');
+  assert.deepEqual(noRing.map(e=>e.snapshot.kerahetLine),
+    buildPrayerWidgetTimeline([base,next],now,160,settings).map(e=>e.snapshot.kerahetLine),'the countdown unchanged');
 });
 
 test('widget carries the published Hijri date of the current day only',()=>{

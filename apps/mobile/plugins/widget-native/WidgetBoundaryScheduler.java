@@ -1239,7 +1239,7 @@ public final class WidgetBoundaryScheduler {
    * the six prayers as column boxes left of the dial (the "Vakit Çemberi
    * Listeli" widget and the widened 4×4). The centre is the home dial's:
    * minaret, gold dates, ornament, blue "… Kalan", countdown, orange
-   * "Kerahet Vakti" while it lasts, ornament and the district behind a pin.
+   * "Kerahet Vakti" while it lasts, ornament and the district.
    */
   private static RemoteViews dialCard(Context context,Look look,JSONObject props,SizeF size,
       boolean listed,Bitmap art,int requestCode)throws JSONException{
@@ -1306,15 +1306,8 @@ public final class WidgetBoundaryScheduler {
     card.setContentDescription(R.id.widget_ring_premium_minaret,kerahat?"Camideyiz.biz":"Osmanlı minaresi");
     card.setTextViewText(R.id.widget_ring_premium_city,place);
     card.setTextViewTextSize(R.id.widget_ring_premium_city,TypedValue.COMPLEX_UNIT_PX,type.city);
-    if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
-      // The pin as tall as the district's letters.
-      card.setViewLayoutWidth(R.id.widget_ring_premium_pin,type.pin,TypedValue.COMPLEX_UNIT_DIP);
-      card.setViewLayoutHeight(R.id.widget_ring_premium_pin,type.pin,TypedValue.COMPLEX_UNIT_DIP);
-      // The pin's unseen twin on the right centres the district itself
-      // (owner, 04.12.2026: "sağa sola ortalamada bir kaçıklık").
-      card.setViewLayoutWidth(R.id.widget_ring_premium_pin_twin,type.pin,TypedValue.COMPLEX_UNIT_DIP);
-      card.setViewLayoutHeight(R.id.widget_ring_premium_pin_twin,type.pin,TypedValue.COMPLEX_UNIT_DIP);
-    }
+    // Owner (06.12.2026): the district alone, no location icon, as on the
+    // home dial.
     // Six prayers in the dial's colours: each cell outlined in its own
     // colour, the current prayer filled with it (prayerBadgeInk text).
     int mainLight=Color.parseColor("#152C3D"),mainDark=Color.parseColor("#F2F7FB");

@@ -4,7 +4,8 @@ import {indicativeKerahatWindows,type RestrictionWindow} from './timeline.ts';
 export const KERAHAT_SOURCE_URL =
   'https://kurul.diyanet.gov.tr/tr/fetva/mekruh-vakitler-hangileridir-hangi-vakitlerde-kaza-ve-hangi-vakitlerde-nafile-namaz-kilinmaz/0193c42d-52b7-7186-d5b4-f1d3c950ad73';
 
-/** 'standard' is accepted for persisted legacy preferences only. */
+/** 'standard' and 'hidden' are accepted for persisted legacy preferences
+ * only; a 'hidden' one reads as the ring and the countdowns turned off. */
 export type KerahatMode = 'standard' | 'custom' | 'hidden';
 /**
  * The dial centre's kerahet countdowns (owner, 04.12.2026), each one the
@@ -25,6 +26,9 @@ export const DEFAULT_KERAHAT_COUNTDOWN:Readonly<KerahatCountdownSettings>={
 export const KERAHAT_LEAD_RANGE={min:5,max:90,step:5} as const;
 export type KerahatSettings = {
   mode:KerahatMode;
+  /** Owner (06.12.2026): the kerahet ring on the dial, on or off on its own,
+   * whatever the countdowns do (only the ring, only the countdown, both). */
+  ring:boolean;
   sunriseMinutes:number;
   preNoonMinutes:number;
   preSunsetMinutes:number;
@@ -34,7 +38,7 @@ export const DEFAULT_KERAHAT_SETTINGS:Readonly<KerahatSettings> = {
   // Turkey-oriented PRODUCT defaults for the adjustable warning overlay.
   // Diyanet's published approximate noon guidance is ~10 min, NOT 30 min.
   // This configurable 30-minute precaution is not an official religious ruling.
-  mode:'custom',sunriseMinutes:45,preNoonMinutes:30,preSunsetMinutes:45,
+  mode:'custom',ring:true,sunriseMinutes:45,preNoonMinutes:30,preSunsetMinutes:45,
   countdown:DEFAULT_KERAHAT_COUNTDOWN,
 };
 export const KERAHAT_RANGES = {
@@ -80,12 +84,19 @@ export function validateKerahatSettings(value:unknown):KerahatSettings {
       amount<range.min||amount>range.max)
       throw new RangeError('Invalid visual kerahet offset: '+key);
   }
+  if(o.ring!==undefined&&typeof o.ring!=='boolean')throw new RangeError('Invalid kerahet ring switch');
+  // A legacy 'hidden' showed neither the ring nor a countdown: it keeps that
+  // look, now as two switches the person can turn back on one by one.
+  const hidden=o.mode==='hidden';
   return {
-    mode:o.mode,
+    mode:hidden?'custom':o.mode,
+    ring:typeof o.ring==='boolean'?o.ring:!hidden,
     sunriseMinutes:o.sunriseMinutes as number,
     preNoonMinutes:o.preNoonMinutes as number,
     preSunsetMinutes:o.preSunsetMinutes as number,
-    countdown:validateKerahatCountdown(o.countdown),
+    countdown:hidden&&o.countdown===undefined
+      ?{...DEFAULT_KERAHAT_COUNTDOWN,sunrise:false,zenith:false,sunset:false}
+      :validateKerahatCountdown(o.countdown),
   };
 }
 /** Preferences saved before the countdowns had settings carry none: they
@@ -120,7 +131,7 @@ export function getKerahatView(
     isCustom:settings.mode==='custom',
   };
   // Never paint religious guidance on demo, stale or wrong-date schedules.
-  if(settings.mode==='hidden'||schedule.isDemo||schedule.dateISO!==localDateISO)return empty;
+  if(schedule.isDemo||schedule.dateISO!==localDateISO)return empty;
   const offsets=settings.mode==='standard'
     ?DEFAULT_KERAHAT_SETTINGS:settings;
   const windows=indicativeKerahatWindows(schedule,{

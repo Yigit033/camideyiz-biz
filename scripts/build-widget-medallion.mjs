@@ -4,7 +4,6 @@
  * are the home dial"):
  *   widget_minaret_{dark,light}.xml   ottomanMinaret.ts, shaded as PrayerWheel draws it
  *   widget_ornament_{dark,light}.xml  the medallion's line ✦ line ornament
- *   widget_pin_{dark,light}.xml       the location marker before the district
  *
  *   node scripts/build-widget-medallion.mjs          # regenerate
  *   node scripts/build-widget-medallion.mjs --check  # CI: fail on drift
@@ -101,21 +100,11 @@ function ornament(theme){
   return vector('The medallion\'s line ✦ line ornament ('+theme+').',130,10,body);
 }
 
-/** Location marker (outline), gold as in front of the home dial's district. */
-function pin(theme){
-  const body=' <path android:pathData="M12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5'+
-    'M12,2A7,7 0 0,1 19,9C19,14.25 12,22 12,22C12,22 5,14.25 5,9A7,7 0 0,1 12,2'+
-    'M12,4A5,5 0 0,0 7,9C7,10 7,12 12,18.71C17,12 17,10 17,9A5,5 0 0,0 12,4Z" android:fillColor="'+
-    MEDALLION_THEMES[theme].gold+'"/>\n';
-  return vector('The location marker before the dial\'s district ('+theme+').',24,24,body);
-}
-
 export function medallionDrawables(){
   const files={};
   for(const theme of ['dark','light']){
     files['widget_minaret_'+theme+'.xml']=minaret(theme);
     files['widget_ornament_'+theme+'.xml']=ornament(theme);
-    files['widget_pin_'+theme+'.xml']=pin(theme);
   }
   return files;
 }

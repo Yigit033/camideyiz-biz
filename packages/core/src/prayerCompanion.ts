@@ -345,7 +345,8 @@ function widgetSnapshot(plan:WidgetPlan,nowMs:number):PrayerWidgetSnapshot{
     updatedAt:nowMs,
     times:current.times.map(t=>({...t})),
     kerahat:kerahat!==null&&kerahat.active!==null,
-    kerahatWindows:kerahat?kerahat.windows.map(w=>[w.startSeconds,w.endSeconds]):[],
+    // The dial's marks follow the ring switch (owner, 06.12.2026).
+    kerahatWindows:kerahat&&plan.kerahat?.ring!==false?kerahat.windows.map(w=>[w.startSeconds,w.endSeconds]):[],
     hijriDate:typeof current.hijriDate==='string'?current.hijriDate.trim():'',
     kerahetLine:kerahat?widgetKerahetLine(kerahat.windows,clock.dateISO,clock.secondsOfDay,plan.kerahat):null,
   };

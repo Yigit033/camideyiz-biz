@@ -18,6 +18,7 @@ import {tmpdir} from 'node:os';
 import {basename,delimiter,join,resolve} from 'node:path';
 
 const root=resolve(import.meta.dirname,'..');
+const dial=await import('../packages/core/src/prayerWheelPresentation.ts');
 const dir=join(root,'apps/mobile/plugins/widget-native');
 const plugin=readFileSync(join(root,'apps/mobile/plugins/withWidgetBoundaryBridge.js'),'utf8');
 const files=[...plugin.match(/const FILES=\[([\s\S]*?)\];/)[1].matchAll(/'([\w.]+\.java)'/g)].map(m=>m[1]);
@@ -190,9 +191,38 @@ public final class DateArcCheck{
     process.exit(1);
   }
   arcCases=Number(arc.stdout.trim());
+  // The dial widgets' badges, run for real against core prayerDialBadge
+  // (owner, 06.12.2026: a little larger, never touching the icons): the
+  // same height for every narrowest prayer, on the same radius.
+  const badgeCheck=join(fakes,'src','BadgeCheck.java');
+  writeFileSync(badgeCheck,`package biz.camideyiz.app.widget;
+public final class BadgeCheck{
+  public static void main(String[] args){
+    StringBuilder out=new StringBuilder(String.valueOf(PrayerRingBitmapRenderer.DIAL_BADGE_RADIUS));
+    for(int q=20;q<=480;q++)out.append(' ').append(PrayerRingBitmapRenderer.dialBadgeHeight(q*.25f));
+    System.out.println(out);
+  }
+}`);
+  const badgeBuilt=spawnSync(javac,['-nowarn','-d',join(fakes,'out'),'-cp',[join(work,'out'),jar].join(delimiter),badgeCheck],{encoding:'utf8'});
+  if(badgeBuilt.status!==0){console.error(badgeBuilt.stdout+badgeBuilt.stderr);process.exit(1);}
+  const badges=spawnSync(java,['-cp',path,'biz.camideyiz.app.widget.BadgeCheck'],{encoding:'utf8'});
+  if(badges.status!==0){console.error(badges.stdout+badges.stderr);process.exit(1);}
+  const [radius,...heights]=badges.stdout.trim().split(/\s+/).map(Number);
+  const off=[];
+  if(Math.abs(radius-dial.DIAL_BADGE_RADIUS)>1e-3)off.push('radius '+radius+' ≠ '+dial.DIAL_BADGE_RADIUS);
+  heights.forEach((height,i)=>{
+    const narrowest=(i+20)*.25,core=dial.prayerDialBadge(narrowest).height;
+    if(Math.abs(height-core)>2e-3)off.push(narrowest+'°: '+height+' ≠ '+core);
+  });
+  if(off.length){
+    console.error(off.slice(0,12).join('\n'));
+    console.error('The dial widgets\' badges differ from the home dial (core prayerDialBadge).');
+    process.exit(1);
+  }
+  badgeCases=heights.length;
   return classes.length;
 }
-let arcCases=0;
+let arcCases=0,badgeCases=0;
 
 const work=mkdtempSync(join(tmpdir(),'widget-java-'));
 try{
@@ -217,4 +247,4 @@ try{
 console.log('Widget Java: the '+sources.length+' sources the APK gets compile against '+
   jar.split(/[\\/]/).slice(-2,-1)[0]+' (every widget source is copied by the config plugin); '+
   initialised+' classes initialise on a JVM, each loaded first; the dates arc is centred at the top and never cut in '+
-  arcCases+' cases');
+  arcCases+' cases; the dial badges match the home dial in '+badgeCases+' day lengths');

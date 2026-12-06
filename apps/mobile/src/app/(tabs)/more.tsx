@@ -1,19 +1,22 @@
-import {Linking,Pressable,Share,StyleSheet,Text,View} from 'react-native';
+import {Linking,Pressable,Share,StyleSheet,Text,View,useColorScheme} from 'react-native';
 import {METNO_LICENSE_URL,PRAYER_KEYS,TANZIL_URL} from '@camideyiz/core';
 import {usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
-import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
+import {Feather} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import {Page,Panel} from '@/components/Page';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import type {ThemeMode} from '@/theme/tokens';
 
+/** Owner (06.12.2026: "Sistem ne?"): the third choice follows the phone's
+ * own light or dark setting, so it says so, and says which one is on now. */
 const modes:{value:ThemeMode;title:string;icon:'sun'|'moon'|'smartphone'}[]=[
   {value:'light',title:'Açık',icon:'sun'},
   {value:'dark',title:'Koyu',icon:'moon'},
-  {value:'system',title:'Sistem',icon:'smartphone'},
+  {value:'system',title:'Telefona göre',icon:'smartphone'},
 ];
 export default function MoreScreen(){
   const {colors,mode,setMode}=useAppTheme();
+  const phone=useColorScheme()==='dark'?'Koyu':'Açık';
   const prayerPalette=usePrayerPalette();
   return <Page title="Menü ve Ayarlar" subtitle="Görünüm, namaz vakitleri ve bildirimler.">
     <Panel>
@@ -24,12 +27,17 @@ export default function MoreScreen(){
       <View style={{flexDirection:'row',gap:8}}>
         {modes.map(item=><Pressable key={item.value} onPress={()=>setMode(item.value)}
           accessibilityRole="button" accessibilityState={{selected:mode===item.value}}
+          accessibilityLabel={item.value==='system'
+            ?'Telefona göre: telefonun açık veya koyu ayarını izler, şu an '+phone:item.title}
           style={[styles.mode,{
             borderColor:mode===item.value?colors.gold:colors.border,
             backgroundColor:mode===item.value?colors.soft:colors.canvas,
           }]}>
           <Feather name={item.icon} color={colors.text} size={19}/>
-          <Text style={{color:colors.text,fontSize:12,fontWeight:'700'}}>{item.title}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
+            style={{color:colors.text,fontSize:12,fontWeight:'700'}}>{item.title}</Text>
+          {item.value==='system'?<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
+            style={{color:colors.muted,fontSize:10,fontWeight:'600',marginTop:-3}}>Şu an {phone}</Text>:null}
         </Pressable>)}
       </View>
       {/* Owner (04.12.2026): each prayer's colour on the dial, as one likes. */}
@@ -43,30 +51,9 @@ export default function MoreScreen(){
         </View>
         <View style={{flex:1,gap:2}}>
           <Text style={{color:colors.text,fontSize:14,fontWeight:'800'}}>Vakit Renkleri</Text>
-          <Text style={{color:colors.muted,fontSize:11,lineHeight:16}}>Çemberdeki her vaktin rengini seç</Text>
+          <Text style={{color:colors.muted,fontSize:11,lineHeight:16}}>Çemberin renkleri, kartları ve yazıları</Text>
         </View>
         <Feather name="chevron-right" size={18} color={colors.gold}/>
-      </Pressable>
-    </Panel>
-    <Panel>
-      <View style={styles.heading}>
-        <Feather name="clock" size={19} color={colors.gold}/>
-        <Text style={[styles.headingText,{color:colors.text}]}>Namaz Takvimi Ayarları</Text>
-      </View>
-      <Pressable accessibilityRole="button"
-        accessibilityLabel="Kerahet vakitleri ve iç çember ayarlarını aç"
-        onPress={()=>router.push('/kerahat-settings')}
-        style={[styles.share,{backgroundColor:colors.soft}]}>
-        <MaterialCommunityIcons name="weather-sunset" size={20} color={colors.gold}/>
-        <View style={{flex:1,gap:4}}>
-          <Text style={{color:colors.text,fontSize:14,fontWeight:'800'}}>
-            Kerahet Vakitleri
-          </Text>
-          <Text style={{color:colors.muted,fontSize:11,lineHeight:17}}>
-            İç halka, görünüm ve kerahet zaman aralıkları
-          </Text>
-        </View>
-        <Feather name="chevron-right" size={19} color={colors.gold}/>
       </Pressable>
     </Panel>
     <Panel>
@@ -128,7 +115,8 @@ export default function MoreScreen(){
 const styles=StyleSheet.create({
   heading:{flexDirection:'row',alignItems:'center',gap:10},
   headingText:{fontSize:17,fontWeight:'700',fontFamily:'serif'},
-  mode:{flex:1,minHeight:68,alignItems:'center',justifyContent:'center',gap:6,borderRadius:14,borderWidth:1.3},
+  mode:{flex:1,minWidth:0,minHeight:68,alignItems:'center',justifyContent:'center',gap:6,borderRadius:14,
+    borderWidth:1.3,paddingHorizontal:4},
   colors:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderRadius:14,padding:12},
   colorDots:{flexDirection:'row'},
   colorDot:{width:18,height:18,borderRadius:9,borderWidth:2,marginLeft:-5},

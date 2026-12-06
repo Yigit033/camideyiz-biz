@@ -283,17 +283,17 @@ final class WidgetTypeScale{
   static final float DIAL_TITLE_TOP=-21.639f,DIAL_TITLE=20.656f;
   static final float DIAL_LINE_TOP=39.344f,DIAL_LINE=14.754f;
   static final float DIAL_LABEL_TOP=38.361f,DIAL_LABEL=12.787f,DIAL_CLOCK=14.754f;
-  static final float DIAL_CITY_TOP=58.033f,DIAL_CITY_TOP_TWO=68.852f,DIAL_CITY=15.738f,DIAL_PIN_GAP=3f;
+  static final float DIAL_CITY_TOP=58.033f,DIAL_CITY_TOP_TWO=68.852f,DIAL_CITY=15.738f;
   /** The crown (minaret or logo), and the logo's share of its height. */
   static final float DIAL_CROWN=55.214f,DIAL_LOGO_SHARE=.8f;
   /** Text stays inside the gold dot ring; the district may reach the inner
    * gold ring, as the home medallion lets it (centerMedallionLayout). */
   static final float DIAL_SAFE=94f,DIAL_SAFE_CITY=99f;
-  /** Centre text sizes (px) of the dial at one frame side (dp); the pin's side (dp). */
+  /** Centre text sizes (px) of the dial at one frame side (dp). */
   static final class DialType{
-    final float title,line,label,clock,city,pin;
-    DialType(float title,float line,float label,float clock,float city,float pin){
-      this.title=title;this.line=line;this.label=label;this.clock=clock;this.city=city;this.pin=pin;
+    final float title,line,label,clock,city;
+    DialType(float title,float line,float label,float clock,float city){
+      this.title=title;this.line=line;this.label=label;this.clock=clock;this.city=city;
     }
   }
   /** Width (dp) a line from {@code top} to {@code top+height} (units from
@@ -303,7 +303,6 @@ final class WidgetTypeScale{
     return Math.min(DIAL_COLUMN,2f*(float)Math.sqrt(radius*radius-edge*edge))*side/360f;
   }
   static DialType dial(Context context,float side,int lines,String title,String label,String city){
-    float density=context.getResources().getDisplayMetrics().density;
     float unit=side/360f;
     float heading=row(context,chord(side,DIAL_SAFE,DIAL_TITLE_TOP,DIAL_TITLE),unit*DIAL_TITLE,8f,22f,true,title);
     float line=row(context,chord(side,DIAL_SAFE,DIAL_LINE_TOP,DIAL_LINE),unit*DIAL_LINE,7f,16f,true,
@@ -313,14 +312,11 @@ final class WidgetTypeScale{
         label,"Kerahetin çıkmasına","Kerahete kalan");
     float clock=row(context,chord(side,DIAL_SAFE,DIAL_LABEL_TOP+DIAL_LABEL,DIAL_CLOCK),unit*DIAL_CLOCK,7f,16f,true,
         "0:00:00");
-    // The pin is as tall as the district's letters, 3dp before them, with an
-    // unseen twin after them so the district itself is centred.
+    // Owner (06.12.2026): the district alone, no location icon, centred on
+    // the whole width the inner gold ring allows, as on the home dial.
     float y=lines==2?DIAL_CITY_TOP_TWO:DIAL_CITY_TOP;
-    float room=chord(side,DIAL_SAFE_CITY,y,DIAL_CITY),height=unit*DIAL_CITY;
-    float district=row(context,room-2f*(DIAL_PIN_GAP+height),height,7f,15f,false,city);
-    for(int pass=0;pass<2;pass++)
-      district=row(context,room-2f*(DIAL_PIN_GAP+district/density),height,7f,15f,false,city);
-    return new DialType(heading,line,labelSize,clock,district,district/density);
+    float district=row(context,chord(side,DIAL_SAFE_CITY,y,DIAL_CITY),unit*DIAL_CITY,7f,15f,false,city);
+    return new DialType(heading,line,labelSize,clock,district);
   }
   /**
    * A centre line of the dial: {@link #fit} that never outgrows its row.

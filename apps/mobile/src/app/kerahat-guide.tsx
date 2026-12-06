@@ -6,6 +6,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather} from '@expo/vector-icons';
 import {router,useLocalSearchParams} from 'expo-router';
 import {useAppTheme} from '@/theme/ThemeProvider';
+import {KerahatSettingsPanel} from '@/features/prayer/KerahatSettingsPanel';
 import posterIntegrity from '../../assets/kerahat/poster-integrity.json';
 
 /**
@@ -24,20 +25,24 @@ const ORIGINAL_WIDTH=posterIntegrity.width;
 const ORIGINAL_HEIGHT=posterIntegrity.height;
 /** The posters' ivory paper: no grey flash while one decodes. */
 const PAPER='#F6F3E7';
-type Tab='heavy'|'light';
-const TABS:readonly {key:Tab;label:string}[]=[
-  {key:'heavy',label:'Ağır Kerahet'},
-  {key:'light',label:'Hafif Kerahet'},
+/** Owner (06.12.2026): the kerahet settings are the third tab, "Ayarlar",
+ * beside the two guides (no longer under Diğer). */
+type Tab='heavy'|'light'|'settings';
+const TABS:readonly {key:Tab;label:string;tint:string}[]=[
+  {key:'heavy',label:'Ağır Kerahet',tint:'#8F3A42'},
+  {key:'light',label:'Hafif Kerahet',tint:'#116D71'},
+  {key:'settings',label:'Ayarlar',tint:'#8A6526'},
 ];
+const tabOf=(value:string|undefined):Tab=>value==='light'||value==='settings'?value:'heavy';
 
 export default function KerahatGuideScreen(){
   const params=useLocalSearchParams<{tab?:string}>();
-  const [tab,setTab]=useState<Tab>(params.tab==='light'?'light':'heavy');
+  const [tab,setTab]=useState<Tab>(tabOf(params.tab));
   const {width}=useWindowDimensions();
   const {colors}=useAppTheme();
 
   useEffect(()=>{
-    setTab(params.tab==='light'?'light':'heavy');
+    setTab(tabOf(params.tab));
   },[params.tab]);
 
   // The whole poster at the screen's width; a tablet gets a readable column.
@@ -48,7 +53,7 @@ export default function KerahatGuideScreen(){
 
   // Expo resolves dimensions for bundled images; anything but the verified
   // posters is never shown. Release builds also enforce their SHA-256 hashes.
-  const metadata=Image.resolveAssetSource(POSTERS[tab]);
+  const metadata=tab==='settings'?null:Image.resolveAssetSource(POSTERS[tab]);
   const posterReady=metadata?.width===ORIGINAL_WIDTH &&
     metadata?.height===ORIGINAL_HEIGHT;
 
@@ -64,7 +69,7 @@ export default function KerahatGuideScreen(){
       <View style={styles.heading}>
         <Text style={[styles.title,{color:colors.text}]}>Kerahet Vakitleri</Text>
         <Text style={[styles.subtitle,{color:colors.muted}]}>
-          Ağır ve hafif kerahet rehberi
+          Ağır ve hafif kerahet rehberi, ayarlar
         </Text>
       </View>
     </View>
@@ -78,9 +83,7 @@ export default function KerahatGuideScreen(){
           accessibilityState={{selected:active}}
           onPress={()=>setTab(item.key)}
           style={[styles.tab,{
-            backgroundColor:active
-              ?item.key==='heavy'?'#8F3A42':'#116D71'
-              :'transparent',
+            backgroundColor:active?item.tint:'transparent',
           }]}>
           <Text style={[styles.tabText,{
             color:active?'#FFF9ED':colors.text,
@@ -89,7 +92,10 @@ export default function KerahatGuideScreen(){
       })}
     </View>
 
-    <ScrollView key={tab}
+    {tab==='settings'?<ScrollView key={tab} showsVerticalScrollIndicator={false}
+      contentContainerStyle={styles.settings}>
+      <KerahatSettingsPanel/>
+    </ScrollView>:<ScrollView key={tab}
       showsVerticalScrollIndicator={false}
       bounces={false}
       contentContainerStyle={styles.page}>
@@ -108,7 +114,7 @@ export default function KerahatGuideScreen(){
           </Text>
         </View>}
       </View>
-    </ScrollView>
+    </ScrollView>}
   </SafeAreaView>;
 }
 
@@ -129,6 +135,7 @@ const styles=StyleSheet.create({
     justifyContent:'center',paddingHorizontal:5},
   tabText:{fontSize:12,fontWeight:'800',textAlign:'center'},
   page:{alignItems:'center',paddingHorizontal:14,paddingBottom:30},
+  settings:{paddingHorizontal:14,paddingTop:3,paddingBottom:30},
   imageFrame:{overflow:'hidden',backgroundColor:PAPER,
     alignItems:'center'},
   unavailable:{width:'100%',minHeight:270,borderWidth:1,

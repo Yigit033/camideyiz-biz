@@ -22,10 +22,18 @@ const bandAt=(fraction:number)=>DIAL_BAND.inner+fraction*(DIAL_BAND.outer-DIAL_B
  * the outer kerahet track (r 161, 8.5 wide plus a 3-unit contour). */
 export const DIAL_INNER_RIM=107.1;
 export const DIAL_KERAHET_TRACK=155.25;
-/** Owner (03.12.2026): the badges ride the middle of their divider's free
- * stretch, between the inner rim and the kerahet track, so they neither
- * touch the inner circle nor cover a kerahet mark next to their divider. */
-export const DIAL_BADGE_RADIUS=(DIAL_INNER_RIM+DIAL_KERAHET_TRACK)/2;
+/** Owner (03.12.2026): the badges ride their divider's free stretch,
+ * between the inner rim and the kerahet track, so they neither touch the
+ * inner circle nor cover a kerahet mark next to their divider.
+ * Owner (06.12.2026: "dıştaki halkaya doğru biraz büyüsün"): they grow into
+ * that stretch, a little more outward: 2 units of air kept off the inner
+ * rim, .75 off the kerahet track. */
+export const DIAL_BADGE_AIR={inner:2,outer:.75} as const;
+export const DIAL_BADGE_RADIUS=(DIAL_INNER_RIM+DIAL_BADGE_AIR.inner+DIAL_KERAHET_TRACK-DIAL_BADGE_AIR.outer)/2;
+/** The tallest badge whose reach fits that stretch (was 29 before 06.12.2026). */
+export const DIAL_BADGE_MAX_HEIGHT=31.8;
+/** A badge's reach per unit of its height (width 1.32, corner .3 of it). */
+const DIAL_BADGE_REACH=Math.hypot(.66-.3,.5-.3)+.3;
 /** How far an upright rounded badge reaches from its centre in its
  * farthest direction (out to a corner's arc): as the dial turns, every
  * direction faces a neighbour at some moment. */
@@ -34,8 +42,8 @@ export function prayerDialBadgeReach(badge:{width:number;height:number;corner:nu
 }
 
 /**
- * One badge size for the whole dial (owner, 29.11.2026). Badges (clock over
- * prayer name) sit on their divider at DIAL_BADGE_RADIUS. The dial
+ * One badge size for the whole dial (owner, 29.11.2026). Badges (prayer
+ * name over its clock) sit on their divider at DIAL_BADGE_RADIUS. The dial
  * turns through every angle in a day, so two neighbouring badges must clear
  * each other at ANY rotation: the rounded box's effective diagonal stays
  * under the chord between the two closest boundaries (the shortest prayer,
@@ -47,18 +55,25 @@ export function prayerDialBadge(narrowestSectorDegrees:number){
     throw new RangeError('Invalid narrowest dial sector');
   const radius=DIAL_BADGE_RADIUS;
   const chord=2*radius*Math.sin(Math.min(narrowestSectorDegrees,120)/2*Math.PI/180);
+  // Owner (06.12.2026: larger, "ikonlara değmeden"): the narrowest prayer's
+  // icon, at its outermost place, keeps its air from both badges.
+  const half=Math.min(narrowestSectorDegrees,180)/2*Math.PI/180;
+  const iconRoom=Math.hypot(DIAL_ICON.outermost*Math.cos(half)-radius,DIAL_ICON.outermost*Math.sin(half))-
+    DIAL_ICON.size/2-ICON_BADGE_AIR;
   // width = 1.32 height, corner = .3 height: effective diagonal ≈ 1.408 height.
-  const height=Math.max(22,Math.min(29,(chord-1)/1.408));
+  // Never smaller than before 06.12.2026 (29 at most, by the chord alone).
+  const height=Math.max(22,Math.min(29,(chord-1)/1.408),
+    Math.min(DIAL_BADGE_MAX_HEIGHT,(chord-1)/1.408,iconRoom/DIAL_BADGE_REACH));
   const width=height*1.32;
   const timeFont=height*.358,nameFont=timeFont*.87;
-  // Owner (04.12.2026): three equal spaces, above the clock's digits,
-  // between them and the name's letters, under the name's baseline. Both
-  // lines sit on their own baselines (drawn as SVG / on a canvas), so the
-  // spacing holds whatever font the phone has.
+  // Owner (04.12.2026): three equal spaces, above the top line, between
+  // the two, under the bottom line. Both lines sit on their own baselines
+  // (drawn as SVG / on a canvas), so the spacing holds whatever font the
+  // phone has. Owner (06.12.2026): the name on top, the clock under it.
   const digits=timeFont*DIAL_BADGE_DIGIT_HEIGHT,name=nameFont*DIAL_BADGE_NAME_HEIGHT;
   const space=(height-digits-name)/3;
   return {radius,width,height,corner:height*.3,timeFont,nameFont,space,
-    timeBaseline:space+digits,nameBaseline:height-space};
+    nameBaseline:space+name,timeBaseline:height-space};
 }
 /**
  * The badge's text on its baselines (owner, 04.12.2026: "şu üç çizginin

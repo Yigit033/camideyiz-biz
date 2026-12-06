@@ -242,14 +242,35 @@ public final class PrayerRingBitmapRenderer {
   // minaret, texts and ornaments are the card's own views.
   // ---------------------------------------------------------------------
   static final float DIAL_RADIUS=139f,DIAL_BAND=58f,DIAL_BAND_ACTIVE=63f,DIAL_TRACK=65f;
-  /** core DIAL_INNER_RIM, DIAL_KERAHET_TRACK and DIAL_BADGE_RADIUS (owner,
-   * 03.12.2026): badges in the middle of their divider's free stretch. */
+  /** core DIAL_INNER_RIM, DIAL_KERAHET_TRACK, DIAL_BADGE_AIR and
+   * DIAL_BADGE_RADIUS (owner, 03.12.2026 and 06.12.2026): badges on their
+   * divider's free stretch, grown a little toward the outer ring. */
   static final float DIAL_INNER_RIM=107.1f,DIAL_KERAHET_TRACK=155.25f;
-  static final float DIAL_BADGE_RADIUS=(DIAL_INNER_RIM+DIAL_KERAHET_TRACK)/2f;
+  static final float DIAL_BADGE_AIR_INNER=2f,DIAL_BADGE_AIR_OUTER=.75f;
+  static final float DIAL_BADGE_RADIUS=
+      (DIAL_INNER_RIM+DIAL_BADGE_AIR_INNER+DIAL_KERAHET_TRACK-DIAL_BADGE_AIR_OUTER)/2f;
+  /** core DIAL_BADGE_MAX_HEIGHT and a badge's reach per unit of height. */
+  static final float DIAL_BADGE_MAX_HEIGHT=31.8f;
+  static final float DIAL_BADGE_REACH=(float)Math.hypot(.66-.3,.5-.3)+.3f;
+  /** core prayerDialBadge: one height for all six, from the closest pair of
+   * prayers: the chord between their badges, and (06.12.2026) the room the
+   * narrowest prayer's icon keeps from both; never under the old size. */
+  static float dialBadgeHeight(float narrowest){
+    float chord=2f*DIAL_BADGE_RADIUS*(float)Math.sin(Math.toRadians(Math.min(narrowest,120f)/2f));
+    double half=Math.toRadians(Math.min(narrowest,180f)/2f);
+    float iconRoom=(float)Math.hypot(DIAL_ICON_OUTERMOST*Math.cos(half)-DIAL_BADGE_RADIUS,
+        DIAL_ICON_OUTERMOST*Math.sin(half))-DIAL_ICON/2f-DIAL_ICON_AIR;
+    float byChord=(chord-1f)/1.408f;
+    return Math.max(22f,Math.max(Math.min(29f,byChord),
+        Math.min(DIAL_BADGE_MAX_HEIGHT,Math.min(byChord,iconRoom/DIAL_BADGE_REACH))));
+  }
   /** core DIAL_BADGE_DIGIT_HEIGHT / NAME_HEIGHT / HALO (owner, 04.12.2026):
    * the clock's digits and the name (baseline to its capitals) in em of
    * their own font, three equal spaces round them; a thin halo round both. */
   static final float BADGE_DIGIT_HEIGHT=.711f,BADGE_NAME_HEIGHT=.75f,BADGE_HALO=.14f;
+  /** core DIAL_TEXT_OUTLINE and DIAL_BADGE_BORDER: an outline or a border
+   * of one's own is a little wider than the app's own. */
+  static final float BADGE_OUTLINE=.2f,BADGE_BORDER=.8f,BADGE_BORDER_CHOSEN=1.2f;
   /** core prayerDialBadgeHalo: near-white round a dark ink, deep navy round a light one. */
   static int badgeHalo(int ink){
     float luma=.299f*Color.red(ink)+.587f*Color.green(ink)+.114f*Color.blue(ink);
@@ -334,13 +355,15 @@ public final class PrayerRingBitmapRenderer {
 
   /** One badge line on its baseline: the halo stroke first, the ink over it. */
   private static void badgeLine(Canvas canvas,Paint text,Typeface face,float size,String value,
-      float x,float baseline,int ink){
+      float x,float baseline,int ink,int outline){
     text.setTypeface(face);
     text.setTextSize(size);
     text.setStyle(Paint.Style.STROKE);
     text.setStrokeJoin(Paint.Join.ROUND);
-    text.setStrokeWidth(size*BADGE_HALO);
-    text.setColor(badgeHalo(ink));
+    // core resolveDialBadge: the thin halo, or an outline of one's own
+    // (opaque, a little wider: DIAL_TEXT_OUTLINE).
+    text.setStrokeWidth(size*(outline!=0?BADGE_OUTLINE:BADGE_HALO));
+    text.setColor(outline!=0?outline:badgeHalo(ink));
     canvas.drawText(value,x,baseline,text);
     text.setStyle(Paint.Style.FILL);
     text.setColor(ink);
@@ -546,8 +569,7 @@ public final class PrayerRingBitmapRenderer {
       // Badges: one size for all six, from the closest pair of prayers.
       float narrowest=360f;
       for(int i=0;i<6;i++)narrowest=Math.min(narrowest,to[i]-from[i]);
-      float chord=2f*DIAL_BADGE_RADIUS*(float)Math.sin(Math.toRadians(Math.min(narrowest,120f)/2f));
-      float h=Math.max(22f,Math.min(29f,(chord-1f)/1.408f)),bw=h*1.32f;
+      float h=dialBadgeHeight(narrowest),bw=h*1.32f;
       // Icons in the middle of the band at each prayer's centre angle (a
       // narrow prayer's a little further out) and badges at its start on the
       // middle of the divider, both kept upright.
@@ -557,17 +579,19 @@ public final class PrayerRingBitmapRenderer {
         Drawable icon=context.getDrawable(ICONS[i]);
         if(icon==null)continue;
         icon=icon.mutate();
-        // The badges' rule (owner, 04.12.2026): Yatsı's moon dark too.
-        icon.setTint(palette.badgeInks[i]);
+        // The badges' rule (owner, 04.12.2026): Yatsı's moon dark too; or
+        // the person's own icon colour (06.12.2026).
+        icon.setTint(palette.icons[i]);
         float half=DIAL_ICON*u/2;
         icon.setBounds(Math.round(cx-half),Math.round(cy-half),Math.round(cx+half),Math.round(cy+half));
         icon.draw(canvas);
       }
       // core prayerDialBadge (owner, 04.12.2026): three equal spaces above
-      // the digits, between digits and name, under the name's baseline.
+      // the top line, between the two, under the bottom one; the name on
+      // top and the clock under it (06.12.2026).
       float timeFont=h*.358f,nameFont=timeFont*.87f;
       float space=(h-timeFont*BADGE_DIGIT_HEIGHT-nameFont*BADGE_NAME_HEIGHT)/3f;
-      float timeBaseline=space+timeFont*BADGE_DIGIT_HEIGHT,nameBaseline=h-space;
+      float nameBaseline=space+nameFont*BADGE_NAME_HEIGHT,timeBaseline=h-space;
       Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);
       Paint text=new Paint(Paint.ANTI_ALIAS_FLAG);
       text.setTextAlign(Paint.Align.CENTER);
@@ -578,18 +602,20 @@ public final class PrayerRingBitmapRenderer {
         float angle=from[i]+turn;
         float cx=px(mid,u,angle,DIAL_BADGE_RADIUS),cy=py(mid,u,angle,DIAL_BADGE_RADIUS);
         RectF box=new RectF(cx-bw*u/2,cy-h*u/2,cx+bw*u/2,cy+h*u/2);
-        fill.setStyle(Paint.Style.FILL);fill.setColor(palette.colors[i]);
+        fill.setStyle(Paint.Style.FILL);fill.setColor(palette.cards[i]);
         canvas.drawRoundRect(box,h*.3f*u,h*.3f*u,fill);
         fill.setStyle(Paint.Style.STROKE);
-        // One dark outline on all six (owner, 03.12.2026: no white frame).
-        fill.setStrokeWidth(.8f*u);
-        fill.setColor(0x8F081A26);
+        // One dark outline on all six (owner, 03.12.2026: no white frame),
+        // or a border of the person's own (06.12.2026).
+        int border=palette.borders[i];
+        fill.setStrokeWidth((border!=0?BADGE_BORDER_CHOSEN:BADGE_BORDER)*u);
+        fill.setColor(border!=0?border:0x8F081A26);
         canvas.drawRoundRect(box,h*.3f*u,h*.3f*u,fill);
-        int ink=palette.badgeInks[i];
+        int ink=palette.texts[i],outline=palette.outlines[i];
         badgeLine(canvas,text,heavy,timeFont*u,times.getJSONObject(i).optString("time","--:--"),
-            cx,box.top+timeBaseline*u,ink);
+            cx,box.top+timeBaseline*u,ink,outline);
         badgeLine(canvas,text,serif,nameFont*u,times.getJSONObject(i).optString("label",NAMES[i]),
-            cx,box.top+nameBaseline*u,ink);
+            cx,box.top+nameBaseline*u,ink,outline);
       }
     }
     // The stationary medallion: gradient disc, gold rings, 36 gold dots.

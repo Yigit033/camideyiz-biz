@@ -40,7 +40,6 @@ const DRAWABLES=[
   // The home dial's centre art (build-widget-medallion.mjs).
   [/@drawable\/widget_minaret_dark"/g,'@drawable/widget_minaret_light"'],
   [/@drawable\/widget_ornament_dark"/g,'@drawable/widget_ornament_light"'],
-  [/@drawable\/widget_pin_dark"/g,'@drawable/widget_pin_light"'],
 ];
 export function toLight(xml,name='layout'){
   let out=xml.replace(/#[0-9A-Fa-f]{6}\b/g,hex=>{

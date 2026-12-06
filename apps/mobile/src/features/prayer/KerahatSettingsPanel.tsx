@@ -1,9 +1,8 @@
 import {Pressable,StyleSheet,Switch,Text,View} from 'react-native';
-import {router} from 'expo-router';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
-import {Page,Panel} from '@/components/Page';
+import {Panel} from '@/components/Page';
 import {useAppTheme} from '@/theme/ThemeProvider';
-import {useKerahatSettings} from '@/features/prayer/KerahatSettingsProvider';
+import {useKerahatSettings} from './KerahatSettingsProvider';
 import {
   DEFAULT_KERAHAT_COUNTDOWN,DEFAULT_KERAHAT_SETTINGS,KERAHAT_LEAD_RANGE,KERAHAT_RANGES,
   type KerahatCountdownSettings,type KerahatSettings,
@@ -30,15 +29,21 @@ const COUNTDOWNS:readonly CountdownRow[]=[
     note:lead=>'Akşam öncesi kerahetten '+lead+' dakika önce başlar.'},
 ];
 
-export default function KerahatSettingsScreen(){
+/**
+ * Kerahet settings (owner, 06.12.2026): on the home page's Kerahet Vakitleri,
+ * the third tab beside Ağır Kerahet and Hafif Kerahet, no longer under
+ * Diğer. In order: the ring on the dial (its own switch, whatever the
+ * countdowns do: only the ring, only the countdown, both or neither), the
+ * countdowns in the dial's centre, then the kerahet durations.
+ */
+export function KerahatSettingsPanel(){
   const {colors}=useAppTheme();
   const {settings,update,ready}=useKerahatSettings();
-  const enabled=settings.mode!=='hidden';
-  const toggle=(value:boolean)=>update({...settings,mode:value?'custom':'hidden'});
+  const ring=settings.ring;
   const isAtDefault=['sunriseMinutes','preNoonMinutes','preSunsetMinutes'].every(
     key=>settings[key as SettingKey]===DEFAULT_KERAHAT_SETTINGS[key as SettingKey],
   );
-  // Only the durations: the countdown choices below keep their own reset.
+  // Only the durations: the switches keep their own choices.
   const resetToDefault=()=>update({...settings,mode:'custom',
     sunriseMinutes:DEFAULT_KERAHAT_SETTINGS.sunriseMinutes,
     preNoonMinutes:DEFAULT_KERAHAT_SETTINGS.preNoonMinutes,
@@ -53,88 +58,27 @@ export default function KerahatSettingsScreen(){
     const value=Math.max(min,Math.min(max,settings[key]+delta));
     update({...settings,mode:'custom',[key]:value} as KerahatSettings);
   };
-  return <Page title="Kerahet Vakitleri"
-    subtitle="Çemberdeki kerahet halkasını ve sürelerini ayarla.">
-    <Pressable onPress={()=>router.back()} accessibilityRole="button"
-      accessibilityLabel="Ayarlar sayfasına dön"
-      style={{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:7,paddingVertical:4}}>
-      <Feather name="arrow-left" size={17} color={colors.emerald}/>
-      <Text style={{color:colors.emerald,fontSize:13,fontWeight:'700'}}>Ayarlara dön</Text>
-    </Pressable>
+  return <View style={{gap:14}}>
     <Panel>
       <View style={styles.heading}>
         <View style={[styles.headerIcon,{backgroundColor:colors.soft}]}>
-          <MaterialCommunityIcons name="weather-sunset" color={colors.gold} size={23}/>
+          <MaterialCommunityIcons name="circle-double" color={colors.gold} size={23}/>
         </View>
         <View style={{flex:1,gap:4}}>
           <Text style={{fontSize:17,fontFamily:'serif',color:colors.text,fontWeight:'700'}}>
             Çemberde kerahet halkası
           </Text>
           <Text style={{fontSize:11,lineHeight:17,color:colors.muted}}>
-            Üç aralığı ana namaz çemberinin iç tarafında ayrı bir halkayla gösterir.
+            Üç aralığı çemberde renkli bir halkayla gösterir.
           </Text>
         </View>
-        <Switch value={enabled} onValueChange={toggle} disabled={!ready}
-          accessibilityLabel="Kerahet halkasını göster"
+        <Switch value={ring} onValueChange={value=>update({...settings,ring:value})} disabled={!ready}
+          accessibilityLabel="Çemberde kerahet halkası"
           trackColor={{false:colors.border,true:colors.emerald}}
           thumbColor="#FFF8E9"/>
       </View>
     </Panel>
-    {enabled?<Panel>
-      <Text style={{fontSize:17,fontWeight:'700',fontFamily:'serif',color:colors.text}}>
-        Kerahet süreleri
-      </Text>
-      <Pressable accessibilityRole="button"
-        accessibilityLabel="Kerahet uyarı sürelerini 45, 30 ve 45 dakikaya döndür"
-        disabled={!ready||isAtDefault}
-        onPress={resetToDefault}
-        style={[styles.resetButton,{
-          borderColor:colors.border,backgroundColor:colors.soft,
-          opacity:!ready||isAtDefault?.5:1,
-        }]}>
-        <Feather name="rotate-ccw" size={14} color={colors.emerald}/>
-        <Text style={{color:colors.emerald,fontSize:11.5,fontWeight:'800'}}>
-          45 · 30 · 45 dk varsayılana dön
-        </Text>
-      </Pressable>
-      {ROWS.map(row=>{
-        const range=KERAHAT_RANGES[row.key];
-        const value=settings[row.key];
-        return <View key={row.key} style={[styles.timeRow,{
-          borderColor:colors.border,backgroundColor:colors.soft}]}>
-          <View style={[styles.timeIcon,{backgroundColor:colors.surface}]}>
-            <Feather name={row.icon} size={18} color={colors.gold}/>
-          </View>
-          <View style={{flex:1,gap:4}}>
-            <Text style={{fontSize:12.5,fontWeight:'700',color:colors.text}}>
-              {row.title}
-            </Text>
-            <Text style={{fontSize:10,color:colors.muted,lineHeight:16}}>
-              {row.note} · {range.min}–{range.max} dk
-            </Text>
-          </View>
-          <View style={styles.adjust}>
-            <Pressable accessibilityRole="button"
-              accessibilityLabel={row.title+' süresini bir dakika azalt'}
-              onPress={()=>step(row.key,-1)} disabled={value<=range.min}
-              style={[styles.adjustButton,{borderColor:colors.border,
-                opacity:value<=range.min?.35:1}]}>
-              <Feather name="minus" size={15} color={colors.gold}/>
-            </Pressable>
-            <Text style={{minWidth:37,textAlign:'center',fontSize:14,
-              fontWeight:'800',color:colors.text}}>{value} dk</Text>
-            <Pressable accessibilityRole="button"
-              accessibilityLabel={row.title+' süresini bir dakika artır'}
-              onPress={()=>step(row.key,1)} disabled={value>=range.max}
-              style={[styles.adjustButton,{borderColor:colors.border,
-                opacity:value>=range.max?.35:1}]}>
-              <Feather name="plus" size={15} color={colors.gold}/>
-            </Pressable>
-          </View>
-        </View>;
-      })}
-    </Panel>:null}
-    {enabled?<Panel>
+    <Panel>
       <Text style={{fontSize:17,fontWeight:'700',fontFamily:'serif',color:colors.text}}>
         Çemberde geri sayım
       </Text>
@@ -195,8 +139,62 @@ export default function KerahatSettingsScreen(){
           </View>:null}
         </View>;
       })}
-    </Panel>:null}
-  </Page>;
+    </Panel>
+    <Panel>
+      <Text style={{fontSize:17,fontWeight:'700',fontFamily:'serif',color:colors.text}}>
+        Kerahet süreleri
+      </Text>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Kerahet uyarı sürelerini 45, 30 ve 45 dakikaya döndür"
+        disabled={!ready||isAtDefault}
+        onPress={resetToDefault}
+        style={[styles.resetButton,{
+          borderColor:colors.border,backgroundColor:colors.soft,
+          opacity:!ready||isAtDefault?.5:1,
+        }]}>
+        <Feather name="rotate-ccw" size={14} color={colors.emerald}/>
+        <Text style={{color:colors.emerald,fontSize:11.5,fontWeight:'800'}}>
+          45 · 30 · 45 dk varsayılana dön
+        </Text>
+      </Pressable>
+      {ROWS.map(row=>{
+        const range=KERAHAT_RANGES[row.key];
+        const value=settings[row.key];
+        return <View key={row.key} style={[styles.timeRow,{
+          borderColor:colors.border,backgroundColor:colors.soft}]}>
+          <View style={[styles.timeIcon,{backgroundColor:colors.surface}]}>
+            <Feather name={row.icon} size={18} color={colors.gold}/>
+          </View>
+          <View style={{flex:1,gap:4}}>
+            <Text style={{fontSize:12.5,fontWeight:'700',color:colors.text}}>
+              {row.title}
+            </Text>
+            <Text style={{fontSize:10,color:colors.muted,lineHeight:16}}>
+              {row.note} · {range.min}–{range.max} dk
+            </Text>
+          </View>
+          <View style={styles.adjust}>
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={row.title+' süresini bir dakika azalt'}
+              onPress={()=>step(row.key,-1)} disabled={value<=range.min}
+              style={[styles.adjustButton,{borderColor:colors.border,
+                opacity:value<=range.min?.35:1}]}>
+              <Feather name="minus" size={15} color={colors.gold}/>
+            </Pressable>
+            <Text style={{minWidth:37,textAlign:'center',fontSize:14,
+              fontWeight:'800',color:colors.text}}>{value} dk</Text>
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={row.title+' süresini bir dakika artır'}
+              onPress={()=>step(row.key,1)} disabled={value>=range.max}
+              style={[styles.adjustButton,{borderColor:colors.border,
+                opacity:value>=range.max?.35:1}]}>
+              <Feather name="plus" size={15} color={colors.gold}/>
+            </Pressable>
+          </View>
+        </View>;
+      })}
+    </Panel>
+  </View>;
 }
 const styles=StyleSheet.create({
   heading:{flexDirection:'row',alignItems:'center',gap:10},

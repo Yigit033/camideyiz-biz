@@ -220,7 +220,12 @@ const ring=read(p+'PrayerRingBitmapRenderer.java');
   const javaFloat=name=>Number(ring.match(new RegExp('\\b'+name+'=([\\d.]+)f'))[1]);
   assert.equal(javaFloat('DIAL_INNER_RIM'),dial.DIAL_INNER_RIM);
   assert.equal(javaFloat('DIAL_KERAHET_TRACK'),dial.DIAL_KERAHET_TRACK);
-  assert.match(ring,/DIAL_BADGE_RADIUS=\(DIAL_INNER_RIM\+DIAL_KERAHET_TRACK\)\/2f;/,'badges in the middle of the divider');
+  // Owner (06.12.2026): a little larger, toward the outer ring; the badge
+  // height itself is run against core on a JVM (verify-widget-java).
+  assert.equal(javaFloat('DIAL_BADGE_AIR_INNER'),dial.DIAL_BADGE_AIR.inner);
+  assert.equal(javaFloat('DIAL_BADGE_AIR_OUTER'),dial.DIAL_BADGE_AIR.outer);
+  assert.equal(javaFloat('DIAL_BADGE_MAX_HEIGHT'),dial.DIAL_BADGE_MAX_HEIGHT);
+  assert.match(ring,/DIAL_BADGE_RADIUS=\n\s*\(DIAL_INNER_RIM\+DIAL_BADGE_AIR_INNER\+DIAL_KERAHET_TRACK-DIAL_BADGE_AIR_OUTER\)\/2f;/,'badges on the divider\'s free stretch');
   assert.match(ring,new RegExp('DIAL_ICON_RADIUS='+inner+'f\\+\\.5f\\*'+(outer-inner)+'f,DIAL_ICON_OUTERMOST='+inner+'f\\+\\.75f\\*'+(outer-inner)+'f;'),'icons in the middle of the band');
   assert.equal(dial.DIAL_ICON.radius,inner+.5*(outer-inner));
   assert.equal(dial.DIAL_ICON.outermost,inner+.75*(outer-inner));
@@ -228,7 +233,7 @@ const ring=read(p+'PrayerRingBitmapRenderer.java');
   assert.match(ring,/float reach=\(float\)Math\.hypot\(bw\/2f-corner,h\/2f-corner\)\+corner;\n\s*double half=Math\.toRadians\(Math\.min\(sector,180f\)\/2f\);\n\s*float clearance=reach\+DIAL_ICON\/2f\+DIAL_ICON_AIR;\n\s*float across=\(float\)\(DIAL_BADGE_RADIUS\*Math\.sin\(half\)\);\n\s*if\(clearance<=across\)return DIAL_ICON_RADIUS;\n\s*float needed=\(float\)\(DIAL_BADGE_RADIUS\*Math\.cos\(half\)\+Math\.sqrt\(clearance\*clearance-across\*across\)\);\n\s*return Math\.min\(DIAL_ICON_OUTERMOST,Math\.max\(DIAL_ICON_RADIUS,needed\)\);/,
     'widget icon radius is core prayerSectorIconRadius');
   assert.match(ring,/float angle=\(from\[i\]\+to\[i\]\)\/2f\+turn,radius=dialIconRadius\(to\[i\]-from\[i\],h\);/);
-  assert.match(ring,/Math\.max\(22f,Math\.min\(29f,\(chord-1f\)\/1\.408f\)\),bw=h\*1\.32f;/,
+  assert.match(ring,/float h=dialBadgeHeight\(narrowest\),bw=h\*1\.32f;/,
     'badge size follows core prayerDialBadge');
   // Owner (04.12.2026): the clock and the name touch; the name's taller box
   // keeps the tail of ğ ("Öğle"); the air left over sits as in the app.
@@ -238,8 +243,9 @@ const ring=read(p+'PrayerRingBitmapRenderer.java');
   assert.equal(javaFloat('BADGE_NAME_HEIGHT'),dial.DIAL_BADGE_NAME_HEIGHT);
   assert.equal(javaFloat('BADGE_HALO'),dial.DIAL_BADGE_HALO);
   assert.match(ring,/float space=\(h-timeFont\*BADGE_DIGIT_HEIGHT-nameFont\*BADGE_NAME_HEIGHT\)\/3f;/);
-  assert.match(ring,/float timeBaseline=space\+timeFont\*BADGE_DIGIT_HEIGHT,nameBaseline=h-space;/);
-  assert.match(ring,/text\.setStrokeWidth\(size\*BADGE_HALO\);\n\s*text\.setColor\(badgeHalo\(ink\)\);/,'halo stroke first');
+  // Owner (06.12.2026): the name on top, the clock under it.
+  assert.match(ring,/float nameBaseline=space\+nameFont\*BADGE_NAME_HEIGHT,timeBaseline=h-space;/);
+  assert.match(ring,/text\.setStrokeWidth\(size\*\(outline!=0\?BADGE_OUTLINE:BADGE_HALO\)\);\n\s*text\.setColor\(outline!=0\?outline:badgeHalo\(ink\)\);\n\s*canvas\.drawText\(value,x,baseline,text\);\n\s*text\.setStyle\(Paint\.Style\.FILL\);/,'halo stroke first');
   assert.match(ring,/return luma<128f\?Color\.argb\(209,255,250,238\):Color\.argb\(153,8,26,38\);/,'core prayerDialBadgeHalo');
   assert.doesNotMatch(ring,/gap=h\*\.1f/);
   const hexes=name=>[...ring.match(new RegExp(name+'=\\{([^}]*)\\}'))[1].matchAll(/0xFF([0-9A-F]{6})/g)].map(m=>'#'+m[1]);
@@ -250,7 +256,8 @@ const ring=read(p+'PrayerRingBitmapRenderer.java');
   assert.match(scheduler,/int onInk=tints\.inks\[i\];/);
   assert.deepEqual(hexes('BADGE_TEXT_INK'),hexes('COLORS').map(dial.prayerDialBadgeInk),
     'badge text is core prayerDialBadgeInk: dark on all six');
-  assert.match(ring,/fill\.setStrokeWidth\(\.8f\*u\);\n\s*fill\.setColor\(0x8F081A26\);/,'one dark outline on every badge');
+  assert.match(ring,/fill\.setStrokeWidth\(\(border!=0\?BADGE_BORDER_CHOSEN:BADGE_BORDER\)\*u\);\n\s*fill\.setColor\(border!=0\?border:0x8F081A26\);/,
+    'one dark outline on every badge, unless the person chose a border');
   assert.doesNotMatch(ring,/i==next\?0xFFFFFFFF/,'no white frame on the next prayer');
   assert.match(ring,/context\.getDrawable\(ICONS\[i\]\)/,'dial icons are the widget prayer icons');
 }
@@ -921,7 +928,10 @@ assert.equal(headerDates,12,'three date headers in both themes');
     close(w(column.children.at(-1)),360-crownBase-(titleTop-crownBase)-L[0].title.height-
       (top+L[0].countdown.top-titleTop-L[0].title.height)-L[0].countdown.height-groups[2]-L[0].location.height,label+': bottom');
     assert.equal(attr(byId(root,'widget_ring_premium_minaret'),'src'),'@drawable/widget_minaret_'+theme);
-    assert.equal(attr(byId(root,'widget_ring_premium_pin'),'src'),'@drawable/widget_pin_'+theme);
+    // Owner (06.12.2026): the district alone, no location icon, as on the home dial.
+    assert.ok(![...walk(root)].some(x=>/widget_ring_premium_pin|widget_pin_/.test(x.attrs)),label+': no location icon');
+    assert.deepEqual(byId(root,'widget_ring_premium_place').children.map(child=>attr(child,'id')),
+      ['@+id/widget_ring_premium_city'],label+': only the district in its row');
     assert.equal(byId(root,'widget_ring_premium_countdown').tag,'Chronometer');
     assert.equal(byId(root,'widget_ring_premium_kerahet_clock').tag,'Chronometer','the kerahet line counts down on its own');
     for(const [id,hex,bold] of [['next','#3CC8F5',true],['kerahet','#F2A54A',true],['kerahet_label','#F2A54A',true],
@@ -1152,9 +1162,23 @@ console.log('Widget Design 10.0: one system typeface in every widget, '+boxes+
   const bridge=read(p+'CamideyizWidgetBridge.java');
   const store=read('apps/mobile/src/features/prayer/prayerPaletteStore.ts');
   // Colours and the person's Kart yazısı inks travel together.
-  assert.match(store,/bridge\.setPrayerPalette\(JSON\.stringify\(widgetPrayerPalette\(state\.palette,state\.inkChoice\)\)\)/);
-  assert.match(paletteSrc,/return Arrays\.equals\(inks,DEFAULT\.inks\)&&Arrays\.equals\(badgeInks,DEFAULT\.badgeInks\);/,
+  // Owner (06.12.2026): the dial's cards as the person styled them travel
+  // with them (core widgetDialBadges; absent while all are Otomatik).
+  assert.match(store,/const badge=widgetDialBadges\(state\.palette,state\.inks,dialStyle\);\n\s*bridge\.setPrayerPalette\(JSON\.stringify\(\{\.\.\.widgetPrayerPalette\(state\.palette,state\.inkChoice\),badge\}\)\)/);
+  assert.match(read('apps/mobile/src/features/prayer/dialStyleStore.ts'),/setWidgetDialStyle\(state\);/);
+  assert.match(paletteSrc,/return Arrays\.equals\(inks,DEFAULT\.inks\)&&Arrays\.equals\(badgeInks,DEFAULT\.badgeInks\)&&\n\s*cards==colors&&texts==badgeInks&&icons==badgeInks;/,
     'an ink choice on the app\'s own colours is kept, not dropped as default');
+  assert.match(paletteSrc,/JSONObject badge=root\.optJSONObject\("badge"\);\n\s*if\(badge==null\)return null;/,'no cards: the colours and inks');
+  assert.match(paletteSrc,/colours\(badge,"borders",true\),colours\(badge,"outlines",true\)/,'"" is the app\'s own border and outline');
+  {
+    const style=await import('../packages/core/src/dialStyle.ts');
+    const javaFloat=name=>Number(ringSrc.match(new RegExp('\\b'+name+'=([\\d.]+)f'))[1]);
+    assert.equal(javaFloat('BADGE_OUTLINE'),style.DIAL_TEXT_OUTLINE);
+    assert.equal(javaFloat('BADGE_BORDER'),style.DIAL_BADGE_BORDER.width);
+    assert.equal(javaFloat('BADGE_BORDER_CHOSEN'),style.DIAL_BADGE_BORDER.chosenWidth);
+    assert.match(ringSrc,/text\.setStrokeWidth\(size\*\(outline!=0\?BADGE_OUTLINE:BADGE_HALO\)\);\n\s*text\.setColor\(outline!=0\?outline:badgeHalo\(ink\)\);/);
+    assert.match(ringSrc,/fill\.setColor\(border!=0\?border:0x8F081A26\);/);
+  }
   assert.match(bridge,/boolean changed=WidgetBoundaryScheduler\.setPrayerPalette\(context,json\);\n\s*if\(changed\)WidgetBoundaryAsyncRefresh\.dispatchAppEvent\(context,"palette:changed"\);/);
   assert.match(scheduler,/return \(value\.auto\?"auto":\(value\.light\?"light":"dark"\)\)\+"\|"\+palette\(context\)\.key;/,
     'a new palette changes every render key');
@@ -1162,7 +1186,8 @@ console.log('Widget Design 10.0: one system typeface in every widget, '+boxes+
     'the defaults are the colours the widgets always drew');
   assert.match(paletteSrc,/catch\(Exception malformed\)\{\n\s*return null;/,'a bad palette never breaks a widget');
   assert.doesNotMatch(ringSrc,/[^.]COLORS\[|BADGE_INK\[|BADGE_TEXT_INK\[/,'the ring paints only with the palette');
-  for(const use of ['palette.colors[i]','icon.setTint(palette.badgeInks[i])','palette.badgeInks[i]'])
+  for(const use of ['palette.colors[i]','icon.setTint(palette.icons[i])','fill.setColor(palette.cards[i])',
+    'int ink=palette.texts[i],outline=palette.outlines[i];','int border=palette.borders[i];'])
     assert.ok(ringSrc.includes(use),'ring: '+use);
   assert.match(ringSrc,/\.append\('\|'\)\.append\(palette\.key\)\.append\('\|'\)\.append\(dateLine\);/,
     'dial bitmap cache keyed by palette and the dates on its arc');

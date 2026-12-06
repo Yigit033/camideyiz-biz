@@ -40,7 +40,8 @@ Sahibin istekleri (04.12.2026):
 - **Okunaklılık:**
   - Uygulamanın kendi renklerinde sahibin kuralı geçerli: altı kartta da koyu yazı, Yatsı dahil.
   - Kullanıcının seçtiği renkte yazı rengi en iyi okunan seçilir. Paletteki 30 rengin hepsi testte en az 4,5:1 kontrast veriyor.
-- **Widget'lar:** Uygulamanın kendi renkleriyle kalıyor. Release kontrolü bunu ana sayfadaki varsayılan renklerle karşılaştırıyor.
+- **Widget'lar:** Kişinin renklerini, kart yazısını ve (06.12.2026'dan beri) daire kartlarını izler. Uygulamanın kendi altı rengi varsayılandır; release kontrolü bunu ana sayfadaki varsayılan renklerle karşılaştırıyor.
+- **Daire stili (06.12.2026):** Her vaktin kartı, yazısı, konturu, kenarlığı ve ikonu ile merkezin kalan süresi, kerahet yazısı (renk ve yazı tipi), minaresi, altın halkası ve kerahet halkası da ayrı ayrı boyanabilir. Ayrıntı: `docs/DAIRE_STILI_VE_KERAHET_AYARLARI.md`.
 - **Kayıt:** `@camideyiz/prayer-colors/v1`. Yalnızca varsayılandan farklı renkler saklanır.
 
 ## Cihazda kontrol

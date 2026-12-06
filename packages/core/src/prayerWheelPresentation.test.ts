@@ -9,6 +9,7 @@ import {
   DIAL_BADGE_RADIUS,DIAL_INNER_RIM,DIAL_KERAHET_TRACK,
   kerahatRingWindows,KERAHAT_APPROACH_SECONDS,kerahatCountdown,KERAHAT_ACTIVE_LABEL,
   DIAL_BADGE_DIGIT_HEIGHT,DIAL_BADGE_NAME_HEIGHT,DIAL_BADGE_HALO,prayerDialBadgeHalo,
+  DIAL_BADGE_AIR,DIAL_BADGE_MAX_HEIGHT,
   PRAYER_CARD,prayerCardLayout,
   prayerBadgeForeground,PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,
 } from './prayerWheelPresentation.ts';
@@ -201,9 +202,10 @@ test('badges ride the middle of their divider, icons the middle of the band; not
     assert.equal(layout.labelAngle,(sector.from+sector.to)/2,'icon belongs to wedge centre');
     assert.ok(layout.clockRadius+layout.clockHeight/2<169&&layout.clockRadius-layout.clockHeight/2>108);
     assert.ok(layout.labelRadius+layout.labelHeight/2<=168,'icon stays inside the coloured band');
-    // Both baselines inside the badge, the clock's above the name's.
-    assert.ok(layout.clockTimeBaseline>0&&layout.clockTimeBaseline<layout.clockNameBaseline&&
-      layout.clockNameBaseline<layout.clockHeight);
+    // Both baselines inside the badge; owner (06.12.2026): the name on
+    // top, the clock under it.
+    assert.ok(layout.clockNameBaseline>0&&layout.clockNameBaseline<layout.clockTimeBaseline&&
+      layout.clockTimeBaseline<layout.clockHeight);
   }
   // The dial turns through every angle, so the two closest badges must clear
   // each other in the worst direction: chord ≥ the rounded box's diagonal.
@@ -215,22 +217,23 @@ test('badges ride the middle of their divider, icons the middle of the band; not
   }
   assert.ok(prayerDialBadge(85*.25).timeFont>10.1,'a tick larger than the old 10.1 clock');
 });
-test('a badge: three equal spaces round its clock and name, a thin halo round both',()=>{
+test('a badge: the name over its clock, three equal spaces round them, a thin halo round both',()=>{
   for(const minutes of [70,85,140]){
     const badge=prayerDialBadge(minutes*.25);
     // Fonts unchanged: the clock .358 of the badge, the name .87 of it.
     assert.ok(Math.abs(badge.timeFont-badge.height*.358)<1e-9);
     assert.ok(Math.abs(badge.nameFont-badge.timeFont*.87)<1e-9);
-    const top=badge.timeBaseline-badge.timeFont*DIAL_BADGE_DIGIT_HEIGHT;
-    const between=badge.nameBaseline-badge.nameFont*DIAL_BADGE_NAME_HEIGHT-badge.timeBaseline;
-    const bottom=badge.height-badge.nameBaseline;
+    const top=badge.nameBaseline-badge.nameFont*DIAL_BADGE_NAME_HEIGHT;
+    const between=badge.timeBaseline-badge.timeFont*DIAL_BADGE_DIGIT_HEIGHT-badge.nameBaseline;
+    const bottom=badge.height-badge.timeBaseline;
     // Owner (04.12.2026): the three yellow lines of equal height.
     assert.ok(Math.abs(top-between)<1e-9&&Math.abs(between-bottom)<1e-9,'equal: '+[top,between,bottom]);
     assert.ok(Math.abs(top-badge.space)<1e-9);
-    // ğ's tail (about .22 em under the baseline) stays inside the badge,
-    // and the dots of İ and Ö (up to .93 em) inside the middle space.
-    assert.ok(badge.nameFont*.22<bottom,'tail of ğ inside');
-    assert.ok(badge.nameFont*(.93-DIAL_BADGE_NAME_HEIGHT)<between,'dots of İ, Ö clear of the digits');
+    // ğ's tail (about .22 em under the baseline) stays clear of the
+    // digits under it, and the dots of İ and Ö (up to .93 em) inside the
+    // badge's top space.
+    assert.ok(badge.nameFont*.22<between,'tail of ğ clear of the digits');
+    assert.ok(badge.nameFont*(.93-DIAL_BADGE_NAME_HEIGHT)<top,'dots of İ, Ö inside the badge');
   }
   assert.equal(DIAL_BADGE_HALO,.14);
   assert.equal(prayerDialBadgeHalo('#081A26'),'rgba(255,250,238,0.82)','near-white round a dark ink');
@@ -344,13 +347,20 @@ test('before Öğle and Akşam: "Kerahete kalan" from 30 and 60 minutes before, 
 });
 
 test('the dial badges keep clear of the inner rim and the kerahet track',()=>{
-  assert.equal(DIAL_BADGE_RADIUS,(DIAL_INNER_RIM+DIAL_KERAHET_TRACK)/2);
   for(const narrowest of [15,21.5,30,45]){
     const badge=prayerDialBadge(narrowest);
     const reach=prayerDialBadgeReach(badge);
-    assert.ok(DIAL_BADGE_RADIUS-reach>DIAL_INNER_RIM,'badge off the inner circle');
-    assert.ok(DIAL_BADGE_RADIUS+reach<DIAL_KERAHET_TRACK,'badge clear of the kerahet marks');
+    assert.ok(DIAL_BADGE_RADIUS-reach>=DIAL_INNER_RIM+DIAL_BADGE_AIR.inner-1e-9,'badge off the inner circle');
+    assert.ok(DIAL_BADGE_RADIUS+reach<=DIAL_KERAHET_TRACK-DIAL_BADGE_AIR.outer+1e-9,'badge clear of the kerahet marks');
   }
+  // Owner (06.12.2026): a little larger, grown toward the outer ring.
+  const tallest=prayerDialBadge(45);
+  assert.equal(tallest.height,DIAL_BADGE_MAX_HEIGHT);
+  assert.ok(tallest.height>=29*1.09,'about a tenth larger than the old 29');
+  assert.ok(DIAL_BADGE_RADIUS>(DIAL_INNER_RIM+DIAL_KERAHET_TRACK)/2,'moved toward the outer ring');
+  // The largest badge fills its stretch: no room left for a bigger one.
+  const fits=(height:number)=>prayerDialBadgeReach({width:height*1.32,height,corner:height*.3});
+  assert.ok(DIAL_BADGE_RADIUS-fits(DIAL_BADGE_MAX_HEIGHT+.2)<DIAL_INNER_RIM+DIAL_BADGE_AIR.inner);
 });
 test('a narrow prayer moves its icon out just enough to clear both badges',()=>{
   const middle=106.5+.5*65,outermost=106.5+.75*65;
@@ -359,7 +369,7 @@ test('a narrow prayer moves its icon out just enough to clear both badges',()=>{
   // The owner's screenshot (Tuzla, 03.12.2026): İmsak 22.5°, Akşam 21.5°.
   for(const w of [21.5,22.5]){
     const r=prayerSectorIconRadius(w,21.5);
-    assert.ok(r>middle&&r<outermost,w+'°: off the centre but off the edge');
+    assert.ok(r>middle&&r<=outermost+1e-9,w+'°: off the centre, never past the edge');
     // Exactly as far from either divider's badge as the badge's reach, the
     // icon's half size and 2 units of air.
     const half=w/2*Math.PI/180;

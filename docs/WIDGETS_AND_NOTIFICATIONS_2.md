@@ -352,9 +352,10 @@ Kullanıcı geri bildirimleri doğrultusunda Home (Expo Router) üzerinde:
   dış çemberdeki eski uyarı çizgileri artık kullanılmaz.
 - Kerahet ana sayfada **Kerahet Vakitleri** başlığı altında
   güneş doğuşu, zeval ve gün batımı için üç görselleştirilmiş kartta
-  gösterilir. Kerahet tercihleri ana sayfadan kaldırıldı;
-  `Diğer > Namaz Takvimi Ayarları > Kerahet Vakitleri` ekranında
-  görünürlük ve 3 görsel aralık süresi düzenlenir.
+  gösterilir. Kerahet ayarları 06.12.2026'dan beri aynı panelin
+  üçüncü başlığı **Ayarlar**'dadır (Ağır Kerahet ve Hafif Kerahet'in
+  yanında; Diğer'de artık yer almaz). Bkz.
+  `docs/DAIRE_STILI_VE_KERAHET_AYARLARI.md`.
 - Yeni tercihlerde ayrı bir `standart/varsayılan` mod sunulmaz:
   tek ayarlanabilir görsel profil + gizleme seçeneği vardır.
   Eski kayıtların `standard` değeri geriye uyumluluk için

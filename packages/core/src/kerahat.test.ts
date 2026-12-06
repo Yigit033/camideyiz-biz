@@ -56,11 +56,33 @@ test('invalid or unsafe manual configuration is rejected before persistence',()=
  assert.throws(()=>validateKerahatSettings({...DEFAULT_KERAHAT_SETTINGS,mode:'official'}));
  assert.throws(()=>formatWindowClock(86400));
 });
-test('demo, stale or hidden input never produces live kerahet markers',()=>{
+test('demo or stale input never produces live kerahet markers',()=>{
  assert.equal(getKerahatView(DEMO_SCHEDULE,DEMO_SCHEDULE.dateISO,sec(8,0)).windows.length,0);
  assert.equal(getKerahatView(istanbul,'2026-11-13',sec(8,0)).windows.length,0);
- assert.equal(getKerahatView(istanbul,'2026-11-14',sec(8,0),
-   {...DEFAULT_KERAHAT_SETTINGS,mode:'hidden'}).windows.length,0);
+});
+test('the ring is a switch of its own: the windows are still known (the home panel lists them)',()=>{
+ assert.equal(DEFAULT_KERAHAT_SETTINGS.ring,true);
+ const off=validateKerahatSettings({...DEFAULT_KERAHAT_SETTINGS,ring:false});
+ assert.equal(off.ring,false);
+ assert.deepEqual(off.countdown,DEFAULT_KERAHAT_COUNTDOWN,'the countdowns do not follow the ring');
+ assert.equal(getKerahatView(istanbul,'2026-11-14',sec(8,0),off).windows.length,3);
+ // Only the countdown, only the ring, both, neither: all four kept.
+ for(const ring of [true,false])for(const on of [true,false]){
+   const countdown={...DEFAULT_KERAHAT_COUNTDOWN,sunrise:on,zenith:on,sunset:on};
+   assert.deepEqual(validateKerahatSettings({...DEFAULT_KERAHAT_SETTINGS,ring,countdown}),
+     {...DEFAULT_KERAHAT_SETTINGS,ring,countdown});
+ }
+ assert.throws(()=>validateKerahatSettings({...DEFAULT_KERAHAT_SETTINGS,ring:'on'}));
+ // Saved before the switch existed: the ring as it was shown.
+ const {ring:_ring,...older}=DEFAULT_KERAHAT_SETTINGS;
+ assert.equal(validateKerahatSettings(older).ring,true);
+ // A legacy 'hidden' keeps its look: no ring, no countdown, as switches.
+ const {countdown:_countdown,...bare}=older;
+ const hidden=validateKerahatSettings({...bare,mode:'hidden'});
+ assert.deepEqual(hidden,{...DEFAULT_KERAHAT_SETTINGS,ring:false,
+   countdown:{...DEFAULT_KERAHAT_COUNTDOWN,sunrise:false,zenith:false,sunset:false}});
+ assert.equal(validateKerahatSettings({...older,mode:'hidden'}).countdown.zenith,true,
+   'countdowns saved with it are kept');
 });
 test('active warning starts and ends at exact configured clock boundaries',()=>{
  assert.equal(getKerahatView(istanbul,'2026-11-14',sec(7,42)).active,null);
@@ -79,8 +101,6 @@ test('new profiles offer one adjustable visual profile, not a standard preset',(
   assert.equal(getKerahatView(istanbul,'2026-11-14',sec(8,0),prefs).windows.length,3);
   // Older saved preferences remain accepted; users are not forced to reset them.
   assert.equal(validateKerahatSettings({...prefs,mode:'standard'}).mode,'standard');
-  assert.equal(getKerahatView(istanbul,'2026-11-14',sec(8,0),
-    {...prefs,mode:'hidden'}).windows.length,0);
 });
 
 test('legacy 45/10/45 untouched-factory profile migrates, personal adjustments remain',()=>{
@@ -88,15 +108,16 @@ test('legacy 45/10/45 untouched-factory profile migrates, personal adjustments r
   // Old preferences carry no countdown settings: they get the defaults.
   const countdown={...DEFAULT_KERAHAT_COUNTDOWN};
   assert.deepEqual(migrateLegacyKerahatSettings(old),
-    {...old,preNoonMinutes:30,countdown});
+    {...old,ring:true,preNoonMinutes:30,countdown});
   assert.deepEqual(migrateLegacyKerahatSettings({...old,mode:'hidden'}),
-    {...old,mode:'hidden',preNoonMinutes:30,countdown},
-    'hidden preference is preserved, only its former factory offset changes');
+    {...old,mode:'custom',ring:false,preNoonMinutes:30,
+      countdown:{...countdown,sunrise:false,zenith:false,sunset:false}},
+    'hidden preference keeps its look, only its former factory offset changes');
   const personal={...old,sunriseMinutes:50,preNoonMinutes:10};
-  assert.deepEqual(migrateLegacyKerahatSettings(personal),{...personal,countdown},
+  assert.deepEqual(migrateLegacyKerahatSettings(personal),{...personal,ring:true,countdown},
     'intentionally different old user settings must not be reset');
   assert.deepEqual(migrateLegacyKerahatSettings({...old,preNoonMinutes:15}),
-    {...old,preNoonMinutes:15,countdown});
+    {...old,ring:true,preNoonMinutes:15,countdown});
   assert.throws(()=>migrateLegacyKerahatSettings({...old,preNoonMinutes:100}));
 });
 

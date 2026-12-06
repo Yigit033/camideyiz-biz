@@ -2,9 +2,9 @@ import {useEffect,useSyncExternalStore} from 'react';
 import {NativeModules,Platform} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  choosePrayerColor,choosePrayerInk,parsePrayerColorChoice,parsePrayerInkChoice,resolvePrayerInks,
-  resolvePrayerPalette,widgetPrayerPalette,
-  type PrayerColorChoice,type PrayerInkChoice,type PrayerInkMode,type PrayerInks,type PrayerKey,
+  DEFAULT_DIAL_STYLE,choosePrayerColor,choosePrayerInk,parsePrayerColorChoice,parsePrayerInkChoice,resolvePrayerInks,
+  resolvePrayerPalette,widgetDialBadges,widgetPrayerPalette,
+  type DialStyle,type PrayerColorChoice,type PrayerInkChoice,type PrayerInkMode,type PrayerInks,type PrayerKey,
   type PrayerPalette,
 } from '@camideyiz/core';
 
@@ -40,15 +40,25 @@ function set(choice:PrayerColorChoice,inkChoice:PrayerInkChoice,persist=true){
     sendToWidgets();
   },300);
 }
-/** The Android widgets paint with the same colours and inks; the bridge
- * skips an unchanged palette, so this is free when nothing changed. */
+/** The dial's cards as the person styled them (dialStyleStore hands them
+ * over), so the dial widgets keep the home dial's look (owner, 06.12.2026). */
+let dialStyle:DialStyle=DEFAULT_DIAL_STYLE;
+let loaded=false;
+export function setWidgetDialStyle(style:DialStyle){
+  dialStyle=style;
+  // Before the colours are read, load() sends both together.
+  if(loaded)sendToWidgets();
+}
+/** The Android widgets paint with the same colours, inks and cards; the
+ * bridge skips an unchanged palette, so this is free when nothing changed. */
 function sendToWidgets(){
   if(Platform.OS!=='android')return;
   const bridge=NativeModules.CamideyizWidgetBridge as {
     setPrayerPalette?:(json:string)=>Promise<boolean>;
   }|undefined;
   if(typeof bridge?.setPrayerPalette!=='function')return;
-  bridge.setPrayerPalette(JSON.stringify(widgetPrayerPalette(state.palette,state.inkChoice)))
+  const badge=widgetDialBadges(state.palette,state.inks,dialStyle);
+  bridge.setPrayerPalette(JSON.stringify({...widgetPrayerPalette(state.palette,state.inkChoice),badge}))
     .catch(()=>undefined);
 }
 function load(){
@@ -62,6 +72,7 @@ function load(){
       }
     }catch{/* unreadable: the app's own colours */}
     // A reinstalled or updated app tells the widgets once at start.
+    loaded=true;
     sendToWidgets();
   })();
   return loading;

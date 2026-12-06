@@ -319,6 +319,7 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
         <View style={[styles.halo,{backgroundColor:dark?'rgba(32,182,235,.08)':'rgba(203,168,100,.12)'}]}/>
         <PrayerWheel
           kerahatCountdownSettings={kerahatSettings.countdown}
+          kerahatRing={kerahatSettings.ring}
           times={SCHEDULE.times} selectedIndex={selectedIndex}
           focusRequest={focusRequest}
           nowSeconds={previewSeconds} colors={colors}
@@ -376,7 +377,7 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
       {/* Owner (04.12.2026): Günün Seçkisi (verse and hadith, then zikir and
           the salah prayers) first, the kerahet times under it, then the rest. */}
       <DailyWisdomSection dateISO={zoned.dateISO} dark={dark}/>
-      <KerahatPanel view={kerahat} settings={kerahatSettings}
+      <KerahatPanel view={kerahat}
         locationName={SCHEDULE.locationName} secondsOfDay={previewSeconds}/>
       <AdhanExperience/>
       <Pressable accessibilityRole="button"

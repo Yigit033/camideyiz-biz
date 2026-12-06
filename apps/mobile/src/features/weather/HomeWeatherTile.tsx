@@ -11,7 +11,9 @@ const QUIET=weatherCondition('cloudy');
 
 /**
  * Home's weather tile (owner, 04.12.2026): today's temperature and look
- * beside the location; a tap opens the full forecast.
+ * beside the location; a tap opens the full forecast. Owner (06.12.2026):
+ * the tile is split down its middle, the degree centred in the left half,
+ * the sky's look in the right.
  */
 export const HomeWeatherTile=memo(function HomeWeatherTile({
   place,width,height,radius,dark,small,now,timezone,
@@ -25,7 +27,8 @@ export const HomeWeatherTile=memo(function HomeWeatherTile({
   const view=useMemo(()=>series?weatherView(series,now.getTime(),timezone,1):null,
     [series,minute,timezone]);
   const temperature=view?formatTemperature(view.now.temp):'–°';
-  const glyph=Math.min(height-18,small?30:34);
+  // The glyph fits its half of the tile.
+  const glyph=Math.min(height-18,small?30:34,Math.max(18,width/2-(small?4:6)));
   return <Pressable accessibilityRole="button"
     accessibilityLabel={view
       ?'Hava durumu: '+temperature.replace('°',' derece')+', '+view.now.condition.label.toLocaleLowerCase('tr-TR')+
@@ -36,15 +39,17 @@ export const HomeWeatherTile=memo(function HomeWeatherTile({
       width,height,borderRadius:radius,borderWidth:1,
       borderColor:dark?'rgba(32,182,235,.36)':'#CFE3DA',
       backgroundColor:dark?'rgba(12,49,77,.94)':'#F3FAF6',
-      flexDirection:'row',alignItems:'center',justifyContent:'center',
-      gap:small?2:5,paddingHorizontal:small?4:7,opacity:pressed?.82:1,
+      flexDirection:'row',alignItems:'center',
+      paddingHorizontal:small?2:4,opacity:pressed?.82:1,
     })}>
-    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={{
-      fontVariant:['tabular-nums'],fontSize:small?20:23,lineHeight:small?26:29,
-      fontWeight:'600',letterSpacing:-.2,
-      color:view?(dark?'#F2F7FB':'#152821'):(dark?'#7F9AB0':'#9AA9A2'),
-    }}>{temperature}</Text>
-    <View style={{opacity:view?1:.55}}>
+    <View style={{flex:1,minWidth:0,alignItems:'center',justifyContent:'center'}}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.7} style={{
+        fontVariant:['tabular-nums'],fontSize:small?20:23,lineHeight:small?26:29,
+        fontWeight:'600',letterSpacing:-.2,textAlign:'center',
+        color:view?(dark?'#F2F7FB':'#152821'):(dark?'#7F9AB0':'#9AA9A2'),
+      }}>{temperature}</Text>
+    </View>
+    <View style={{flex:1,minWidth:0,alignItems:'center',justifyContent:'center',opacity:view?1:.55}}>
       <WeatherGlyph condition={view?.now.condition??QUIET} size={glyph} dark={dark}/>
     </View>
   </Pressable>;

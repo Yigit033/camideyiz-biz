@@ -22,3 +22,4 @@ export * from './religiousDayShare';
 export * from './weather';
 export * from './prayerDevotions';
 export * from './prayerColors';
+export * from './dialStyle';

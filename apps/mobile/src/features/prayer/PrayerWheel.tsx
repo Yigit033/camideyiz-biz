@@ -1,5 +1,5 @@
 import {memo, useEffect, useMemo, useRef, type ComponentProps} from 'react';
-import {Image,StyleSheet,Text,View} from 'react-native';
+import {Image,Platform,StyleSheet,Text,View} from 'react-native';
 import Svg, {Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Stop, Text as SvgText} from 'react-native-svg';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import Animated, {
@@ -7,13 +7,16 @@ import Animated, {
   useReducedMotion, useSharedValue, withSpring, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import type {KerahatCountdownSettings,PrayerTime,PrayerKey,RestrictionWindow,Urgency} from '@camideyiz/core';
+import type {
+  DialFont,KerahatCountdown,KerahatCountdownSettings,MinaretTone,PrayerTime,PrayerKey,RestrictionWindow,Urgency,
+} from '@camideyiz/core';
 import {
   nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
   kerahatRingWindows,kerahatCountdown,prayerSectorVisualLayout,nearestLiveDialRotation,
-  type PrayerInks,type PrayerPalette,DIAL_BADGE_HALO,prayerDialBadgeHalo,
+  kerahetRingColors,minaretTone,resolveDialBadge,type ResolvedDialBadge,
 } from '@camideyiz/core';
 import {usePrayerInks,usePrayerPalette} from './prayerPaletteStore';
+import {useDialStyle} from './dialStyleStore';
 import {type ColorTokens} from '@/theme/tokens';
 import {DialLighting} from './DialLighting';
 import {
@@ -66,6 +69,23 @@ export const PRAYER_ICONS: Record<PrayerTime['key'], ComponentProps<typeof Mater
 };
 type PrayerArc = PrayerTime & {from: number; to: number};
 
+/** The centre's fonts (core DIAL_FONTS): the app's serif, or one of the
+ * phone's own faces; nothing is downloaded. */
+export const DIAL_FONT_FACES:Record<DialFont,{fontFamily:string;fontWeight:'400'|'700'|'800'}>=Platform.select({
+  ios:{
+    classic:{fontFamily:'Georgia',fontWeight:'800'},
+    modern:{fontFamily:'AvenirNext-DemiBold',fontWeight:'700'},
+    condensed:{fontFamily:'HelveticaNeue-CondensedBold',fontWeight:'700'},
+    light:{fontFamily:'HelveticaNeue-Light',fontWeight:'400'},
+  },
+  default:{
+    classic:{fontFamily:'serif',fontWeight:'800'},
+    modern:{fontFamily:'sans-serif',fontWeight:'700'},
+    condensed:{fontFamily:'sans-serif-condensed',fontWeight:'700'},
+    light:{fontFamily:'sans-serif-light',fontWeight:'400'},
+  },
+})!;
+
 /** Dark edge under the kerahet marks, legible on every prayer colour. */
 const KERAHET_CONTOUR='#071E2D';
 /** Inner kerahet marks: just inside the inner gold rim (r=106), clear of
@@ -87,10 +107,13 @@ const KERAHET_LABEL_COLOR={
  * theme. Memoised: the dial re-renders every second, the minaret only when
  * the theme or the dial size changes.
  */
-const OttomanMinaret=memo(function OttomanMinaret({width,height,dark,cutout}:{
+const OttomanMinaret=memo(function OttomanMinaret({width,height,dark,cutout,own}:{
   width:number;height:number;dark:boolean;cutout:string;
+  /** A stone colour of one's own (core minaretTone); the alem and roofs stay. */
+  own?:MinaretTone|null;
 }){
-  const tone=dark?MINARET_PALETTE.dark:MINARET_PALETTE.light;
+  const theme=dark?MINARET_PALETTE.dark:MINARET_PALETTE.light;
+  const tone=own?{...theme,...own}:theme;
   return <View accessible accessibilityRole="image" accessibilityLabel="Osmanlı minaresi"
     style={{width,height}}>
     <Svg width={width} height={height}
@@ -149,9 +172,9 @@ function arc(from: number, to: number, radius: number) {
     ' 1 ' + end.x.toFixed(3) + ' ' + end.y.toFixed(3);
 }
 /** One upright pictogram at the exact angular centre of its prayer period. */
-function SectorIcon({sector,size,rotation,dark,narrowest,inks}:{
-  sector:PrayerArc;size:number;rotation:SharedValue<number>;dark:boolean;narrowest:number;
-  inks:PrayerInks;
+function SectorIcon({sector,size,rotation,narrowest,badge}:{
+  sector:PrayerArc;size:number;rotation:SharedValue<number>;narrowest:number;
+  badge:ResolvedDialBadge;
 }){
   const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
   const point=polar(layout.labelAngle,layout.labelRadius);
@@ -160,8 +183,9 @@ function SectorIcon({sector,size,rotation,dark,narrowest,inks}:{
   // Icons take the badge ink: each prayer's own colour family.
   // Owner (04.12.2026: Yatsı's moon "bu da siyah olmalı"): the icons follow
   // the badges' rule, a dark ink on all six of the app's own colours, or
-  // the person's Kart yazısı choice (core resolvePrayerInks).
-  const contrastInk=inks[sector.key].badge;
+  // the person's Kart yazısı choice (core resolvePrayerInks), or a colour
+  // of the person's own (06.12.2026, core resolveDialBadge).
+  const contrastInk=badge.icon;
   const unrotate=useAnimatedStyle(()=>({
     transform:[{rotateZ:-rotation.value+'deg'}],
   }));
@@ -175,46 +199,48 @@ function SectorIcon({sector,size,rotation,dark,narrowest,inks}:{
   </Animated.View>;
 }
 
-/** HH:MM and its name share one capsule at the exact boundary angle, in
- * the middle of its divider's free stretch (DIAL_BADGE_RADIUS). All six
- * capsules share one size and one font pair (prayerDialBadge), with equal
- * room above, between and below the lines. Counter-rotation keeps both text
- * lines upright as the dial turns.
+/** The prayer's name over its HH:MM (owner, 06.12.2026) share one capsule
+ * at the exact boundary angle, on its divider's free stretch
+ * (DIAL_BADGE_RADIUS). All six capsules share one size and one font pair
+ * (prayerDialBadge), with equal room above, between and below the lines.
+ * Counter-rotation keeps both text lines upright as the dial turns.
  */
-function SectorStartClock({sector,size,rotation,narrowest,palette,inks,preview=false}:{
+function SectorStartClock({sector,size,rotation,narrowest,badge,preview=false}:{
   sector:PrayerArc;size:number;rotation:SharedValue<number>;narrowest:number;
-  palette:PrayerPalette;inks:PrayerInks;preview?:boolean;
+  badge:ResolvedDialBadge;preview?:boolean;
 }){
   const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
   const point=polar(layout.clockAngle,layout.clockRadius);
   const scale=size/DIAMETER;
   const width=layout.clockWidth*scale,height=layout.clockHeight*scale;
-  // Match each badge to its exact sector colour in both app themes.
-  const badgeColor=palette[sector.key];
-  // Owner (03.12.2026): every badge reads in a dark ink of its own colour
-  // family, Yatsı's too, inside one dark outline; no badge is singled out
-  // (the centre already names the next prayer).
-  // The app's own colours keep the owner's dark ink, a chosen colour the
-  // ink that reads best on it, unless the person picked Koyu or Açık.
-  const ink=inks[sector.key].badge;
-  const badgeBorder='rgba(8,26,38,.56)';
+  // Otomatik (core resolveDialBadge): each badge in its exact sector
+  // colour; owner (03.12.2026) every badge reads in a dark ink of its own
+  // colour family, Yatsı's too, inside one dark outline; no badge is singled
+  // out (the centre already names the next prayer). The app's own colours
+  // keep the owner's dark ink, a chosen colour the ink that reads best on
+  // it, unless the person picked Koyu or Açık. Owner (06.12.2026): the
+  // card, its text, the text's outline and the border, each a colour of
+  // one's own if the person likes.
+  const badgeColor=badge.card;
+  const ink=badge.text;
+  const badgeBorder=badge.border;
   const unrotate=useAnimatedStyle(()=>({
     transform:[{rotateZ:-rotation.value+'deg'}],
   }));
   if(preview)return null;
-  // Owner (04.12.2026): three equal spaces round the clock and the name,
+  // Owner (04.12.2026): three equal spaces round the name and the clock,
   // each line on its own baseline (core prayerDialBadge), and a thin halo
   // round the letters: the stroke is drawn first, the ink over it.
-  const halo=prayerDialBadgeHalo(ink);
+  const halo=badge.outline;
   const timeFont=layout.timeFontSize*scale,nameFont=layout.fontSize*scale;
   // Baselines are measured from the badge's outer edge; the SVG sits inside
   // its border, so both offsets take the border off (no sideways drift).
-  const border=.8*scale,inner=width-2*border;
+  const border=badge.borderWidth*scale,inner=width-2*border;
   const line=(text:string,y:number,font:number,family:string,weight:'900'|'700')=>
     (['halo','ink'] as const).map(pass=><SvgText key={pass} x={inner/2} y={y-border} textAnchor="middle"
       fontSize={font} fontFamily={family} fontWeight={weight}
       fill={pass==='ink'?ink:halo} stroke={pass==='ink'?'none':halo}
-      strokeWidth={pass==='ink'?0:font*DIAL_BADGE_HALO} strokeLinejoin="round">{text}</SvgText>);
+      strokeWidth={pass==='ink'?0:font*badge.outlineWidth} strokeLinejoin="round">{text}</SvgText>);
   return <Animated.View pointerEvents="none" accessible
     accessibilityLabel={sector.label+' '+sector.time}
     style={[styles.sectorStartClock,{
@@ -224,8 +250,8 @@ function SectorStartClock({sector,size,rotation,narrowest,palette,inks,preview=f
       backgroundColor:badgeColor,borderColor:badgeBorder,
     },unrotate]}>
     <Svg width={inner} height={height-2*border} style={StyleSheet.absoluteFill}>
-      {line(sector.time,layout.clockTimeBaseline*scale,timeFont,'sans-serif','900')}
       {line(sector.label,layout.clockNameBaseline*scale,nameFont,'serif','700')}
+      {line(sector.time,layout.clockTimeBaseline*scale,timeFont,'sans-serif','900')}
     </Svg>
   </Animated.View>;
 }
@@ -250,15 +276,28 @@ type Props = {
   nextImsakTime?:string|null;
   /** The person's kerahet countdown choices (Kerahet Vakitleri settings). */
   kerahatCountdownSettings?:KerahatCountdownSettings;
+  /** Owner (06.12.2026): the kerahet ring on its own switch, whatever the
+   * countdowns do. Off: no marks and no warning rim. */
+  kerahatRing?:boolean;
+  /** Vakit Renkleri's preview: a kerahet line to show its colour and font
+   * whatever the hour. */
+  kerahetSample?:KerahatCountdown|null;
 };
 export function PrayerWheel({
   times, selectedIndex, focusRequest, size,
   colors, countdown, isManualSelection, nowSeconds,
   urgency, nextKey, restriction, indicativeWindows,
   preview=false, locationName, previousYatsiTime, nextImsakTime, kerahatCountdownSettings,
+  kerahatRing=true, kerahetSample=null,
 }: Props) {
   const palette=usePrayerPalette();
   const inks=usePrayerInks();
+  const style=useDialStyle();
+  const badges=useMemo(()=>Object.fromEntries(times.map(item=>
+    [item.key,resolveDialBadge(item.key,palette,inks,style)])) as Record<PrayerKey,ResolvedDialBadge>,
+  [times,palette,inks,style]);
+  const ringInk=useMemo(()=>kerahetRingColors(style.colors.kerahetRing),[style.colors.kerahetRing]);
+  const ownMinaret=useMemo(()=>style.colors.minaret?minaretTone(style.colors.minaret):null,[style.colors.minaret]);
   // Placeholders must NEVER be parsed as real clock times or used to calculate phases.
   const sectors = useMemo(() => preview
     ?times.map((item,index)=>({...item,from:index*60,to:(index+1)*60}))
@@ -329,29 +368,39 @@ export function PrayerWheel({
   const selected = sectors[selectedIndex];
   const centerFill = colors.isDark ? '#081D2F' : '#FFF9EF';
   const rim = colors.isDark ? '#ECD19B' : '#C39B55';
+  // Owner (06.12.2026): the gold ring round the minaret (the medallion's
+  // rings, dots and ornament) in a colour of one's own.
+  const medallionRim=style.colors.ring??rim;
+  const medallionGold=style.colors.ring??colors.gold;
   const baseStroke = colors.isDark ? '#0D304C' : '#E9E3D2';
   // Recompute progress from the actual civil-time prayer boundaries,
   // independent from any manually selected dial wedge.
   const boost=urgency==='normal'?0.12:urgency==='approaching'?0.45:0.8;
   const ringWindows=preview?[]:kerahatRingWindows(indicativeWindows,nowSeconds);
-  const kerahatActive=ringWindows.some(window=>window.state==='active');
-  const kerahatApproaching=ringWindows.some(window=>window.state==='approaching');
+  // The ring's own switch (owner, 06.12.2026): off, no marks and no rim.
+  const kerahatActive=kerahatRing&&ringWindows.some(window=>window.state==='active');
+  const kerahatApproaching=kerahatRing&&ringWindows.some(window=>window.state==='approaching');
   // Distinct high-contrast status colours; no change to kerahet intervals.
-  const warningTint=kerahatActive?'#9B3546':kerahatApproaching?'#C78A38':null;
+  const warningTint=kerahatActive?ringInk.rimActive:kerahatApproaching?ringInk.rimApproaching:null;
   // Owner (03.12.2026): under the live countdown the dial counts down to the
   // kerahet window's end while it lasts, and to its start in the ring's
   // 20-minute notice before it. Exploring a prayer hides the line.
-  const kerahet=preview||isManualSelection?null
-    :kerahatCountdown(indicativeWindows,nowSeconds,kerahatCountdownSettings);
+  const kerahet=kerahetSample??(preview||isManualSelection?null
+    :kerahatCountdown(indicativeWindows,nowSeconds,kerahatCountdownSettings));
   // The dates sit in the home row above the dial, not on an arc (owner,
   // 05.12.2026: the arc is the widgets' alone).
   const layout=centerMedallionLayout(size,kerahet?kerahet.clock?2:1:0,'above');
   const unit=layout.unit;
   // Owner (04.12.2026): while a kerahet window lasts the logo crowns the
   // medallion in the minaret's place.
-  const crownLogo=!preview&&kerahatActive;
-  const kerahetInk=kerahet?KERAHET_LABEL_COLOR[kerahet.state][colors.isDark?'dark':'light']:'';
-  const kerahatArcs=ringWindows.flatMap(window=>{
+  const crownLogo=!preview&&ringWindows.some(window=>window.state==='active');
+  // Owner (06.12.2026): the countdown and the kerahet lines, each a colour
+  // and a font of one's own.
+  const kerahetInk=kerahet?style.colors.kerahet??KERAHET_LABEL_COLOR[kerahet.state][colors.isDark?'dark':'light']:'';
+  const kerahetFace=DIAL_FONT_FACES[style.fonts.kerahet??'classic'];
+  const countdownInk=style.colors.countdown??colors.emerald;
+  const countdownFace=DIAL_FONT_FACES[style.fonts.countdown??'classic'];
+  const kerahatArcs=(kerahatRing?ringWindows:[]).flatMap(window=>{
     const from=clockSecondsToVisualAngle(window.startSeconds,times,sectors);
     const to=clockSecondsToVisualAngle(window.endSeconds,times,sectors);
     // Explicitly clip to each matching prayer period, never paint a warning
@@ -451,13 +500,13 @@ export function PrayerWheel({
               strokeWidth={(window.state==='active'?14:window.state==='approaching'?12:8.5)+3}/>
             {window.state!=='inactive'?<Path
               d={arc(window.from,window.to,161)}
-              stroke={window.state==='active'?'#8E2639':'#B97032'}
+              stroke={window.state==='active'?ringInk.glowActive:ringInk.glowApproaching}
               strokeOpacity={window.state==='active'?.48:.34}
               strokeWidth={window.state==='active'?21:18}
               fill="none" strokeLinecap="butt"/>:null}
             <Path d={arc(window.from,window.to,161)}
-              stroke={window.state==='active'?'#B32E49'
-                :window.state==='approaching'?'#E3A34E':'#A15B5E'}
+              stroke={window.state==='active'?ringInk.active
+                :window.state==='approaching'?ringInk.approaching:ringInk.inactive}
               strokeOpacity={window.state==='inactive'?.82:1}
               strokeWidth={window.state==='active'?14
                 :window.state==='approaching'?12:8.5}
@@ -469,9 +518,9 @@ export function PrayerWheel({
           </G>)}
         </Svg>
         {sectors.map(item=><SectorIcon key={'icon-'+item.key} narrowest={narrowest}
-           sector={item} size={size} rotation={rotation} dark={colors.isDark} inks={inks}/>)}
+           sector={item} size={size} rotation={rotation} badge={badges[item.key]}/>)}
         {sectors.map(item=><SectorStartClock key={'clock-'+item.key} narrowest={narrowest}
-          sector={item} size={size} rotation={rotation} preview={preview} palette={palette} inks={inks}/>)}
+          sector={item} size={size} rotation={rotation} preview={preview} badge={badges[item.key]}/>)}
       </Animated.View>
     </View>
 
@@ -489,16 +538,16 @@ export function PrayerWheel({
           </RadialGradient>
         </Defs>
         <Circle cx={MEDALLION_MID} cy={MEDALLION_MID} r={MEDALLION_RINGS.outer}
-          fill="url(#medallion)" stroke={warningTint??rim}
+          fill="url(#medallion)" stroke={warningTint??medallionRim}
           strokeWidth={kerahatActive?3.4:kerahatApproaching?2.5:1.65}/>
         <Circle cx={MEDALLION_MID} cy={MEDALLION_MID} r={MEDALLION_RINGS.inner}
-          fill="none" stroke={rim} strokeOpacity=".38" strokeWidth={MEDALLION_RINGS.innerStroke}/>
+          fill="none" stroke={medallionRim} strokeOpacity=".38" strokeWidth={MEDALLION_RINGS.innerStroke}/>
         {Array.from({length:36},(_,i)=>{
           const a=(i*10)*Math.PI/180;return <Circle key={i}
             cx={MEDALLION_MID+MEDALLION_RINGS.dots*Math.cos(a)}
             cy={MEDALLION_MID+MEDALLION_RINGS.dots*Math.sin(a)}
             r={MEDALLION_RINGS.dotRadius}
-            fill={colors.gold} opacity={colors.isDark?.44:.42}/>;
+            fill={medallionGold} opacity={colors.isDark?.44:.42}/>;
         })}
       </Svg>
       {/* Stationary centre (outside the rotating dial), laid out by
@@ -516,15 +565,17 @@ export function PrayerWheel({
           :<Animated.View key="crown-minaret" entering={FadeIn.duration(450)} exiting={FadeOut.duration(300)}
             style={[styles.crown,{left:layout.minaret.left,top:layout.minaret.top}]}>
             <OttomanMinaret width={layout.minaret.width} height={layout.minaret.height}
-              dark={colors.isDark} cutout={colors.isDark?'#08253C':'#FEF7EA'}/>
+              dark={colors.isDark} cutout={colors.isDark?'#08253C':'#FEF7EA'} own={ownMinaret}/>
           </Animated.View>}
       </LayoutAnimationConfig>
       <View style={[styles.row,{left:layout.stack.left,width:layout.stack.width,
         top:layout.title.top,height:layout.title.height}]}>
         <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit
           style={[styles.prayerName,{
-            // Owner (29.11.2026): "… kalan" in the countdown's blue.
-            color:preview||isManualSelection?colors.text:colors.emerald,
+            // Owner (29.11.2026): "… kalan" in the countdown's blue, or
+            // the countdown's colour and font of one's own (06.12.2026).
+            color:preview||isManualSelection?colors.text:countdownInk,
+            ...(preview||isManualSelection?null:countdownFace),
             fontSize:18*unit,lineHeight:CENTER_ROWS.title*unit}]}>
           {preview?'Takvim Bekleniyor'
             :isManualSelection?(selected?.label??'Vakit')
@@ -534,14 +585,14 @@ export function PrayerWheel({
       <View style={[styles.row,{left:layout.stack.left,width:layout.stack.width,
         top:layout.countdown.top,height:layout.countdown.height}]}>
         <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit
-          style={[styles.countdown,{color:colors.emerald,
+          style={[styles.countdown,{color:countdownInk,...countdownFace,
             fontSize:32*unit,lineHeight:CENTER_ROWS.countdown*unit}]}>
           {preview?'--:--':isManualSelection?selected?.time??'--:--':countdown}
         </Text>
       </View>
       {layout.ornament?<View style={[styles.row,{left:layout.stack.left,width:layout.stack.width,
         top:layout.ornament.top,height:layout.ornament.height}]}>
-        <CenterOrnament unit={unit} color={colors.gold}/>
+        <CenterOrnament unit={unit} color={medallionGold}/>
       </View>:null}
       {kerahet&&layout.kerahet?<View accessible
         accessibilityLabel={kerahet.clock?kerahet.label+' '+kerahet.clock:kerahet.label}
@@ -549,30 +600,26 @@ export function PrayerWheel({
           top:layout.kerahet.top,height:layout.kerahet.rows.reduce((a,b)=>a+b,0),justifyContent:'flex-start'}]}>
         {kerahet.clock?<>
           <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
-            style={[styles.kerahet,{color:kerahetInk,fontSize:10.5*unit,
+            style={[styles.kerahet,{color:kerahetInk,...kerahetFace,fontSize:10.5*unit,
               lineHeight:CENTER_ROWS.kerahetLabel*unit}]}>{kerahet.label}</Text>
           <Text allowFontScaling={false} numberOfLines={1}
-            style={[styles.kerahet,styles.kerahetClock,{color:kerahetInk,fontSize:13*unit,
+            style={[styles.kerahet,styles.kerahetClock,{color:kerahetInk,...kerahetFace,fontSize:13*unit,
               lineHeight:CENTER_ROWS.kerahetClock*unit}]}>{kerahet.clock}</Text>
         </>:<Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
-          style={[styles.kerahet,{color:kerahetInk,fontSize:12.5*unit,
+          style={[styles.kerahet,{color:kerahetInk,...kerahetFace,fontSize:12.5*unit,
             lineHeight:CENTER_ROWS.kerahetLine*unit}]}>{kerahet.label}</Text>}
       </View>:null}
-      {/* As wide as the inner gold ring allows at the row's lowest edge. */}
-      <View style={[styles.row,{flexDirection:'row',gap:4*unit,
+      {/* As wide as the inner gold ring allows at the row's lowest edge.
+          Owner (06.12.2026): the district alone, no location icon. */}
+      <View style={[styles.row,{
         left:(layout.medallion-layout.location.maxWidth)/2,width:layout.location.maxWidth,
         top:layout.location.top,height:layout.location.height}]}>
-        <MaterialCommunityIcons name="map-marker-outline"
-          size={13*unit} color={colors.gold}/>
         <Text allowFontScaling={false} numberOfLines={1}
           adjustsFontSizeToFit minimumFontScale={.6}
-          style={[styles.caption,{color:colors.muted,flexShrink:1,
+          style={[styles.caption,{color:colors.muted,maxWidth:'100%',
             fontSize:12*unit,lineHeight:CENTER_ROWS.location*unit}]}>
           {preview?'Konum takvimi bekleniyor':locationName??'İlçe seçilmedi'}
         </Text>
-        {/* Owner (04.12.2026: "sağa sola ortalamada bir kaçıklık"): the pin's
-            twin on the right, unseen, so the district itself is centred. */}
-        <View style={{width:13*unit,height:13*unit}}/>
       </View>
     </View>
     {/* Owner (29.11.2026): the inner kerahet marks moved from the band, where
@@ -586,8 +633,8 @@ export function PrayerWheel({
             strokeOpacity=".6" fill="none" strokeLinecap="round"
             strokeWidth={(window.state==='active'?5:window.state==='approaching'?4.2:3.2)+2}/>
           <Path d={arc(window.from,window.to,INNER_KERAHET_RADIUS)}
-            stroke={window.state==='active'?'#C0304F'
-              :window.state==='approaching'?'#E3A94E':'#A74F58'}
+            stroke={window.state==='active'?ringInk.innerActive
+              :window.state==='approaching'?ringInk.innerApproaching:ringInk.innerInactive}
             strokeOpacity={window.state==='inactive'?.9:1} fill="none" strokeLinecap="round"
             strokeWidth={window.state==='active'?5:window.state==='approaching'?4.2:3.2}/>
         </G>)}

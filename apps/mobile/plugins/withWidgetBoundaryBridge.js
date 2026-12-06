@@ -98,7 +98,6 @@ const RESOURCES={
     'widget_ic_ikindi.xml','widget_ic_aksam.xml','widget_ic_yatsi.xml',
     'widget_minaret_dark.xml','widget_minaret_light.xml',
     'widget_ornament_dark.xml','widget_ornament_light.xml',
-    'widget_pin_dark.xml','widget_pin_light.xml',
   ],
   xml:[
     'widget_next_prayer_info.xml','widget_prayer_day_info.xml',
