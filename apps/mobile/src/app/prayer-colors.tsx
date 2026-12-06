@@ -6,18 +6,20 @@ import {router} from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import Svg,{Defs,LinearGradient,Path,Rect,Stop,Text as SvgText} from 'react-native-svg';
 import {
-  DEFAULT_PRAYER_PALETTE,DIAL_FONTS,DIAL_STYLE_SWATCHES,DIAL_TEXT_PRESETS,PRAYER_COLOR_SWATCHES,PRAYER_KEYS,
+  DEFAULT_PRAYER_PALETTE,DIAL_FONTS,DIAL_MODE_BADGE_PARTS,DIAL_STYLE_SWATCHES,DIAL_TEXT_PRESETS,PLAIN_DIAL_CARD,
+  PRAYER_COLOR_SWATCHES,PRAYER_KEYS,
   PRAYER_PALETTE_PRESETS,effectivePrayerInk,formatCountdown,getKerahatView,isDefaultDialStyle,isHexColor,
   prayerBadgeInk,prayerColorFromHueTone,prayerColorHueTone,prayerDialBadge,prayerDialBadgeHalo,prayerInkOptions,
   resolveDialBadge,
   timeToMinutes,zonedClock,
-  type DialBadgePart,type DialCenterPart,type KerahatCountdown,type PrayerInkMode,type PrayerKey,
+  type DialBadgePart,type DialCenterPart,type DialMode,type KerahatCountdown,type PrayerInkMode,type PrayerKey,
   type PrayerPalette,type PrayerTime,type ResolvedDialBadge,
 } from '@camideyiz/core';
 import {DIAL_FONT_FACES,PrayerWheel,PRAYER_ICONS} from '@/features/prayer/PrayerWheel';
 import {useSharedPrayerSource} from '@/features/prayer/PrayerSourceProvider';
 import {usePrayerColorChoice} from '@/features/prayer/prayerPaletteStore';
 import {useDialStyleChoice} from '@/features/prayer/dialStyleStore';
+import {DialModeGlyph} from '@/features/prayer/DialModeGlyph';
 import {useKerahatSettings} from '@/features/prayer/KerahatSettingsProvider';
 import {useAppTheme} from '@/theme/ThemeProvider';
 
@@ -30,6 +32,11 @@ import {useAppTheme} from '@/theme/ThemeProvider';
  * lines (colour and font), the minaret, the gold ring round it and the
  * kerahet ring. Every piece is Otomatik until a colour is picked from the
  * palette or made on the two sliders; every change is live on the dial.
+ *
+ * Tam daire / Sade (owner, 06.12.2026: "sade halinde de ayarlar aynı
+ * şekilde yapılabilmeli"): the switch over the preview is the home dial's
+ * own. Sade has its own cards, painted piece by piece the same way; it has
+ * no band and no icons, so those two pieces are not offered there.
  */
 const NAMES:Record<PrayerKey,string>={imsak:'İmsak',gunes:'Güneş',ogle:'Öğle',ikindi:'İkindi',aksam:'Akşam',yatsi:'Yatsı'};
 const PLACEHOLDER:readonly PrayerTime[]=PRAYER_KEYS.map(key=>({key,label:NAMES[key],time:'00:00'}));
@@ -59,6 +66,7 @@ const CENTER_START:Record<DialCenterPart,string>={
 };
 /** The kerahet line shown in the preview while its look is being chosen. */
 const KERAHET_SAMPLE:KerahatCountdown={state:'approaching',kind:'zenith',label:'Kerahete kalan',clock:'24:18',seconds:1458};
+const DIAL_MODES:readonly {mode:DialMode;label:string}[]=[{mode:'full',label:'Tam daire'},{mode:'plain',label:'Sade'}];
 
 /** Six arcs of a theme, as a small ring. */
 function ThemeRing({colors,size}:{colors:PrayerPalette;size:number}){
@@ -137,7 +145,14 @@ export default function PrayerColorsScreen(){
   const {settings:kerahatSettings}=useKerahatSettings();
   const source=useSharedPrayerSource();
   const [scope,setScope]=useState<Scope>('imsak');
-  const [badgeTarget,setBadgeTarget]=useState<BadgeTarget>('band');
+  const [badgeChoice,setBadgeTarget]=useState<BadgeTarget>('band');
+  // The dial being styled is the one on the home screen; Sade's cards have
+  // no band and no icon, so its first piece is the card.
+  const plain=dial.style.mode==='plain';
+  const targets=plain?BADGE_TARGETS.filter(item=>item.key!=='band'&&
+    DIAL_MODE_BADGE_PARTS.plain.includes(item.key as DialBadgePart)):BADGE_TARGETS;
+  const badgeTarget:BadgeTarget=targets.some(item=>item.key===badgeChoice)?badgeChoice:targets[0].key;
+  const cards=plain?dial.style.plain:dial.style.badges;
   const [centerTarget,setCenterTarget]=useState<DialCenterPart>('countdown');
   const [focus,setFocus]=useState(0);
   const today=source.days?.today??null;
@@ -154,11 +169,11 @@ export default function PrayerColorsScreen(){
   // The piece being painted, its colour now, and whether it is Otomatik.
   const target=center?centerTarget:badgeTarget;
   const stored=center?dial.style.colors[centerTarget]
-    :badgeTarget==='band'?choice[selected]:dial.style.badges[selected]?.[badgeTarget];
+    :badgeTarget==='band'?choice[selected]:cards[selected]?.[badgeTarget];
   const shown=center?stored??CENTER_START[centerTarget]
     :badgeTarget==='band'?palette[selected]:badge[badgeTarget];
   const current=isHexColor(shown)?shown:palette[selected];
-  const isAuto=stored===undefined&&!(badgeTarget==='text'&&!center&&inkChoice[selected]!==undefined);
+  const isAuto=stored===undefined&&!(badgeTarget==='text'&&!center&&!plain&&inkChoice[selected]!==undefined);
   const paint=(hex:string)=>{
     if(center)dial.setColor(centerTarget,hex);
     else if(badgeTarget==='band')choose(selected,hex);
@@ -170,7 +185,7 @@ export default function PrayerColorsScreen(){
     else if(badgeTarget==='band')choose(selected,DEFAULT_PRAYER_PALETTE[selected]);
     else{
       dial.setBadge(selected,badgeTarget,null);
-      if(badgeTarget==='text')chooseInk(selected,'auto');
+      if(badgeTarget==='text'&&!plain)chooseInk(selected,'auto');
     }
   };
 
@@ -193,8 +208,8 @@ export default function PrayerColorsScreen(){
   const toneStops=useMemo(()=>[0,.5,1].map(t=>prayerColorFromHueTone(hueTone.hue,t)),[hueTone.hue]);
   const dialSize=Math.min(width-48,300);
   const customised=Object.keys(choice).length>0||Object.keys(inkChoice).length>0||!isDefaultDialStyle(dial.style);
-  const selectedCustom=palette[selected]!==DEFAULT_PRAYER_PALETTE[selected]||inkChoice[selected]!==undefined||
-    dial.style.badges[selected]!==undefined;
+  const selectedCustom=plain?cards[selected]!==undefined
+    :palette[selected]!==DEFAULT_PRAYER_PALETTE[selected]||inkChoice[selected]!==undefined||cards[selected]!==undefined;
   // Kart yazısı: Otomatik, Koyu or Açık on the selected prayer's colour.
   const inkMode=effectivePrayerInk(selected,palette[selected],inkChoice);
   const inkOptions=prayerInkOptions(selected,palette[selected]);
@@ -214,7 +229,7 @@ export default function PrayerColorsScreen(){
   [today,center,zoned.dateISO,Math.floor(nowSeconds/60),kerahatSettings]);
   const swatches=!center&&badgeTarget==='band'?PRAYER_COLOR_SWATCHES:DIAL_STYLE_SWATCHES;
   const targetName=center?CENTER_TARGETS.find(item=>item.key===centerTarget)!.label
-    :NAMES[selected]+' · '+BADGE_TARGETS.find(item=>item.key===badgeTarget)!.label;
+    :NAMES[selected]+' · '+targets.find(item=>item.key===badgeTarget)!.label;
   const fontPart=center&&(centerTarget==='countdown'||centerTarget==='kerahet')?centerTarget:null;
 
   return <SafeAreaView edges={['top','bottom']} style={[styles.screen,{backgroundColor:colors.canvas}]}>
@@ -239,9 +254,24 @@ export default function PrayerColorsScreen(){
     </View>
 
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {/* The real dial: turned to the prayer being painted, or live for the centre. */}
+      {/* The real dial: turned to the prayer being painted, or live for the
+          centre; Tam daire or Sade, as on the home screen. */}
       <View style={[styles.preview,{backgroundColor:dark?'rgba(16,43,64,.55)':'rgba(255,255,255,.7)',
         borderColor:colors.border}]}>
+        <View style={[styles.modes,{borderColor:colors.border,backgroundColor:colors.canvas}]} accessibilityRole="radiogroup">
+          {DIAL_MODES.map(item=>{
+            const active=dial.style.mode===item.mode;
+            return <Pressable key={item.mode} accessibilityRole="radio" accessibilityState={{selected:active}}
+              accessibilityLabel={item.label+' çemberi'}
+              onPress={()=>{if(!active){tick();dial.setMode(item.mode);}}}
+              style={[styles.mode,active?{backgroundColor:dark?'rgba(216,191,141,.16)':'#FBF2DE',borderColor:colors.gold}
+                :{borderColor:'transparent'}]}>
+              <DialModeGlyph plain={item.mode==='plain'} size={16}
+                color={active?colors.gold:colors.muted}/>
+              <Text style={{color:active?colors.text:colors.muted,fontSize:12.5,fontWeight:active?'800':'700'}}>{item.label}</Text>
+            </Pressable>;
+          })}
+        </View>
         <PrayerWheel times={times} selectedIndex={selectedIndex} focusRequest={focus}
           size={dialSize} colors={colors} countdown={formatCountdown(untilNext)}
           isManualSelection={!center||!today} nowSeconds={nowSeconds}
@@ -281,19 +311,19 @@ export default function PrayerColorsScreen(){
           <Text style={[styles.cardTitle,{color:colors.text}]}>{center?'Merkezde ne boyansın?':NAMES[selected]+' için ne boyansın?'}</Text>
           {!center&&selectedCustom?<Pressable accessibilityRole="button"
             accessibilityLabel={NAMES[selected]+' rengini, kartını ve yazısını varsayılana döndür'}
-            onPress={()=>{tick();resetPrayer(selected);dial.resetBadge(selected);}}
+            onPress={()=>{tick();if(!plain)resetPrayer(selected);dial.resetBadge(selected);}}
             style={[styles.small,{borderColor:colors.border}]}>
-            <View style={[styles.dot,{backgroundColor:DEFAULT_PRAYER_PALETTE[selected]}]}/>
+            <View style={[styles.dot,{backgroundColor:plain?PLAIN_DIAL_CARD:DEFAULT_PRAYER_PALETTE[selected]}]}/>
             <Text style={{color:colors.text,fontSize:11.5,fontWeight:'700'}}>Varsayılan</Text>
           </Pressable>:null}
         </View>
         <View style={styles.targets} accessibilityRole="tablist">
-          {(center?CENTER_TARGETS:BADGE_TARGETS).map(item=>{
+          {(center?CENTER_TARGETS:targets).map(item=>{
             const active=item.key===target;
             const own=center?dial.style.colors[item.key as DialCenterPart]!==undefined
               ||(item.key==='countdown'||item.key==='kerahet')&&dial.style.fonts[item.key]!==undefined
               :item.key==='band'?choice[selected]!==undefined
-                :dial.style.badges[selected]?.[item.key as DialBadgePart]!==undefined;
+                :cards[selected]?.[item.key as DialBadgePart]!==undefined;
             return <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{selected:active}}
               accessibilityLabel={item.label+(own?', kendi seçimin':', otomatik')}
               onPress={()=>{tick();if(center)setCenterTarget(item.key as DialCenterPart);else setBadgeTarget(item.key as BadgeTarget);}}
@@ -307,7 +337,7 @@ export default function PrayerColorsScreen(){
         </View>
         {!center&&badgeTarget!=='band'?<View style={styles.sampleRow}>
           <BadgeSample badge={badge} name={NAMES[selected]} time={selectedTime} scale={1.9}/>
-          {dial.style.badges[selected]?<Pressable accessibilityRole="button"
+          {cards[selected]?<Pressable accessibilityRole="button"
             accessibilityLabel={NAMES[selected]+' kartını altı vakte de uygula'}
             onPress={()=>{tick();dial.copyToAll(selected);}}
             style={[styles.small,{borderColor:colors.border}]}>
@@ -343,11 +373,12 @@ export default function PrayerColorsScreen(){
           <MaterialCommunityIcons name="format-letter-case" size={17} color={colors.gold}/>
           <Text style={[styles.cardTitle,{color:colors.text}]}>{NAMES[selected]+' kart yazısı'}</Text>
         </View>
-        {dial.style.badges[selected]?.card===undefined?<View style={styles.inks} accessibilityRole="radiogroup">
+        {/* Koyu / Açık follow the band's colour: the full dial's cards. */}
+        {!plain&&cards[selected]?.card===undefined?<View style={styles.inks} accessibilityRole="radiogroup">
           {(['auto','dark','light'] as const).map(mode=>{
             const ink=mode==='auto'?inkOptions.auto.badge:inkOptions[mode].ink;
             const readable=mode==='auto'||inkOptions[mode].readable;
-            const active=inkMode===mode&&dial.style.badges[selected]?.text===undefined;
+            const active=inkMode===mode&&cards[selected]?.text===undefined;
             const name=mode==='auto'?'Otomatik':mode==='dark'?'Koyu':'Açık';
             return <Pressable key={mode} accessibilityRole="radio" disabled={!readable}
               accessibilityState={{selected:active,disabled:!readable}}
@@ -355,7 +386,7 @@ export default function PrayerColorsScreen(){
               onPress={()=>{tick();dial.setBadge(selected,'text',null);chooseInk(selected,mode as PrayerInkMode);}}
               style={[styles.inkOption,active?chipOn:chipOff,{opacity:readable?1:.38}]}>
               <BadgeSample badge={{...badge,text:ink,
-                outline:dial.style.badges[selected]?.outline??prayerDialBadgeHalo(ink)}}
+                outline:cards[selected]?.outline??prayerDialBadgeHalo(ink)}}
                 name={NAMES[selected]} time={selectedTime} scale={1.4}/>
               <View style={{flexDirection:'row',alignItems:'center',gap:4}}>
                 {active?<Feather name="check" size={13} color={colors.gold}/>:null}
@@ -367,7 +398,7 @@ export default function PrayerColorsScreen(){
         </View>:null}
         <View style={styles.inks}>
           {DIAL_TEXT_PRESETS.map(preset=>{
-            const own=dial.style.badges[selected];
+            const own=cards[selected];
             const active=own?.text===preset.text&&own?.outline===preset.outline;
             return <Pressable key={preset.id} accessibilityRole="button" accessibilityState={{selected:active}}
               accessibilityLabel={preset.name}
@@ -457,7 +488,9 @@ const styles=StyleSheet.create({
   title:{fontSize:21,fontWeight:'700',fontFamily:'serif'},
   subtitle:{fontSize:12,marginTop:1},
   content:{paddingHorizontal:16,paddingBottom:30,gap:14},
-  preview:{alignItems:'center',paddingVertical:14,borderRadius:24,borderWidth:1},
+  preview:{alignItems:'center',paddingTop:10,paddingBottom:14,gap:10,borderRadius:24,borderWidth:1},
+  modes:{flexDirection:'row',padding:3,gap:4,borderRadius:20,borderWidth:1},
+  mode:{flexDirection:'row',alignItems:'center',gap:6,height:34,paddingHorizontal:14,borderRadius:17,borderWidth:1.2},
   prayers:{gap:8,paddingVertical:2},
   prayer:{flexDirection:'row',alignItems:'center',gap:6,height:40,paddingHorizontal:14,borderRadius:20,borderWidth:1.5},
   card:{borderRadius:20,borderWidth:1,padding:14,gap:12},

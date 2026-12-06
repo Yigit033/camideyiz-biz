@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_PRAYER_PALETTE,PRAYER_COLOR_SWATCHES,PRAYER_PALETTE_PRESETS,choosePrayerColor,isHexColor,
+  DEFAULT_PRAYER_PALETTE,KLASIK_PRAYER_PALETTE,PRAYER_COLOR_SWATCHES,PRAYER_PALETTE_PRESETS,choosePrayerColor,isHexColor,
   parsePrayerColorChoice,prayerColorFromHueTone,prayerColorHueTone,prayerDialBadgeInkFor,resolvePrayerPalette,
   prayerWidgetAccent,widgetPrayerPalette,resolvePrayerInks,prayerInkOptions,effectivePrayerInk,
   parsePrayerInkChoice,choosePrayerInk,contrastRatio,PRAYER_INK_MIN_CONTRAST,
@@ -47,8 +47,13 @@ test('the palette and the ready themes are whole and distinct',()=>{
   assert.ok(hexes.every(isHexColor));
   assert.equal(new Set(PRAYER_COLOR_SWATCHES.map(swatch=>swatch.name)).size,hexes.length);
   for(const hex of Object.values(DEFAULT_PRAYER_PALETTE))
-    assert.ok(hexes.includes(hex)||hex==='#C06A3E'||hex==='#D8933B','the app colours are in the palette');
-  assert.equal(PRAYER_PALETTE_PRESETS[0].colors,DEFAULT_PRAYER_PALETTE,'Klasik first');
+    assert.ok(hexes.includes(hex),'the app colours are in the palette');
+  // Owner (06.12.2026): Okyanus is the app's own, Klasik still one tap away.
+  assert.equal(PRAYER_PALETTE_PRESETS[0].id,'okyanus');
+  assert.equal(PRAYER_PALETTE_PRESETS[0].colors,DEFAULT_PRAYER_PALETTE,'the app’s own first');
+  assert.deepEqual(DEFAULT_PRAYER_PALETTE,
+    {imsak:'#1F2F5C',gunes:'#9CC9EE',ogle:'#22B4E8',ikindi:'#1FA7A8',aksam:'#3D6FD6',yatsi:'#2F4E96'});
+  assert.equal(PRAYER_PALETTE_PRESETS.find(preset=>preset.id==='klasik')!.colors,KLASIK_PRAYER_PALETTE);
   for(const preset of PRAYER_PALETTE_PRESETS){
     const six=Object.values(preset.colors);
     assert.equal(six.length,6);
@@ -58,13 +63,21 @@ test('the palette and the ready themes are whole and distinct',()=>{
 });
 
 test('badge text reads on any chosen colour; the app’s own keep the owner’s dark ink',()=>{
-  for(const [key,hex] of Object.entries(DEFAULT_PRAYER_PALETTE))
-    assert.equal(prayerDialBadgeInkFor(key as never,hex),prayerDialBadgeInk(hex));
+  // The owner's dark ink on the app's own colours wherever it reads, and on
+  // Yatsı's night blue (03.12.2026); Okyanus's deep İmsak takes a pale ink.
+  for(const [key,hex] of Object.entries(DEFAULT_PRAYER_PALETTE)){
+    const ink=prayerDialBadgeInkFor(key as never,hex);
+    if(key==='imsak'){
+      assert.equal(ink,prayerBadgeInkOf(hex));
+      assert.ok(contrast(ink,hex)>=4.5,'İmsak reads, got '+contrast(ink,hex).toFixed(2));
+    }else assert.equal(ink,prayerDialBadgeInk(hex),key);
+  }
   assert.equal(prayerDialBadgeInkFor('yatsi',DEFAULT_PRAYER_PALETTE.yatsi),PRAYER_BADGE_DARK_INK);
+  assert.equal(prayerDialBadgeInkFor('aksam',DEFAULT_PRAYER_PALETTE.aksam),PRAYER_BADGE_DARK_INK);
   for(const {hex,name} of PRAYER_COLOR_SWATCHES){
-    const ink=prayerDialBadgeInkFor('imsak',hex===DEFAULT_PRAYER_PALETTE.imsak?'#1F2F5C':hex);
-    const bg=hex===DEFAULT_PRAYER_PALETTE.imsak?'#1F2F5C':hex;
-    assert.ok(contrast(ink,bg)>=4.5,name+' badge text at least 4.5:1, got '+contrast(ink,bg).toFixed(2));
+    if(hex===DEFAULT_PRAYER_PALETTE.ikindi)continue;
+    const ink=prayerDialBadgeInkFor('ikindi',hex);
+    assert.ok(contrast(ink,hex)>=4.5,name+' badge text at least 4.5:1, got '+contrast(ink,hex).toFixed(2));
   }
 });
 
@@ -82,13 +95,13 @@ test('a colour of one’s own from two sliders, and back',()=>{
 });
 
 test('the widgets paint with the same colours, inks and shades',()=>{
-  // The app's own palette gives exactly what the widgets draw today.
+  // The app's own palette gives exactly what the widgets draw by themselves.
   const own=widgetPrayerPalette(DEFAULT_PRAYER_PALETTE);
-  assert.deepEqual(own.colors,['#4A86D1','#E6C478','#22B4E8','#D8933B','#C06A3E','#2F4E96']);
-  assert.deepEqual(own.inks,['#081A26','#343C36','#0D394D','#32322A','#081A26','#D5DCEA'],'PRAYER_FILL_INK / BADGE_INK');
-  assert.deepEqual(own.badgeInks,['#081A26','#343C36','#0D394D','#32322A','#081A26','#081A26'],'BADGE_TEXT_INK');
-  const java={dark:['#89B0E1','#EFD9A7','#6FCEF0','#E6B980','#D69E82','#788CBB'],
-    light:['#38649D','#AC935A','#1A87AE','#A26E2C','#90502E','#233A70']};
+  assert.deepEqual(own.colors,['#1F2F5C','#9CC9EE','#22B4E8','#1FA7A8','#3D6FD6','#2F4E96']);
+  assert.deepEqual(own.inks,['#D2D5DE','#263D4E','#0D394D','#0C313B','#FFFFFF','#D5DCEA'],'BADGE_INK');
+  assert.deepEqual(own.badgeInks,['#D2D5DE','#263D4E','#0D394D','#0C313B','#081A26','#081A26'],'BADGE_TEXT_INK');
+  const java={dark:['#6D7895','#BFDCF4','#6FCEF0','#6DC6C6','#81A1E4','#788CBB'],
+    light:['#172345','#7597B3','#1A87AE','#177D7E','#2E53A1','#233A70']};
   const near=(a:string,b:string)=>[1,3,5].every(i=>Math.abs(parseInt(a.slice(i,i+2),16)-parseInt(b.slice(i,i+2),16))<=1);
   own.accentDark.forEach((hex,i)=>assert.ok(near(hex,java.dark[i]),'navy shade '+i));
   own.accentLight.forEach((hex,i)=>assert.ok(near(hex,java.light[i]),'ivory shade '+i));
@@ -108,7 +121,7 @@ test('Kart yazısı: Otomatik, Koyu or Açık, only what reads on the colour',()
   // text on its own six, the icon ink of the colour's family.
   const own=resolvePrayerInks(DEFAULT_PRAYER_PALETTE,null);
   for(const [key,hex] of Object.entries(DEFAULT_PRAYER_PALETTE)){
-    assert.equal(own[key as never].badge,prayerDialBadgeInk(hex));
+    assert.equal(own[key as never].badge,prayerDialBadgeInkFor(key as never,hex));
     assert.equal(own[key as never].icon,prayerBadgeInkOf(hex));
   }
   // The app's own Yatsı: Koyu stays selectable (it is Otomatik), Açık reads too.

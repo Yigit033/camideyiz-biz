@@ -1,16 +1,17 @@
 import {useEffect,useSyncExternalStore} from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  DEFAULT_DIAL_STYLE,applyDialTextPreset,copyDialBadgeToAll,parseDialStyle,resetDialBadge,
-  setDialBadgeColor,setDialColor,setDialFont,
-  type DialBadgePart,type DialCenterPart,type DialFont,type DialStyle,type DialTextPart,type PrayerKey,
+  DEFAULT_DIAL_STYLE,applyDialTextPreset,copyDialBadgeToAll,parseDialStyle,resetDialBadge,resetDialStyle,
+  setDialBadgeColor,setDialColor,setDialFont,setDialMode,
+  type DialBadgePart,type DialCenterPart,type DialFont,type DialMode,type DialStyle,type DialTextPart,type PrayerKey,
 } from '@camideyiz/core';
 import {setWidgetDialStyle} from './prayerPaletteStore';
 
 /**
  * The dial's own look (owner, 06.12.2026, core dialStyle): one state for
  * the whole app, so the home dial and the Vakit Renkleri preview repaint the
- * moment a piece is chosen. Only what differs from Otomatik is stored.
+ * moment a piece is chosen. Only what differs from Otomatik is stored,
+ * with the dial shown (Tam daire or Sade, owner 06.12.2026).
  */
 const KEY='@camideyiz/dial-style/v1';
 let state:DialStyle=DEFAULT_DIAL_STYLE;
@@ -52,7 +53,19 @@ export function useDialStyle():DialStyle{
   useEffect(()=>{void load();},[]);
   return value;
 }
-/** The settings screen: the look and how to change it. */
+/** The dial shown on the home screen, and the one tap between the two
+ * (owner, 06.12.2026: "Şuraya bastığında dolu daire bir daha bastığında
+ * sade hali"). */
+export function useDialMode(){
+  const style=useDialStyle();
+  return {
+    mode:style.mode,
+    setMode(mode:DialMode){if(state.mode!==mode)set(setDialMode(state,mode));},
+    toggle(){set(setDialMode(state,state.mode==='plain'?'full':'plain'));},
+  };
+}
+/** The settings screen: the look and how to change it; the cards are the
+ * ones of the dial shown. */
 export function useDialStyleChoice(){
   const style=useDialStyle();
   return {
@@ -63,6 +76,8 @@ export function useDialStyleChoice(){
     resetBadge(key:PrayerKey){set(resetDialBadge(state,key));},
     setColor(part:DialCenterPart,hex:string|null){set(setDialColor(state,part,hex));},
     setFont(part:DialTextPart,font:DialFont){set(setDialFont(state,part,font));},
-    reset(){set(DEFAULT_DIAL_STYLE);},
+    setMode(mode:DialMode){if(state.mode!==mode)set(setDialMode(state,mode));},
+    /** Every piece back to Otomatik, on the dial the person chose. */
+    reset(){set(resetDialStyle(state));},
   };
 }

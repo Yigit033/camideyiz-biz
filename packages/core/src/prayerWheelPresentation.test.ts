@@ -9,7 +9,7 @@ import {
   DIAL_BADGE_RADIUS,DIAL_INNER_RIM,DIAL_KERAHET_TRACK,
   kerahatRingWindows,KERAHAT_APPROACH_SECONDS,kerahatCountdown,KERAHAT_ACTIVE_LABEL,
   DIAL_BADGE_DIGIT_HEIGHT,DIAL_BADGE_NAME_HEIGHT,DIAL_BADGE_HALO,prayerDialBadgeHalo,
-  DIAL_BADGE_AIR,DIAL_BADGE_MAX_HEIGHT,
+  DIAL_BADGE_AIR,DIAL_BADGE_MAX_HEIGHT,DIAL_PLAIN,DIAL_PLAIN_BADGE_RADIUS,prayerPlainDialBadge,
   PRAYER_CARD,prayerCardLayout,
   prayerBadgeForeground,PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,
 } from './prayerWheelPresentation.ts';
@@ -405,4 +405,39 @@ test('the prayer cards: icon, name and clock with four equal spaces, a size larg
   const narrow=prayerCardLayout(44,'İkindi','15:21');
   assert.ok(narrow.nameFont<13&&narrow.nameFont>=13*.82-1e-9);
   assert.equal(narrow.nameBaseline,card.nameBaseline);
+});
+
+test('Sade: the badges stand outside the gold rim, tied to it by leaders, the kerahet ring hugging the rim',()=>{
+  const sectors=makeVisualDialSectors(schedule.times);
+  const narrowest=Math.min(...sectors.map(item=>item.to-item.from));
+  for(const sector of sectors){
+    const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest,'plain');
+    assert.equal(layout.clockAngle,sector.from,'on its divider, as on the full dial');
+    assert.equal(layout.clockRadius,DIAL_PLAIN_BADGE_RADIUS);
+    assert.ok(layout.clockNameBaseline<layout.clockTimeBaseline&&layout.clockTimeBaseline<layout.clockHeight);
+  }
+  const k=DIAL_PLAIN.kerahetWidth;
+  // The outer kerahet track sits outside the gold rim (106, 2.2 wide),
+  // glow and contour included; the leaders grow out of the rim itself.
+  const track=Math.max(k.active+k.contour,k.glow)/2;
+  assert.ok(DIAL_PLAIN.kerahetRadius-track>=106+1.1,'off the rim');
+  assert.equal(DIAL_PLAIN.leaderFrom,DIAL_INNER_RIM,'leaders start on the rim');
+  for(const degrees of [12,15,21.5,30,45,60]){
+    const badge=prayerPlainDialBadge(degrees);
+    const reach=prayerDialBadgeReach(badge);
+    // Inside the dial's square at any rotation; a visible leader at any rotation.
+    assert.ok(badge.radius+reach<=DIAL_PLAIN.edge+1e-9,degrees+'°: inside the dial');
+    assert.ok(badge.radius-reach-DIAL_PLAIN.leaderFrom>=20,degrees+'°: a leader of at least 20 units');
+    assert.ok(badge.radius-reach-(DIAL_PLAIN.kerahetRadius+track)>=8,degrees+'°: a kerahet mark never under a badge');
+    // Two neighbours clear each other at any rotation.
+    const chord=2*badge.radius*Math.sin(degrees/2*Math.PI/180);
+    const effective=Math.hypot(badge.width,badge.height)-2*(Math.SQRT2-1)*badge.corner;
+    assert.ok(effective<=chord||badge.height===22,degrees+'°: badges collide');
+    assert.ok(Math.abs(badge.space*3+badge.timeFont*DIAL_BADGE_DIGIT_HEIGHT+badge.nameFont*DIAL_BADGE_NAME_HEIGHT-badge.height)<1e-9);
+  }
+  // No icon to clear: as large as the full dial's at least.
+  assert.equal(prayerPlainDialBadge(45).height,DIAL_PLAIN.maxHeight);
+  for(const degrees of [15,21.5,30,45])
+    assert.ok(prayerPlainDialBadge(degrees).height>=prayerDialBadge(degrees).height,degrees+'°');
+  assert.throws(()=>prayerPlainDialBadge(0));
 });

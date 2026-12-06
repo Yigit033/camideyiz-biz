@@ -8,10 +8,10 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import type {
-  DialFont,KerahatCountdown,KerahatCountdownSettings,MinaretTone,PrayerTime,PrayerKey,RestrictionWindow,Urgency,
+  DialFont,DialMode,KerahatCountdown,KerahatCountdownSettings,MinaretTone,PrayerTime,PrayerKey,RestrictionWindow,Urgency,
 } from '@camideyiz/core';
 import {
-  nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
+  DIAL_PLAIN,DIAL_PLAIN_BADGE_RADIUS,nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
   kerahatRingWindows,kerahatCountdown,prayerSectorVisualLayout,nearestLiveDialRotation,
   kerahetRingColors,minaretTone,resolveDialBadge,type ResolvedDialBadge,
 } from '@camideyiz/core';
@@ -35,18 +35,19 @@ import {
  * the widgets keep. What the dial paints with is the person's palette
  * (Vakit Renkleri, owner 04.12.2026), over these (usePrayerPalette).
  *
- * Prayer colours from the product's own two colours (owner, 26.11.2026):
- * the logo's blues for the night and the sky, gold for the sun's path.
- * İmsak dawn blue, Güneş champagne gold, Öğle the logo's cyan, İkindi
- * amber, Akşam copper, Yatsı night navy. No violet, green or red. The same
- * six colours drive the widgets (PrayerRingBitmapRenderer, widget_cell_on_*).
+ * Okyanus (owner, 06.12.2026: "Tam daire de default olarak okyanus
+ * gelsin"), core DEFAULT_PRAYER_PALETTE: İmsak deep navy, Güneş ice blue,
+ * Öğle the logo's cyan, İkindi turquoise, Akşam sapphire, Yatsı night blue.
+ * No violet, green or red. The same six colours drive the widgets
+ * (PrayerRingBitmapRenderer, widget_cell_on_*). The first palette (gold for
+ * the sun's path) is the Klasik preset.
  */
 export const PRAYER_COLORS: Record<PrayerTime['key'], string> = {
-  imsak:'#4A86D1',
-  gunes:'#E6C478',
+  imsak:'#1F2F5C',
+  gunes:'#9CC9EE',
   ogle:'#22B4E8',
-  ikindi:'#D8933B',
-  aksam:'#C06A3E',
+  ikindi:'#1FA7A8',
+  aksam:'#3D6FD6',
   yatsi:'#2F4E96',
 };
 
@@ -205,11 +206,12 @@ function SectorIcon({sector,size,rotation,narrowest,badge}:{
  * (prayerDialBadge), with equal room above, between and below the lines.
  * Counter-rotation keeps both text lines upright as the dial turns.
  */
-function SectorStartClock({sector,size,rotation,narrowest,badge,preview=false}:{
+function SectorStartClock({sector,size,rotation,narrowest,badge,mode,preview=false}:{
   sector:PrayerArc;size:number;rotation:SharedValue<number>;narrowest:number;
-  badge:ResolvedDialBadge;preview?:boolean;
+  badge:ResolvedDialBadge;mode:DialMode;preview?:boolean;
 }){
-  const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest);
+  // Sade (owner, 06.12.2026): the same badge, outside the gold rim.
+  const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest,mode);
   const point=polar(layout.clockAngle,layout.clockRadius);
   const scale=size/DIAMETER;
   const width=layout.clockWidth*scale,height=layout.clockHeight*scale;
@@ -297,6 +299,12 @@ export function PrayerWheel({
     [item.key,resolveDialBadge(item.key,palette,inks,style)])) as Record<PrayerKey,ResolvedDialBadge>,
   [times,palette,inks,style]);
   const ringInk=useMemo(()=>kerahetRingColors(style.colors.kerahetRing),[style.colors.kerahetRing]);
+  // Sade's leaders: the border of one's own, else the card's colour, a
+  // shade deeper on the light theme so it holds on ivory.
+  const plainLeaders=useMemo(()=>Object.fromEntries(times.map(item=>[item.key,
+    style.plain[item.key]?.border??(colors.isDark?badges[item.key].card
+      :blendHex(badges[item.key].card,'#0A2236',.28))])) as Record<PrayerKey,string>,
+  [times,style.plain,badges,colors.isDark]);
   const ownMinaret=useMemo(()=>style.colors.minaret?minaretTone(style.colors.minaret):null,[style.colors.minaret]);
   // Placeholders must NEVER be parsed as real clock times or used to calculate phases.
   const sectors = useMemo(() => preview
@@ -400,6 +408,9 @@ export function PrayerWheel({
   const kerahetFace=DIAL_FONT_FACES[style.fonts.kerahet??'classic'];
   const countdownInk=style.colors.countdown??colors.emerald;
   const countdownFace=DIAL_FONT_FACES[style.fonts.countdown??'classic'];
+  // Sade (owner, 06.12.2026): no band, icons or hour marks; the badges
+  // stand outside the gold rim on short leaders.
+  const plain=style.mode==='plain';
   const kerahatArcs=(kerahatRing?ringWindows:[]).flatMap(window=>{
     const from=clockSecondsToVisualAngle(window.startSeconds,times,sectors);
     const to=clockSecondsToVisualAngle(window.endSeconds,times,sectors);
@@ -435,6 +446,7 @@ export function PrayerWheel({
               <Stop offset="100%" stopColor={blendHex(palette[item.key],colors.isDark?'#061A2C':'#061B1C',colors.isDark?.48:.26)}/>
             </LinearGradient>)}
           </Defs>
+          {plain?null:<>
           {warningTint?<Circle cx="180" cy="180" r="173"
             stroke={warningTint} strokeWidth={kerahatActive?9:6}
             strokeOpacity={kerahatActive?.42:.30} fill="none"/>:null}
@@ -475,9 +487,20 @@ export function PrayerWheel({
               strokeWidth={major?1.75:1.05}
               strokeOpacity={major?.95:.73}/>;
           })}
-          <Circle cx="180" cy="180" r="106" stroke={rim} strokeWidth="2.2"
-            strokeOpacity=".7" fill="url(#dialInner)"/>
-          {sectors.map(item => {
+          </>}
+          {/* Sade: each badge tied to the rim by a short leader in its card's
+              colour (or the border of one's own); the chosen prayer's a
+              little bolder, as its band is on the full dial. */}
+          {plain&&!preview?sectors.map((item,index)=>{
+            const p1=polar(item.from,DIAL_PLAIN.leaderFrom),p2=polar(item.from,DIAL_PLAIN_BADGE_RADIUS);
+            return <Line key={'leader-'+item.key} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}
+              stroke={plainLeaders[item.key]} strokeWidth={index===selectedIndex?2.6:1.7}
+              strokeLinecap="round" strokeOpacity={index===selectedIndex?1:.92}/>;
+          }):null}
+          <Circle cx="180" cy="180" r="106" stroke={plain?warningTint??rim:rim}
+            strokeWidth={plain&&warningTint?kerahatActive?3.4:2.6:2.2}
+            strokeOpacity={plain&&warningTint?1:.7} fill="url(#dialInner)"/>
+          {plain?null:sectors.map(item => {
             const p1=polar(item.from,108),p2=polar(item.from,169);
             return <Line key={'sep-'+item.key} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}
               stroke={colors.isDark?'#071E2D':'#FFF9EA'} strokeWidth="2.7" opacity=".87"/>;
@@ -491,7 +514,28 @@ export function PrayerWheel({
               on two concentric tracks. Outer = warning, inner = interval.
               Both rotate WITH the physical dial, never with elapsed progress.
               Active: deep burgundy; next 20min: warm amber; otherwise muted. */}
-          {kerahatArcs.map(window=><G key={'kerahat-'+window.kind+'-'+window.sectorKey}>
+          {/* Sade (owner, 06.12.2026: "kerahet çemberinin dışta kalan kısmı
+              nasıl olur"): with no band to ride, the outer track hugs the
+              gold rim from outside, slim like the inner marks inside it, so
+              the rim is held between the two marks of one window and reads
+              as a kerahet ring round the medallion. Same states, same
+              colours (core DIAL_PLAIN); drawn over the leaders' roots. */}
+          {plain?kerahatArcs.map(window=>{
+            const width=DIAL_PLAIN.kerahetWidth[window.state];
+            const d=arc(window.from,window.to,DIAL_PLAIN.kerahetRadius);
+            return <G key={'kerahat-'+window.kind+'-'+window.sectorKey}>
+              {window.state!=='inactive'?<Path d={d}
+                stroke={window.state==='active'?ringInk.glowActive:ringInk.glowApproaching}
+                strokeOpacity={window.state==='active'?.42:.3}
+                strokeWidth={DIAL_PLAIN.kerahetWidth.glow} fill="none" strokeLinecap="round"/>:null}
+              <Path d={d} stroke={KERAHET_CONTOUR} strokeOpacity=".6" fill="none" strokeLinecap="round"
+                strokeWidth={width+DIAL_PLAIN.kerahetWidth.contour}/>
+              <Path d={d} stroke={window.state==='active'?ringInk.active
+                  :window.state==='approaching'?ringInk.approaching:ringInk.inactive}
+                strokeOpacity={window.state==='inactive'?.9:1} fill="none" strokeLinecap="round"
+                strokeWidth={width}/>
+            </G>;
+          }):kerahatArcs.map(window=><G key={'kerahat-'+window.kind+'-'+window.sectorKey}>
             {/* A thin dark contour under the mark keeps the approaching
                 amber readable on the gold Güneş and İkindi bands. The inner
                 mark lives just inside the inner rim (see below). */}
@@ -517,10 +561,11 @@ export function PrayerWheel({
               strokeWidth="2.2" fill="none"/>:null}
           </G>)}
         </Svg>
-        {sectors.map(item=><SectorIcon key={'icon-'+item.key} narrowest={narrowest}
+        {plain?null:sectors.map(item=><SectorIcon key={'icon-'+item.key} narrowest={narrowest}
            sector={item} size={size} rotation={rotation} badge={badges[item.key]}/>)}
         {sectors.map(item=><SectorStartClock key={'clock-'+item.key} narrowest={narrowest}
-          sector={item} size={size} rotation={rotation} preview={preview} badge={badges[item.key]}/>)}
+          sector={item} size={size} rotation={rotation} preview={preview} badge={badges[item.key]}
+          mode={style.mode}/>)}
       </Animated.View>
     </View>
 

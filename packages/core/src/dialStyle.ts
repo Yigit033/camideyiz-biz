@@ -2,7 +2,9 @@ import type {PrayerKey} from './prayer.ts';
 import {
   PRAYER_COLOR_SWATCHES,isHexColor,type PrayerInks,type PrayerPalette,
 } from './prayerColors.ts';
-import {DIAL_BADGE_HALO,prayerBadgeInk,prayerDialBadgeHalo} from './prayerWheelPresentation.ts';
+import {
+  DIAL_BADGE_HALO,prayerBadgeInk,prayerDialBadgeHalo,type DialMode,
+} from './prayerWheelPresentation.ts';
 
 /**
  * The dial's own look (owner, 06.12.2026: "herkes kendine göre bir görsel
@@ -14,6 +16,11 @@ import {DIAL_BADGE_HALO,prayerBadgeInk,prayerDialBadgeHalo} from './prayerWheelP
  *   the kerahet lines, each a colour and a font; the minaret; the gold ring
  *   round it; the kerahet ring.
  * Only what differs from Otomatik is stored.
+ *
+ * Two dials (owner, 06.12.2026): the full dial ("Tam daire") and Sade, one
+ * tap apart on the home screen. Each has its own cards, so a Sade look
+ * never repaints the full dial; the centre (countdown, kerahet lines,
+ * minaret, rings) is the same medallion in both and is styled once.
  */
 const KEYS:readonly PrayerKey[]=['imsak','gunes','ogle','ikindi','aksam','yatsi'];
 
@@ -34,12 +41,31 @@ export const DIAL_FONTS:readonly {id:DialFont;name:string}[]=[
   {id:'condensed',name:'Dar'},{id:'light',name:'İnce'},
 ];
 
+type DialBadges=Partial<Record<PrayerKey,DialBadgeStyle>>;
 export type DialStyle={
-  badges:Partial<Record<PrayerKey,DialBadgeStyle>>;
+  /** The dial shown on the home screen. */
+  mode:DialMode;
+  /** The full dial's cards, and Sade's. */
+  badges:DialBadges;
+  plain:DialBadges;
   colors:Partial<Record<DialCenterPart,string>>;
   fonts:Partial<Record<DialTextPart,DialFont>>;
 };
-export const DEFAULT_DIAL_STYLE:DialStyle=Object.freeze({badges:{},colors:{},fonts:{}}) as DialStyle;
+export const DEFAULT_DIAL_STYLE:DialStyle=Object.freeze({mode:'full',badges:{},plain:{},colors:{},fonts:{}}) as DialStyle;
+/** The badge pieces each dial has: Sade has no band and no icons. */
+export const DIAL_MODE_BADGE_PARTS:Readonly<Record<DialMode,readonly DialBadgePart[]>>={
+  full:DIAL_BADGE_PARTS,plain:['card','text','outline','border'],
+};
+/** Sade's cards (owner, 06.12.2026: "Sade seçildiğinde default olarak
+ * okyanustaki güneş renginde olsun hepsi"): Okyanus's Güneş on all six. */
+export const PLAIN_DIAL_CARD='#9CC9EE';
+/** The cards of the dial being styled. */
+function cardsOf(style:DialStyle):DialBadges{
+  return style.mode==='plain'?style.plain:style.badges;
+}
+function withCards(style:DialStyle,cards:DialBadges):DialStyle{
+  return style.mode==='plain'?{...style,plain:cards}:{...style,badges:cards};
+}
 
 /** The colours offered for the dial's pieces: white and black first (the
  * outlines), then the prayer palette. */
@@ -68,18 +94,26 @@ function record(value:unknown):Record<string,unknown>|null{
 
 /** A stored style: anything unknown or malformed is dropped piece by piece,
  * never the whole style. */
-export function parseDialStyle(value:unknown):DialStyle{
-  const style:DialStyle={badges:{},colors:{},fonts:{}};
-  const o=record(value);
-  if(!o)return style;
-  const badges=record(o.badges);
+function parseCards(value:unknown,parts:readonly DialBadgePart[]):DialBadges{
+  const cards:DialBadges={};
+  const badges=record(value);
   for(const key of KEYS){
     const badge=record(badges?.[key]);
     if(!badge)continue;
     const kept:DialBadgeStyle={};
-    for(const part of DIAL_BADGE_PARTS)if(isHexColor(badge[part]))kept[part]=badge[part] as string;
-    if(Object.keys(kept).length)style.badges[key]=kept;
+    for(const part of parts)if(isHexColor(badge[part]))kept[part]=badge[part] as string;
+    if(Object.keys(kept).length)cards[key]=kept;
   }
+  return cards;
+}
+export function parseDialStyle(value:unknown):DialStyle{
+  const style:DialStyle={mode:'full',badges:{},plain:{},colors:{},fonts:{}};
+  const o=record(value);
+  if(!o)return style;
+  // A style saved before Sade existed reads as the full dial.
+  if(o.mode==='plain')style.mode='plain';
+  style.badges=parseCards(o.badges,DIAL_MODE_BADGE_PARTS.full);
+  style.plain=parseCards(o.plain,DIAL_MODE_BADGE_PARTS.plain);
   const colors=record(o.colors);
   for(const part of DIAL_CENTER_PARTS)if(isHexColor(colors?.[part]))style.colors[part]=colors![part] as string;
   const fonts=record(o.fonts);
@@ -90,14 +124,22 @@ export function parseDialStyle(value:unknown):DialStyle{
   return style;
 }
 
-/** One piece of one prayer's card: a colour, or null for Otomatik. */
+/** The full dial or Sade on the home screen. */
+export function setDialMode(style:DialStyle,mode:DialMode):DialStyle{
+  if(mode!=='full'&&mode!=='plain')throw new RangeError('Unknown dial');
+  return {...style,mode};
+}
+/** One piece of one prayer's card on the dial shown: a colour, or null for
+ * Otomatik. */
 export function setDialBadgeColor(style:DialStyle,key:PrayerKey,part:DialBadgePart,hex:string|null):DialStyle{
   if(hex!==null&&!isHexColor(hex))throw new RangeError('Invalid colour');
-  const badge={...style.badges[key]};
+  if(!DIAL_MODE_BADGE_PARTS[style.mode].includes(part))throw new RangeError('No such piece on this dial');
+  const cards=cardsOf(style);
+  const badge={...cards[key]};
   if(hex===null)delete badge[part];else badge[part]=hex;
-  const badges={...style.badges};
-  if(Object.keys(badge).length)badges[key]=badge;else delete badges[key];
-  return {...style,badges};
+  const next={...cards};
+  if(Object.keys(badge).length)next[key]=badge;else delete next[key];
+  return withCards(style,next);
 }
 /** One of the text looks that read on any card, on one prayer's card. */
 export function applyDialTextPreset(style:DialStyle,key:PrayerKey,presetId:string):DialStyle{
@@ -107,10 +149,10 @@ export function applyDialTextPreset(style:DialStyle,key:PrayerKey,presetId:strin
 }
 /** The card of one prayer on all six (its Otomatik pieces too). */
 export function copyDialBadgeToAll(style:DialStyle,key:PrayerKey):DialStyle{
-  const source=style.badges[key];
-  const badges:DialStyle['badges']={};
-  if(source)for(const other of KEYS)badges[other]={...source};
-  return {...style,badges};
+  const source=cardsOf(style)[key];
+  const cards:DialBadges={};
+  if(source)for(const other of KEYS)cards[other]={...source};
+  return withCards(style,cards);
 }
 export function setDialColor(style:DialStyle,part:DialCenterPart,hex:string|null):DialStyle{
   if(hex!==null&&!isHexColor(hex))throw new RangeError('Invalid colour');
@@ -126,12 +168,19 @@ export function setDialFont(style:DialStyle,part:DialTextPart,font:DialFont):Dia
 }
 /** One prayer's card back to Otomatik. */
 export function resetDialBadge(style:DialStyle,key:PrayerKey):DialStyle{
-  const badges={...style.badges};
-  delete badges[key];
-  return {...style,badges};
+  const cards={...cardsOf(style)};
+  delete cards[key];
+  return withCards(style,cards);
 }
+/** Every piece on Otomatik, on both dials (which dial is shown is not a
+ * look of one's own). */
 export function isDefaultDialStyle(style:DialStyle):boolean{
-  return !Object.keys(style.badges).length&&!Object.keys(style.colors).length&&!Object.keys(style.fonts).length;
+  return !Object.keys(style.badges).length&&!Object.keys(style.plain).length&&
+    !Object.keys(style.colors).length&&!Object.keys(style.fonts).length;
+}
+/** Everything back to Otomatik, on the dial the person has chosen. */
+export function resetDialStyle(style:DialStyle):DialStyle{
+  return {...DEFAULT_DIAL_STYLE,mode:style.mode};
 }
 
 export type ResolvedDialBadge={
@@ -143,16 +192,18 @@ export type ResolvedDialBadge={
   icon:string;
 };
 /**
- * What one prayer's card is painted with. Otomatik keeps the app's rule:
- * the card in the prayer's colour, the text in the ink chosen for it (Kart
- * yazısı), the thin halo, the one dark border, the icon in the badge ink.
- * A card colour of one's own brings its own readable ink while the text is
- * Otomatik.
+ * What one prayer's card is painted with, on the dial shown. Otomatik keeps
+ * the app's rule: the card in the prayer's colour, the text in the ink
+ * chosen for it (Kart yazısı), the thin halo, the one dark border, the icon
+ * in the badge ink. Sade's cards are all PLAIN_DIAL_CARD with the ink that
+ * reads on it. A card colour of one's own brings its own readable ink while
+ * the text is Otomatik.
  */
 export function resolveDialBadge(key:PrayerKey,palette:PrayerPalette,inks:PrayerInks,style:DialStyle):ResolvedDialBadge{
-  const chosen=style.badges[key]??{};
-  const card=chosen.card??palette[key];
-  const text=chosen.text??(chosen.card?prayerBadgeInk(chosen.card):inks[key].badge);
+  const chosen=cardsOf(style)[key]??{};
+  const plain=style.mode==='plain';
+  const card=chosen.card??(plain?PLAIN_DIAL_CARD:palette[key]);
+  const text=chosen.text??(chosen.card||plain?prayerBadgeInk(card):inks[key].badge);
   return {
     card,text,
     outline:chosen.outline??prayerDialBadgeHalo(text),
@@ -209,15 +260,17 @@ export function minaretTone(hex:string):MinaretTone{
 
 /**
  * The cards on the dial widgets (owner, 06.12.2026: the widgets keep the
- * home dial's look): per prayer, in prayer order, the card, its text and
- * the icon as painted, and a border or an outline of one's own ("" for the
- * app's own). Absent while every card is Otomatik, so the widgets keep
- * their palette as before.
+ * home dial's look): the full dial's cards. Per prayer, in prayer order:
+ * the card, its text and the icon as painted, and a border or an outline
+ * of one's own ("" for the app's own). Absent while every full-dial card is
+ * Otomatik, so the widgets keep their palette as before.
  */
 export type WidgetDialBadges={cards:string[];texts:string[];icons:string[];borders:string[];outlines:string[]};
 export function widgetDialBadges(palette:PrayerPalette,inks:PrayerInks,style:DialStyle):WidgetDialBadges|undefined{
   if(!Object.keys(style.badges).length)return undefined;
-  const badges=KEYS.map(key=>resolveDialBadge(key,palette,inks,style));
+  // The widgets draw the full dial, whichever the home screen shows.
+  const full:DialStyle={...style,mode:'full'};
+  const badges=KEYS.map(key=>resolveDialBadge(key,palette,inks,full));
   return {
     cards:badges.map(badge=>badge.card),
     texts:badges.map(badge=>badge.text),

@@ -41,8 +41,8 @@ final class WidgetPalette{
    * Kept here, not in the scheduler: the scheduler reads DEFAULT, so DEFAULT
    * must never read the scheduler (a static initialisation cycle hands out
    * nulls; 05.12.2026 the app closed on launch). */
-  static final String[] PRAYER_ACCENT_DARK={"#89B0E1","#EFD9A7","#6FCEF0","#E6B980","#D69E82","#788CBB"};
-  static final String[] PRAYER_ACCENT_LIGHT={"#38649D","#AC935A","#1A87AE","#A26E2C","#90502E","#233A70"};
+  static final String[] PRAYER_ACCENT_DARK={"#6D7895","#BFDCF4","#6FCEF0","#6DC6C6","#81A1E4","#788CBB"};
+  static final String[] PRAYER_ACCENT_LIGHT={"#172345","#7597B3","#1A87AE","#177D7E","#2E53A1","#233A70"};
 
   /** The app's own six, from the constants the widgets have always drawn with. */
   static final WidgetPalette DEFAULT=new WidgetPalette(

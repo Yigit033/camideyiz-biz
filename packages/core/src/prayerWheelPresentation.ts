@@ -64,6 +64,11 @@ export function prayerDialBadge(narrowestSectorDegrees:number){
   // Never smaller than before 06.12.2026 (29 at most, by the chord alone).
   const height=Math.max(22,Math.min(29,(chord-1)/1.408),
     Math.min(DIAL_BADGE_MAX_HEIGHT,(chord-1)/1.408,iconRoom/DIAL_BADGE_REACH));
+  return dialBadgeOfHeight(radius,height);
+}
+/** A badge of this height on this radius: its width, corner, fonts and the
+ * two baselines with three equal spaces. */
+function dialBadgeOfHeight(radius:number,height:number){
   const width=height*1.32;
   const timeFont=height*.358,nameFont=timeFont*.87;
   // Owner (04.12.2026): three equal spaces, above the top line, between
@@ -138,9 +143,48 @@ export function prayerSectorIconRadius(sectorDegrees:number,narrowestSectorDegre
   return Math.min(DIAL_ICON.outermost,Math.max(DIAL_ICON.radius,needed));
 }
 
+/**
+ * Sade (owner, 06.12.2026: "Hafta sonu kampında sade sevdiğini söyleyenler
+ * oldu"): the dial without its coloured band, icons and hour marks. The
+ * medallion and its gold rim stay; the six badges stand outside the rim on
+ * their dividers, each tied to the rim by a short leader line.
+ *
+ * The kerahet ring's outer track (on the band's outer edge in the full
+ * dial) has no band to ride in Sade: it hugs the gold rim from outside,
+ * a slim track at `kerahetRadius`, mirroring the inner marks just inside
+ * the rim. The rim is then held between the two marks of the same window:
+ * it reads as one kerahet ring round the medallion. The leaders grow out
+ * of the rim; a kerahet mark lies over their roots, never under a badge.
+ */
+export type DialMode='full'|'plain';
+export const DIAL_PLAIN={
+  /** The outer kerahet track's centre: the rim (106, 2.2 wide) plus air. */
+  kerahetRadius:112.5,
+  /** Its widths (active, approaching, otherwise), as the inner marks', a
+   * dark contour of `contour` round each and the active glow. */
+  kerahetWidth:{active:5,approaching:4.2,inactive:3.2,contour:2,glow:9},
+  /** Leaders start on the rim's outer edge (DIAL_INNER_RIM). */
+  leaderFrom:107.1,
+  /** Badges stay this far inside the dial's square (radius 180). */
+  edge:178,
+  /** The tallest Sade badge: no icon to clear, so a little larger. */
+  maxHeight:33,
+} as const;
+/** Sade badges' centre: the tallest badge's farthest reach meets `edge`. */
+export const DIAL_PLAIN_BADGE_RADIUS=DIAL_PLAIN.edge-DIAL_PLAIN.maxHeight*DIAL_BADGE_REACH;
+/** One badge size for the Sade dial, by the same rule as the full dial's:
+ * any two neighbours clear each other at any rotation. */
+export function prayerPlainDialBadge(narrowestSectorDegrees:number){
+  if(!Number.isFinite(narrowestSectorDegrees)||narrowestSectorDegrees<=0)
+    throw new RangeError('Invalid narrowest dial sector');
+  const radius=DIAL_PLAIN_BADGE_RADIUS;
+  const chord=2*radius*Math.sin(Math.min(narrowestSectorDegrees,120)/2*Math.PI/180);
+  return dialBadgeOfHeight(radius,Math.max(22,Math.min(DIAL_PLAIN.maxHeight,(chord-1)/1.408)));
+}
+
 export function prayerSectorVisualLayout(from:number,to:number,
-  narrowestSectorDegrees:number=to-from){
-  const badge=prayerDialBadge(narrowestSectorDegrees);
+  narrowestSectorDegrees:number=to-from,mode:DialMode='full'){
+  const badge=mode==='plain'?prayerPlainDialBadge(narrowestSectorDegrees):prayerDialBadge(narrowestSectorDegrees);
   return {
     labelAngle:prayerSectorLabelAngle(from,to),
     labelRadius:prayerSectorIconRadius(to-from,narrowestSectorDegrees),

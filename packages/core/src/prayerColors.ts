@@ -13,8 +13,18 @@ export type PrayerPalette=Readonly<Record<PrayerKey,string>>;
 export type PrayerColorChoice=Partial<Record<PrayerKey,string>>;
 const KEYS:readonly PrayerKey[]=['imsak','gunes','ogle','ikindi','aksam','yatsi'];
 
-/** The app's own six colours (the widgets keep these). */
+/**
+ * The app's own six colours, the ones every person starts with and the
+ * widgets keep: Okyanus (owner, 06.12.2026: "Tam daire de default olarak
+ * okyanus gelsin"). İmsak deep navy, Güneş ice blue, Öğle the logo's cyan,
+ * İkindi turquoise, Akşam sapphire, Yatsı night blue.
+ */
 export const DEFAULT_PRAYER_PALETTE:PrayerPalette={
+  imsak:'#1F2F5C',gunes:'#9CC9EE',ogle:'#22B4E8',ikindi:'#1FA7A8',aksam:'#3D6FD6',yatsi:'#2F4E96',
+};
+/** The app's first colours (26.11.2026 to 06.12.2026), now the Klasik
+ * palette: the logo's blues for the night and the sky, gold for the sun. */
+export const KLASIK_PRAYER_PALETTE:PrayerPalette={
   imsak:'#4A86D1',gunes:'#E6C478',ogle:'#22B4E8',ikindi:'#D8933B',aksam:'#C06A3E',yatsi:'#2F4E96',
 };
 
@@ -37,13 +47,12 @@ export const PRAYER_COLOR_SWATCHES:readonly {hex:string;name:string}[]=[
   {hex:'#C9AE85',name:'Kum'},{hex:'#A8B5C2',name:'Gümüş'},{hex:'#3E4A56',name:'Antrasit'},
 ];
 
-/** Ready palettes for all six at once. */
+/** Ready palettes for all six at once; the app's own (Okyanus) first. */
 export const PRAYER_PALETTE_PRESETS:readonly {id:string;name:string;colors:PrayerPalette}[]=[
-  {id:'klasik',name:'Klasik',colors:DEFAULT_PRAYER_PALETTE},
+  {id:'okyanus',name:'Okyanus',colors:DEFAULT_PRAYER_PALETTE},
+  {id:'klasik',name:'Klasik',colors:KLASIK_PRAYER_PALETTE},
   {id:'altin-saat',name:'Altın Saat',colors:{
     imsak:'#5B3F8C',gunes:'#E0A83B',ogle:'#E6C478',ikindi:'#E07B39',aksam:'#B8434E',yatsi:'#1F2F5C'}},
-  {id:'okyanus',name:'Okyanus',colors:{
-    imsak:'#1F2F5C',gunes:'#9CC9EE',ogle:'#22B4E8',ikindi:'#1FA7A8',aksam:'#3D6FD6',yatsi:'#2F4E96'}},
   {id:'zumrut',name:'Zümrüt',colors:{
     imsak:'#2F7D5B',gunes:'#E6C478',ogle:'#8DBF5A',ikindi:'#1E9E77',aksam:'#C9AE85',yatsi:'#1F2F5C'}},
   {id:'pastel',name:'Pastel',colors:{
@@ -79,12 +88,16 @@ export function choosePrayerColor(choice:PrayerColorChoice,key:PrayerKey,hex:str
 
 /**
  * The badge text on a prayer colour. The app's own colours keep the owner's
- * rule (03.12.2026: a dark ink on all six, Yatsı's too). A chosen colour
- * takes whichever ink of its own family reads best, so a dark colour
- * someone picks gets a light ink instead of black on navy.
+ * rule (03.12.2026: a dark ink on all six, Yatsı's night blue too) wherever
+ * the dark ink still reads; Okyanus's İmsak is too deep for it and takes a
+ * pale ink of its own family. A chosen colour takes whichever ink of its
+ * own family reads best, so a dark colour someone picks gets a light ink
+ * instead of black on navy.
  */
 export function prayerDialBadgeInkFor(key:PrayerKey,hex:string):string{
-  return hex===DEFAULT_PRAYER_PALETTE[key]?prayerDialBadgeInk(hex):prayerBadgeInk(hex);
+  if(hex!==DEFAULT_PRAYER_PALETTE[key])return prayerBadgeInk(hex);
+  const dark=prayerDialBadgeInk(hex);
+  return contrastRatio(dark,hex)>=PRAYER_INK_MIN_CONTRAST||hex===KLASIK_PRAYER_PALETTE[key]?dark:prayerBadgeInk(hex);
 }
 
 // ------------------------------------------------- a colour of one's own

@@ -45,7 +45,7 @@ assert.match(header,/return <View style=\{\{gap:compact\?6:7,paddingTop:compact\
 // corner: the location on the left half; today's weather and the local
 // clock on the right half. Theme and alerts live in the "Diğer" tab.
 assert.match(header,/const tile=\{height:small\?54:58,borderRadius:16,borderWidth:1\} as const;/);
-assert.equal((header.match(/\.\.\.tile,/g)??[]).length,2,'location and clock tiles share one size');
+assert.equal((header.match(/\.\.\.tile,/g)??[]).length,3,'location, clock and dial switch tiles share one size');
 assert.match(header,/<HomeWeatherTile place=\{place\} width=\{weatherWidth\} height=\{tile\.height\}\n\s*radius=\{tile\.borderRadius\}/);
 assert.ok(header.indexOf('<HomeWeatherTile')<header.indexOf("accessibilityLabel={'Yerel saat '"),'weather before the clock');
 assert.doesNotMatch(header,/setMode|Koyu temaya geç|name="bell"|router\.push\('\/companion'\)/,'no theme or alerts button in the header');
@@ -57,12 +57,33 @@ assert.doesNotMatch(header,/setMode|Koyu temaya geç|name="bell"|router\.push\('
 assert.doesNotMatch(header,/minHeight:6\d|actionSize|height:actionSize/,'no tile sizes itself');
 // Owner (29.11.2026): the gap after the location sits on the screen's middle
 // line, all gaps are equal and both outer margins match: the location is
-// exactly half the measured row minus half a gap; weather and clock share
-// the other half, the weather a little wider.
+// exactly half the measured row minus half a gap; weather, clock and the
+// dial switch (owner, 06.12.2026) share the other half, the weather a
+// little wider than the clock.
 assert.match(header,/const half=\(row-gap\)\/2;/);
 assert.match(header,/\.\.\.tile,width:half,minWidth:0,/);
 assert.match(header,/const HEADER_CLOCK_SHARE=\.43;/);
-assert.match(header,/const timeWidth=Math\.max\(HEADER_MIN_CLOCK,Math\.round\(\(half-gap\)\*HEADER_CLOCK_SHARE\)\);\n\s*const weatherWidth=half-gap-timeWidth;/);
+assert.match(header,/const rest=half-2\*gap-switchWidth;\n\s*const timeWidth=Math\.max\(HEADER_MIN_CLOCK,Math\.round\(rest\*HEADER_CLOCK_SHARE\)\);\n\s*const weatherWidth=rest-timeWidth;/);
+// Owner (06.12.2026: "Şuraya bastığında dolu daire bir daha bastığında
+// sade hali"): the switch is the row's last tile, right of the clock; one
+// tap goes from one dial to the other, with a tick under the finger.
+{
+  const sw=header.slice(header.indexOf('<Pressable accessibilityRole="switch"'));
+  assert.ok(header.indexOf("accessibilityLabel={'Yerel saat '")<header.indexOf('accessibilityRole="switch"'),'switch right of the clock');
+  assert.match(sw,/accessibilityState=\{\{checked:plain\}\}/);
+  assert.match(sw,/Haptics\.selectionAsync\(\)\.catch\(\(\)=>undefined\);\n\s*dial\.toggle\(\);/);
+  assert.match(sw,/\.\.\.tile,width:switchWidth,/);
+  assert.match(header,/const HEADER_DIAL_SWITCH=\{width:30,small:26\} as const;/);
+  // Even on the narrowest phone the weather keeps room for its two halves
+  // ("-12°" shrinks to fit its half, HomeWeatherTile).
+  for(const [screen,small] of [[320,true],[360,false],[412,false]]){
+    const gap=small?5:7,row=screen-22,half=(row-gap)/2,rest=half-2*gap-(small?26:30);
+    const time=Math.max(64,Math.round(rest*.43));
+    assert.ok(rest-time>=(screen<340?46:56),screen+'dp: weather '+(rest-time).toFixed(1));
+  }
+  const store=read('apps/mobile/src/features/prayer/dialStyleStore.ts');
+  assert.match(store,/toggle\(\)\{set\(setDialMode\(state,state\.mode==='plain'\?'full':'plain'\)\);\}/);
+}
 assert.match(header,/<View style=\{\{flexDirection:'row',alignItems:'center',gap\}\}/);
 // Place texts in grey; both dates in the widgets' gold, bold.
 assert.match(header,/color:placeInk\}\} numberOfLines=\{1\}/);
@@ -414,8 +435,8 @@ assert.match(read('apps/mobile/src/app/calendar30.tsx'),/color=\{prayerInks\[t\.
   assert.match(screen,/\(\['auto','dark','light'\] as const\)\.map\(mode=>/);
   assert.match(screen,/const readable=mode==='auto'\|\|inkOptions\[mode\]\.readable;/);
   assert.match(screen,/accessibilityRole="radio" disabled=\{!readable\}/,'what would not read cannot be chosen');
-  assert.match(screen,/onPress=\{\(\)=>\{tick\(\);resetPrayer\(selected\);dial\.resetBadge\(selected\);\}\}/,
-    'Varsayılan resets colour, text and card');
+  assert.match(screen,/onPress=\{\(\)=>\{tick\(\);if\(!plain\)resetPrayer\(selected\);dial\.resetBadge\(selected\);\}\}/,
+    'Varsayılan resets colour, text and card (Sade: its card alone, the bands are the full dial\'s)');
   const store=read('apps/mobile/src/features/prayer/prayerPaletteStore.ts');
   assert.match(store,/JSON\.stringify\(\{\.\.\.state\.choice,inks:state\.inkChoice\}\)/,'saved colours keep reading as before');
 }
@@ -682,6 +703,39 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
   assert.doesNotMatch(screen,/MET Norway|met\.no|CC BY/);
   assert.match(more,/Hava durumu verileri MET Norway'den alınır \(CC BY 4\.0\) ve uygulamada düzenlenerek gösterilir\./);
   assert.match(more,/Linking\.openURL\(METNO_LICENSE_URL\)/);
+}
+
+// Sade (owner, 06.12.2026: "Hafta sonu kampında sade sevdiğini söyleyenler
+// oldu"): no band, icons or hour marks; the badges outside the gold rim on
+// leaders; the kerahet ring's outer track hugging the rim (core DIAL_PLAIN);
+// Okyanus's Güneş on all six cards by default; Vakit Renkleri styles the
+// dial the home screen shows, Sade without band and icon pieces.
+{
+  assert.match(wheel,/const plain=style\.mode==='plain';/);
+  assert.match(wheel,/\{plain\?null:<>\n\s*\{warningTint\?<Circle cx="180" cy="180" r="173"/,'the full dial\'s band and outer rings only on the full dial');
+  assert.match(wheel,/\{plain\?null:sectors\.map\(item=><SectorIcon /,'no icons on Sade');
+  assert.match(wheel,/const p1=polar\(item\.from,DIAL_PLAIN\.leaderFrom\),p2=polar\(item\.from,DIAL_PLAIN_BADGE_RADIUS\);/,'leaders from the rim to the badge, on its divider');
+  assert.match(wheel,/style\.plain\[item\.key\]\?\.border\?\?/,'a border of one\'s own colours the leader');
+  assert.match(wheel,/const d=arc\(window\.from,window\.to,DIAL_PLAIN\.kerahetRadius\);/,'Sade\'s kerahet track hugs the rim');
+  assert.match(wheel,/const layout=prayerSectorVisualLayout\(sector\.from,sector\.to,narrowest,mode\);/);
+  assert.match(wheel,/mode=\{style\.mode\}\/>/);
+  // Leaders are drawn before the rim, the kerahet marks after it: a mark
+  // lies over the leaders' roots.
+  const leaders=wheel.indexOf("key={'leader-'"),rim=wheel.indexOf('<Circle cx="180" cy="180" r="106"'),marks=wheel.indexOf('DIAL_PLAIN.kerahetRadius');
+  assert.ok(leaders>0&&leaders<rim&&rim<marks,'leaders, rim, kerahet marks');
+  const screen=read('apps/mobile/src/app/prayer-colors.tsx');
+  assert.match(screen,/const DIAL_MODES:readonly \{mode:DialMode;label:string\}\[\]=\[\{mode:'full',label:'Tam daire'\},\{mode:'plain',label:'Sade'\}\];/);
+  assert.match(screen,/onPress=\{\(\)=>\{if\(!active\)\{tick\(\);dial\.setMode\(item\.mode\);\}\}\}/,'the preview switch is the home dial\'s own');
+  assert.match(screen,/const targets=plain\?BADGE_TARGETS\.filter\(item=>item\.key!=='band'&&/,'Sade: no band piece');
+  assert.match(screen,/const cards=plain\?dial\.style\.plain:dial\.style\.badges;/);
+  assert.doesNotMatch(screen,/dial\.style\.badges\[selected\]/,'every card piece reads the dial being styled');
+  assert.match(screen,/\{!plain&&cards\[selected\]\?\.card===undefined\?<View style=\{styles\.inks\}/,'Koyu / Açık follow the band: full dial only');
+  const store=read('apps/mobile/src/features/prayer/dialStyleStore.ts');
+  assert.match(store,/reset\(\)\{set\(resetDialStyle\(state\)\);\}/,'Sıfırla keeps the dial the person chose');
+  const style=await import('../packages/core/src/dialStyle.ts');
+  const colors=await import('../packages/core/src/prayerColors.ts');
+  assert.equal(style.PLAIN_DIAL_CARD,colors.PRAYER_PALETTE_PRESETS.find(preset=>preset.id==='okyanus').colors.gunes);
+  assert.equal(colors.PRAYER_PALETTE_PRESETS[0].id,'okyanus','Okyanus is the full dial\'s own');
 }
 
 console.log('Home visual QA: the owner logo kept small, dial fitted above the fold, the dates in their centred row above it (arched only in the dial widgets), the minaret (the logo in kerahet) one breath under the gold dots, the countdown fixed on the centre line with one or two kerahet lines under it on every dial size, uncropped aligned gallery, removed redundant rows, strong kerahet cues and reminders titles that fit beside their switches OK');

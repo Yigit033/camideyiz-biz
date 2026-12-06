@@ -43,7 +43,7 @@ export const HomeWeatherTile=memo(function HomeWeatherTile({
       paddingHorizontal:small?2:4,opacity:pressed?.82:1,
     })}>
     <View style={{flex:1,minWidth:0,alignItems:'center',justifyContent:'center'}}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.7} style={{
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.58} style={{
         fontVariant:['tabular-nums'],fontSize:small?20:23,lineHeight:small?26:29,
         fontWeight:'600',letterSpacing:-.2,textAlign:'center',
         color:view?(dark?'#F2F7FB':'#152821'):(dark?'#7F9AB0':'#9AA9A2'),

@@ -1,18 +1,25 @@
 import {memo,useMemo,useState} from 'react';
 import {Alert,Linking,Pressable,Text,View,useWindowDimensions} from 'react-native';
 import {Feather} from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import {CamideyizBrandLogo} from '@/components/CamideyizBrandLogo';
 import {HomeWeatherTile} from '@/features/weather/HomeWeatherTile';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import type {PrayerPlaceSelection} from './prayerApi';
 import type {PrayerPlaceMode} from './usePrayerSource';
 import type {DevicePlaceStatus} from './useDevicePrayerLocation';
+import {useDialMode} from './dialStyleStore';
+import {DialModeGlyph} from './DialModeGlyph';
 
 /** The local clock tile never gets narrower than "YEREL SAAT" needs. */
 const HEADER_MIN_CLOCK=64;
 /** Owner (04.12.2026, his sketch): the right half holds the weather and
  * the clock, the weather a little wider. */
 const HEADER_CLOCK_SHARE=.43;
+/** Owner (06.12.2026): the dial switch at the row's right end, one tap
+ * between the full dial and Sade. */
+const HEADER_DIAL_SWITCH={width:30,small:26} as const;
+
 /** One HH:MM formatter per zone; building one each minute costs a JS frame on Hermes. */
 const clockFormats=new Map<string,Intl.DateTimeFormat>();
 function clockFormat(zone:string):Intl.DateTimeFormat{
@@ -46,6 +53,7 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
   timezone?:string;
 }){
   const {colors}=useAppTheme();
+  const dial=useDialMode();
   const {width:screenWidth}=useWindowDimensions();
   const small=screenWidth<355;
   const dark=colors.isDark;
@@ -86,14 +94,18 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
   // Owner (29.11.2026): the gap after the location is centred on the
   // screen's middle line, every gap in the row is the same, and the row's
   // two outer margins are equal (the screen's content padding). So the
-  // location takes exactly half the row minus half a gap; the weather and
-  // the clock share the other half.
+  // location takes exactly half the row minus half a gap; the weather, the
+  // clock and the dial switch (owner, 06.12.2026) share the other half.
   const gap=small?5:7;
   const [rowWidth,setRowWidth]=useState(0);
   const row=rowWidth>0?rowWidth:screenWidth-22;
   const half=(row-gap)/2;
-  const timeWidth=Math.max(HEADER_MIN_CLOCK,Math.round((half-gap)*HEADER_CLOCK_SHARE));
-  const weatherWidth=half-gap-timeWidth;
+  const switchWidth=small?HEADER_DIAL_SWITCH.small:HEADER_DIAL_SWITCH.width;
+  const rest=half-2*gap-switchWidth;
+  const timeWidth=Math.max(HEADER_MIN_CLOCK,Math.round(rest*HEADER_CLOCK_SHARE));
+  const weatherWidth=rest-timeWidth;
+  const plain=dial.mode==='plain';
+  const switchOn=dark?'#ECD19B':'#88652C',switchOff=dark?'rgba(219,203,165,.5)':'rgba(136,101,44,.45)';
   // Location texts in grey (owner): the place reads quietly beside the clock.
   const placeInk=dark?'#C3D0DA':'#55635D';
   return <View style={{gap:compact?6:7,paddingTop:compact?0:2,marginBottom:2}}>
@@ -211,6 +223,31 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
           color:dark?'#FFF0CC':'#64461F',
         }}>{localClock}</Text>
       </View>
+
+      {/* Tam daire / Sade: both little dials stacked, the one shown lit;
+          a tap anywhere on the tile switches. */}
+      <Pressable accessibilityRole="switch" accessibilityLabel="Sade daire"
+        accessibilityState={{checked:plain}}
+        onPress={()=>{
+          Haptics.selectionAsync().catch(()=>undefined);
+          dial.toggle();
+        }}
+        hitSlop={{top:6,bottom:6,right:6}}
+        style={({pressed})=>({
+          ...tile,width:switchWidth,
+          borderColor:dark?'rgba(212,185,126,.46)':'#D6B97E',
+          backgroundColor:dark?'rgba(16,48,71,.94)':'#FBF2DE',
+          alignItems:'center',justifyContent:'center',gap:2,
+          opacity:pressed?.78:1,
+        })}>
+        {([false,true] as const).map(mode=><View key={String(mode)} style={{
+          width:switchWidth-6,height:(tile.height-10)/2,borderRadius:9,
+          alignItems:'center',justifyContent:'center',
+          backgroundColor:mode===plain?(dark?'rgba(236,209,155,.16)':'rgba(136,101,44,.12)'):'transparent',
+        }}>
+          <DialModeGlyph plain={mode} color={mode===plain?switchOn:switchOff}/>
+        </View>)}
+      </Pressable>
     </View>
   </View>;
 });

@@ -35,9 +35,9 @@ import java.util.TimeZone;
  */
 public final class PrayerRingBitmapRenderer {
   // The home dial's PRAYER_COLORS: İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı
-  // (the logo's blues for night and sky, gold for the sun's path).
+  // (core DEFAULT_PRAYER_PALETTE, Okyanus since 06.12.2026).
   static final int[] COLORS={
-      0xFF4A86D1,0xFFE6C478,0xFF22B4E8,0xFFD8933B,0xFFC06A3E,0xFF2F4E96
+      0xFF1F2F5C,0xFF9CC9EE,0xFF22B4E8,0xFF1FA7A8,0xFF3D6FD6,0xFF2F4E96
   };
   // Every turn is a new bitmap; the cache only shares one pass between the
   // mini and square rings (same SMALL size), so it holds a few bitmaps.
@@ -301,11 +301,12 @@ public final class PrayerRingBitmapRenderer {
   /** core prayerBadgeInk for each of the app's own colours (the icons);
    * a chosen palette brings its own (WidgetPalette). */
   static final int[] BADGE_INK={
-      0xFF081A26,0xFF343C36,0xFF0D394D,0xFF32322A,0xFF081A26,0xFFD5DCEA
+      0xFFD2D5DE,0xFF263D4E,0xFF0D394D,0xFF0C313B,0xFFFFFFFF,0xFFD5DCEA
   };
-  /** core prayerDialBadgeInk (the badges' text): dark on all six, Yatsı too. */
+  /** core prayerDialBadgeInkFor (the badges' text): dark wherever it reads,
+   * Yatsı too; a pale ink on İmsak's deep navy. */
   static final int[] BADGE_TEXT_INK={
-      0xFF081A26,0xFF343C36,0xFF0D394D,0xFF32322A,0xFF081A26,0xFF081A26
+      0xFFD2D5DE,0xFF263D4E,0xFF0D394D,0xFF0C313B,0xFF081A26,0xFF081A26
   };
   private static final int[] ICONS={R.drawable.widget_ic_imsak,R.drawable.widget_ic_gunes,
       R.drawable.widget_ic_ogle,R.drawable.widget_ic_ikindi,R.drawable.widget_ic_aksam,

@@ -254,8 +254,12 @@ const ring=read(p+'PrayerRingBitmapRenderer.java');
   assert.deepEqual(hexes('BADGE_INK'),hexes('COLORS').map(dial.prayerBadgeInk),'dial icons and filled cells share the badge inks');
   assert.doesNotMatch(scheduler,/PRAYER_FILL_INK/,'one ink table, not two');
   assert.match(scheduler,/int onInk=tints\.inks\[i\];/);
-  assert.deepEqual(hexes('BADGE_TEXT_INK'),hexes('COLORS').map(dial.prayerDialBadgeInk),
-    'badge text is core prayerDialBadgeInk: dark on all six');
+  const colorsCore=await import('../packages/core/src/prayerColors.ts');
+  const prayerKeys=['imsak','gunes','ogle','ikindi','aksam','yatsi'];
+  assert.deepEqual(hexes('COLORS'),prayerKeys.map(key=>colorsCore.DEFAULT_PRAYER_PALETTE[key]),
+    'the ring’s own colours are core DEFAULT_PRAYER_PALETTE (Okyanus)');
+  assert.deepEqual(hexes('BADGE_TEXT_INK'),hexes('COLORS').map((hex,i)=>colorsCore.prayerDialBadgeInkFor(prayerKeys[i],hex)),
+    'badge text is core prayerDialBadgeInkFor: dark wherever it reads');
   assert.match(ring,/fill\.setStrokeWidth\(\(border!=0\?BADGE_BORDER_CHOSEN:BADGE_BORDER\)\*u\);\n\s*fill\.setColor\(border!=0\?border:0x8F081A26\);/,
     'one dark outline on every badge, unless the person chose a border');
   assert.doesNotMatch(ring,/i==next\?0xFFFFFFFF/,'no white frame on the next prayer');
@@ -267,7 +271,8 @@ const [R,B,M]=[geo('RADIUS'),geo('BAND'),geo('MARKER')];
 assert.ok(R+B/2+.010+.024<.5,'hour ticks leave the bitmap');
 assert.ok(R+B/2+.006+M<.5,'now pointer leaves the bitmap');
 assert.ok(R-B/2-.010>=.36,'centre text needs the gold inner rim at ≥ .36 of the side');
-assert.match(ring,/0xFF4A86D1,0xFFE6C478,0xFF22B4E8,0xFFD8933B,0xFFC06A3E,0xFF2F4E96/);
+// Owner (06.12.2026): Okyanus is the app's own palette.
+assert.match(ring,/0xFF1F2F5C,0xFF9CC9EE,0xFF22B4E8,0xFF1FA7A8,0xFF3D6FD6,0xFF2F4E96/);
 // One palette everywhere (owner, 26.11.2026): the app's PRAYER_COLORS, the
 // ring bitmap and the highlighted widget cells are the same six colours.
 {

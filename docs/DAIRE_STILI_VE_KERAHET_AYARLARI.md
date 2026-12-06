@@ -120,6 +120,74 @@ Halka ve geri sayım birbirinden bağımsızdır: yalnızca halka, yalnızca ger
 
 **Widget'lar:** Halka kapalıyken daire widget'ı da kerahet işaretlerini çizmez. Geri sayım satırı kendi ayarlarına göre çalışmaya devam eder.
 
+## 8. Tam daire ve Sade (06.12.2026, ikinci revize)
+
+Sahibin notu: "Hafta sonu kampında sade sevdiğini söyleyenler oldu. Şuraya bastığında dolu daire bir daha bastığında sade hali gelse olur mu? Sade seçildiğinde default olarak okyanustaki güneş renginde olsun hepsi. Tam daire de default olarak okyanus gelsin." Ek olarak: "Sade halinde de ayarlar aynı şekilde yapılabilmeli. Sade halinde kerahet çemberinin dışta kalan kısmı nasıl olur bakmak lazım."
+
+### Anahtar
+
+Ana sayfadaki satırın en sağında, Yerel Saat'in yanında küçük bir kutu var. İçinde iki minik daire üst üste durur: dolu daire ve Sade. Gösterilen daire altın renkle yanar.
+
+- Kutuya her dokunuş bir daireden ötekine geçer ve hafif bir titreşim verir.
+- Seçim daire stiliyle birlikte saklanır (`mode`), uygulama yeniden açılınca aynı daire gelir.
+- İlk açılışta Tam daire gelir.
+- Satır kuralı korunur: konum kutusu satırın tam yarısıdır. Hava, saat ve anahtar öbür yarıyı paylaşır.
+- 360 dp'lik bir telefonda hava kutusu 57 dp genişlikte kalır. Derece gerekirse küçülerek yarısına sığar ("-12°" dahil).
+
+### Sade daire
+
+- **Gidenler:** Renkli bant, vakit ikonları, saat çizgileri ve dış halkalar.
+- **Kalanlar:** Ortadaki madalyon (minare, kalan süre, kerahet yazısı, ilçe) ve altın halka.
+- **Rozetler:** Altın halkanın dışında, her biri kendi vaktinin başladığı açıda durur. Halkaya kısa bir bağlantı çizgisiyle bağlıdır.
+  - Çizgi kartın renginde çizilir; kişi kendi kenarlık rengini seçtiyse o renkte.
+  - Açık temada çizgi bir ton koyulaşır, fildişi zeminde de görünür.
+  - Seçili vaktin çizgisi biraz daha kalındır, tam dairede bandın genişlemesi gibi.
+- **Boyut:** İkon olmadığı için rozetler biraz daha büyüktür (en çok 33, tam dairede 31,8). Tam dairedeki kural burada da geçerli: daire dönerken iki komşu rozet hiçbir açıda birbirine değmez. En dış köşe de dairenin içinde kalır.
+- **Renk:** Varsayılan olarak altı kartın hepsi Okyanus'un Güneş rengindedir (`#9CC9EE`), üstünde okunan koyu yazıyla (kontrast 6,45:1).
+
+### Sade'de kerahet halkası
+
+Tam dairede kerahet halkasının iki izi var: bandın dış kenarındaki uyarı izi ve altın halkanın hemen içindeki aralık izi. Sade'de bant olmadığı için dış iz havada kalırdı.
+
+Çözüm: dış iz, altın halkayı dışarıdan saran ince bir ize dönüşür (yarıçap 112,5). İç iz tam dairedeki gibi halkanın hemen içinde kalır. Böylece altın halka aynı kerahet vaktinin iki izi arasında kalır ve madalyonun çevresinde tek bir kerahet halkası gibi okunur.
+
+- **Kalınlık:** İç izle aynı (kerahet vakti 5, 20 dakikalık uyarı 4,2, diğer zamanlar 3,2). Altında koyu bir kontur, kerahet vakti ve uyarıda hafif bir parıltı vardır.
+- **Renk:** Durumlar ve renkler tam dairedekilerle aynıdır. Vakit Renkleri'nde seçilen kerahet halkası rengi Sade'de de geçerlidir.
+- **Uyarı çerçevesi:** Kerahet vakti ya da uyarı sürerken altın halka o rengi alır. Tam dairedeki dış uyarı çerçevesinin yerini bu tutar.
+- **Bağlantı çizgileri:** Halkadan çıkar. Kerahet izi çizgilerin dibinin üstünden geçer ve hiçbir zaman bir rozetin altına girmez; aradaki boşluk en az 8 birimdir.
+- **Kapalıyken:** "Çemberde kerahet halkası" kapalıysa Sade'de de hiçbir iz çizilmez.
+
+Geometri core'dadır (`DIAL_PLAIN`, `prayerPlainDialBadge`) ve testlerle sabitlenmiştir.
+
+### Sade'de ayarlar
+
+Vakit Renkleri'nde önizlemenin üstünde "Tam daire | Sade" seçici var. Bu seçici ana sayfadaki anahtarın aynısıdır: hangi daire seçiliyse o boyanır ve ana sayfada o görünür.
+
+- **Kendi kartları:** Sade'nin kartları tam dairenin kartlarından ayrı saklanır (`plain`). Sade'de yapılan bir seçim tam daireyi değiştirmez, tam dairede yapılan da Sade'yi değiştirmez.
+- **Parçalar:** Sade'de Kart, Yazı, Kontur ve Kenarlık seçilir. Bant ve İkon Sade'de olmadığı için listede çıkmaz.
+- **Hazır yazılar ve kısayollar:** İki hazır yazı görünümü, "Altı vakte uygula" ve "Varsayılan" Sade'de de aynı şekilde çalışır. Sade'de "Varsayılan" yalnızca o vaktin Sade kartını sıfırlar, bant renklerine dokunmaz.
+- **Merkez:** Kalan süre, kerahet yazısı, minare, altın halka ve kerahet halkası iki dairede ortaktır, bir kez seçilir.
+- **Sıfırla:** Her şeyi Otomatik'e döndürür ama seçilen daireyi değiştirmez.
+- **Widget'lar:** Daire widget'ları tam daireyi çizmeye devam eder ve tam dairenin kartlarını kullanır. Sade'nin kartları widget'a gönderilmez.
+
+### Tam dairenin yeni renkleri: Okyanus
+
+Uygulamanın kendi altı rengi artık Okyanus:
+
+| Vakit | Renk |
+|---|---|
+| İmsak | `#1F2F5C` |
+| Güneş | `#9CC9EE` |
+| Öğle | `#22B4E8` |
+| İkindi | `#1FA7A8` |
+| Akşam | `#3D6FD6` |
+| Yatsı | `#2F4E96` |
+
+- İlk renkler "Klasik" adıyla hazır temalarda tek dokunuşla duruyor. Okyanus listenin başında.
+- Kendi rengini seçmiş olan kişinin seçimi korunur. Rengi hiç değiştirmemiş olan kişi Okyanus'u görür.
+- **Yazı kuralı:** Sahibin "koyu yazı" kuralı, koyu yazının okunduğu her renkte geçerlidir: Güneş, Öğle, İkindi, Akşam ve Yatsı. Okyanus'un çok koyu İmsak lacivertinde koyu yazı okunmaz (1,4:1); orada kendi tonundan açık bir yazı kullanılır (8,8:1).
+- **Widget'lar:** Uygulama açılmadan önce de Okyanus'la çizilir: halka bitmap renkleri, rozet ve ikon mürekkepleri, dolu ve çerçeveli vakit kutuları, lacivert ve fildişi tonları. Kontroller (`verify-widget-designs`) bunları core'un varsayılan paletiyle karşılaştırır.
+
 ## Cihazda kontrol
 
 1. **Hava kutusu:** Derece ve bulut, kendi yarılarının tam ortasında mı?
@@ -140,3 +208,10 @@ Halka ve geri sayım birbirinden bağımsızdır: yalnızca halka, yalnızca ger
    - Halka kapatılınca çemberden kalkıyor mu?
    - Halka kapalıyken geri sayım çalışıyor mu?
    - Diğer'de kerahet girişi artık yok mu?
+7. **Tam daire / Sade:**
+   - Yerel Saat'in sağındaki kutuya dokununca daire değişiyor mu? Bir dokunuş daha önceki daireyi getiriyor mu?
+   - Uygulama kapatılıp açılınca seçilen daire kalıyor mu?
+   - Sade'de altı kart da açık mavi mi, çizgiler halkaya bağlı mı, dönerken rozetler birbirine değmiyor mu?
+   - Kerahet vaktinde Sade'de altın halkanın iki yanında iz çıkıyor mu?
+   - Vakit Renkleri'nde Sade seçiliyken kart boyanınca ana sayfadaki Sade değişiyor, tam daire aynı kalıyor mu?
+8. **Okyanus:** Rengi hiç değiştirilmemiş bir telefonda tam daire ve widget'lar Okyanus renklerinde mi? Hazır temalarda Klasik ilk renkleri geri getiriyor mu?

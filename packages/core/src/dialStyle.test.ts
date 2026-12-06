@@ -4,7 +4,7 @@ import {
   DEFAULT_DIAL_STYLE,DIAL_BADGE_BORDER,DIAL_FONTS,DIAL_STYLE_SWATCHES,DIAL_TEXT_OUTLINE,DIAL_TEXT_PRESETS,
   DEFAULT_KERAHET_RING_COLORS,applyDialTextPreset,copyDialBadgeToAll,isDefaultDialStyle,kerahetRingColors,
   minaretTone,parseDialStyle,resetDialBadge,resolveDialBadge,setDialBadgeColor,setDialColor,setDialFont,
-  widgetDialBadges,
+  widgetDialBadges,PLAIN_DIAL_CARD,DIAL_MODE_BADGE_PARTS,resetDialStyle,setDialMode,
 } from './dialStyle.ts';
 import {DEFAULT_PRAYER_PALETTE,contrastRatio,resolvePrayerInks,resolvePrayerPalette} from './prayerColors.ts';
 import {DIAL_BADGE_HALO,prayerBadgeInk,prayerDialBadgeHalo} from './prayerWheelPresentation.ts';
@@ -106,10 +106,12 @@ test('a stored style is kept piece by piece; nothing malformed survives',()=>{
     fonts:{countdown:'modern',kerahet:'comic'},
   };
   assert.deepEqual(parseDialStyle(saved),{
+    mode:'full',
     badges:{ogle:{card:'#1F2F5C',icon:'#FFFFFF'}},
+    plain:{},
     colors:{countdown:'#E6C478',minaret:'#FFFFFF'},
     fonts:{countdown:'modern'},
-  });
+  },'a style saved before Sade reads as the full dial');
   for(const odd of [null,undefined,'',[],42,{badges:[]}])assert.ok(isDefaultDialStyle(parseDialStyle(odd)));
   assert.deepEqual(parseDialStyle({fonts:{countdown:'classic'}}).fonts,{},'Klasik is not stored');
   // Round trip.
@@ -143,4 +145,65 @@ test('the dial widgets get the cards as painted, nothing while all are Otomatik'
   for(const list of [widget.cards,widget.texts,widget.icons])for(const hex of list)assert.match(hex,/^#[0-9A-F]{6}$/);
   // Small enough for the widgets' palette (2000 characters with the rest).
   assert.ok(JSON.stringify(widget).length<500);
+});
+
+test('Sade: one tap from the full dial, all six cards in Okyanus’s Güneş by default',()=>{
+  assert.equal(DEFAULT_DIAL_STYLE.mode,'full','the full dial until the person taps');
+  const plain=setDialMode(DEFAULT_DIAL_STYLE,'plain');
+  assert.equal(PLAIN_DIAL_CARD,'#9CC9EE');
+  assert.equal(PLAIN_DIAL_CARD,palette.gunes,'Okyanus’s Güneş');
+  for(const key of ['imsak','gunes','ogle','ikindi','aksam','yatsi'] as const){
+    const badge=resolveDialBadge(key,palette,inks,plain);
+    assert.equal(badge.card,PLAIN_DIAL_CARD);
+    assert.equal(badge.text,prayerBadgeInk(PLAIN_DIAL_CARD));
+    assert.ok(contrastRatio(badge.text,badge.card)>=4.5);
+    assert.equal(badge.border,DIAL_BADGE_BORDER.color);
+  }
+  // Whatever the bands' colours: Sade has no band.
+  const chosen=resolvePrayerPalette({ogle:'#B8434E'});
+  assert.equal(resolveDialBadge('ogle',chosen,resolvePrayerInks(chosen,{}),plain).card,PLAIN_DIAL_CARD);
+  assert.ok(isDefaultDialStyle(plain),'which dial is shown is not a look of one’s own');
+  assert.equal(setDialMode(plain,'full').mode,'full');
+  assert.throws(()=>setDialMode(plain,'round' as never));
+});
+
+test('Sade keeps its own cards; the full dial’s stay as they were',()=>{
+  let style=setDialBadgeColor(DEFAULT_DIAL_STYLE,'ogle','card','#1F2F5C');
+  style=setDialMode(style,'plain');
+  assert.equal(resolveDialBadge('ogle',palette,inks,style).card,PLAIN_DIAL_CARD,'a full-dial card stays on the full dial');
+  style=setDialBadgeColor(style,'aksam','card','#E6C478');
+  style=applyDialTextPreset(style,'aksam','white-black');
+  style=setDialBadgeColor(style,'aksam','border','#000000');
+  assert.deepEqual(style.plain,{aksam:{card:'#E6C478',text:'#FFFFFF',outline:'#000000',border:'#000000'}});
+  assert.deepEqual(style.badges,{ogle:{card:'#1F2F5C'}});
+  // Sade has no band and no icons.
+  assert.deepEqual(DIAL_MODE_BADGE_PARTS.plain,['card','text','outline','border']);
+  assert.throws(()=>setDialBadgeColor(style,'aksam','icon','#FFFFFF'));
+  // One card on all six, one back to Otomatik: on Sade alone.
+  const all=copyDialBadgeToAll(style,'aksam');
+  for(const key of ['imsak','gunes','ogle','ikindi','aksam','yatsi'] as const)
+    assert.equal(resolveDialBadge(key,palette,inks,all).card,'#E6C478');
+  assert.deepEqual(all.badges,style.badges);
+  assert.equal(resetDialBadge(all,'imsak').plain.imsak,undefined);
+  // The full dial shows its own again.
+  const full=setDialMode(all,'full');
+  assert.equal(resolveDialBadge('aksam',palette,inks,full).card,palette.aksam);
+  assert.equal(resolveDialBadge('ogle',palette,inks,full).card,'#1F2F5C');
+  // The centre is one medallion in both.
+  const centred=setDialColor(all,'minaret','#FFFFFF');
+  assert.equal(setDialMode(centred,'full').colors.minaret,'#FFFFFF');
+  // Stored and read back with the dial shown; nothing malformed survives.
+  assert.deepEqual(parseDialStyle(JSON.parse(JSON.stringify(centred))),centred);
+  assert.deepEqual(parseDialStyle({mode:'plain',plain:{ogle:{card:'#000000',icon:'#FFFFFF'},yatsi:'x'}}).plain,
+    {ogle:{card:'#000000'}},'no icon on Sade');
+  assert.equal(parseDialStyle({mode:'tiny'}).mode,'full');
+  // Sıfırla: every piece back to Otomatik, on the dial the person chose.
+  const reset=resetDialStyle(centred);
+  assert.ok(isDefaultDialStyle(reset));
+  assert.equal(reset.mode,'plain');
+  // The widgets draw the full dial: Sade's cards never reach them.
+  assert.equal(widgetDialBadges(palette,inks,setDialBadgeColor(setDialMode(DEFAULT_DIAL_STYLE,'plain'),'ogle','card','#000000')),undefined);
+  const widget=widgetDialBadges(palette,inks,centred)!;
+  assert.equal(widget.cards[2],'#1F2F5C');
+  assert.equal(widget.cards[4],palette.aksam);
 });
