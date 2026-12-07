@@ -4,7 +4,7 @@ import {
   DEFAULT_DIAL_STYLE,DIAL_BADGE_BORDER,DIAL_FONTS,DIAL_STYLE_SWATCHES,DIAL_TEXT_OUTLINE,DIAL_TEXT_PRESETS,
   DEFAULT_KERAHET_RING_COLORS,applyDialTextPreset,copyDialBadgeToAll,isDefaultDialStyle,kerahetRingColors,
   minaretTone,parseDialStyle,resetDialBadge,resolveDialBadge,setDialBadgeColor,setDialColor,setDialFont,
-  widgetDialBadges,PLAIN_DIAL_CARD,DIAL_MODE_BADGE_PARTS,resetDialStyle,setDialMode,
+  widgetDialBadges,PLAIN_DIAL_CARD,DIAL_MODE_BADGE_PARTS,resetDialStyle,setDialMode,DIAL_MODES,nextDialMode,
 } from './dialStyle.ts';
 import {DEFAULT_PRAYER_PALETTE,contrastRatio,resolvePrayerInks,resolvePrayerPalette} from './prayerColors.ts';
 import {DIAL_BADGE_HALO,prayerBadgeInk,prayerDialBadgeHalo} from './prayerWheelPresentation.ts';
@@ -206,4 +206,39 @@ test('Sade keeps its own cards; the full dial’s stay as they were',()=>{
   const widget=widgetDialBadges(palette,inks,centred)!;
   assert.equal(widget.cards[2],'#1F2F5C');
   assert.equal(widget.cards[4],palette.aksam);
+});
+
+test('Elips: the third dial, one more tap; it wears Sade’s cards',()=>{
+  assert.deepEqual(DIAL_MODES.map(item=>item.name),['Tam daire','Sade','Elips']);
+  // The home switch steps through the three and comes round again.
+  assert.equal(nextDialMode('full'),'plain');
+  assert.equal(nextDialMode('plain'),'oval');
+  assert.equal(nextDialMode('oval'),'full');
+  assert.throws(()=>nextDialMode('round' as never));
+  const oval=setDialMode(DEFAULT_DIAL_STYLE,'oval');
+  assert.ok(isDefaultDialStyle(oval));
+  for(const key of ['imsak','gunes','ogle','ikindi','aksam','yatsi'] as const){
+    const badge=resolveDialBadge(key,palette,inks,oval);
+    assert.equal(badge.card,PLAIN_DIAL_CARD,'Okyanus’s Güneş, as on Sade');
+    assert.equal(badge.text,prayerBadgeInk(PLAIN_DIAL_CARD));
+  }
+  // A card painted on Elips is Sade's, and the other way round; the full
+  // dial keeps its own.
+  let style=setDialBadgeColor(oval,'aksam','card','#E6C478');
+  assert.deepEqual(style.plain,{aksam:{card:'#E6C478'}});
+  assert.deepEqual(style.badges,{});
+  assert.equal(resolveDialBadge('aksam',palette,inks,setDialMode(style,'plain')).card,'#E6C478');
+  assert.equal(resolveDialBadge('aksam',palette,inks,setDialMode(style,'full')).card,palette.aksam);
+  style=setDialBadgeColor(setDialMode(style,'plain'),'ogle','border','#000000');
+  assert.equal(resolveDialBadge('ogle',palette,inks,setDialMode(style,'oval')).border,'#000000');
+  // No band and no icons on the oval either.
+  assert.deepEqual(DIAL_MODE_BADGE_PARTS.oval,DIAL_MODE_BADGE_PARTS.plain);
+  assert.throws(()=>setDialBadgeColor(setDialMode(style,'oval'),'aksam','icon','#FFFFFF'));
+  // Stored and read back; Sıfırla keeps the oval.
+  const stored=setDialMode(style,'oval');
+  assert.deepEqual(parseDialStyle(JSON.parse(JSON.stringify(stored))),stored);
+  assert.equal(parseDialStyle({mode:'oval'}).mode,'oval');
+  assert.equal(resetDialStyle(stored).mode,'oval');
+  // The widgets draw the full dial: the oval's cards never reach them.
+  assert.equal(widgetDialBadges(palette,inks,stored),undefined);
 });

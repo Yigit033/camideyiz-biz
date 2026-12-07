@@ -2,12 +2,14 @@ import {memo} from 'react';
 import {View} from 'react-native';
 import {BlurMask, Canvas, Circle, Group, RadialGradient, vec} from '@shopify/react-native-skia';
 
-/** All Skia nodes are static while the UI-thread dial rotates above them. */
-export const DialLighting = memo(function DialLighting({size, dark}: {size:number;dark:boolean}) {
+/** All Skia nodes are static while the UI-thread dial rotates above them.
+ * Elips (a dial lower than it is wide): the same light, squashed to the
+ * oval. */
+export const DialLighting = memo(function DialLighting({size, height=size, dark}: {size:number;height?:number;dark:boolean}) {
   const center=size/2;
-  return <View pointerEvents="none" style={{position:'absolute',width:size,height:size}}>
-    <Canvas style={{width:size,height:size}}>
-      <Group>
+  return <View pointerEvents="none" style={{position:'absolute',left:0,top:0,width:size,height}}>
+    <Canvas style={{width:size,height}}>
+      <Group transform={[{translateY:height/2},{scaleY:height/size},{translateY:-center}]}>
         <Circle cx={center} cy={center} r={center*.94}>
           <RadialGradient
             c={vec(center,center)} r={center*.94}

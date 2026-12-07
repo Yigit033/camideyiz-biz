@@ -1,6 +1,6 @@
 import {memo, useEffect, useMemo, useRef, type ComponentProps} from 'react';
 import {Image,Platform,StyleSheet,Text,View} from 'react-native';
-import Svg, {Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Stop, Text as SvgText} from 'react-native-svg';
+import Svg, {Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Stop} from 'react-native-svg';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import Animated, {
   cancelAnimation, Easing, FadeIn, FadeOut, LayoutAnimationConfig, useAnimatedStyle,
@@ -11,16 +11,18 @@ import type {
   DialFont,DialMode,KerahatCountdown,KerahatCountdownSettings,MinaretTone,PrayerTime,PrayerKey,RestrictionWindow,Urgency,
 } from '@camideyiz/core';
 import {
-  DIAL_PLAIN,DIAL_PLAIN_BADGE_RADIUS,nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
-  kerahatRingWindows,kerahatCountdown,prayerSectorVisualLayout,nearestLiveDialRotation,
+  DIAL_OVAL,DIAL_PLAIN,DIAL_PLAIN_BADGE_RADIUS,nearestCenterRotation, makeVisualDialSectors, clockSecondsToVisualAngle,
+  kerahatRingWindows,kerahatCountdown,prayerDialHeight,prayerSectorVisualLayout,nearestLiveDialRotation,
   kerahetRingColors,minaretTone,resolveDialBadge,type ResolvedDialBadge,
 } from '@camideyiz/core';
 import {usePrayerInks,usePrayerPalette} from './prayerPaletteStore';
 import {useDialStyle} from './dialStyleStore';
 import {type ColorTokens} from '@/theme/tokens';
 import {DialLighting} from './DialLighting';
+import {DialBadgeText} from './DialBadgeText';
+import {OvalDial} from './OvalDial';
 import {
-  centerMedallionLayout,CENTER_ROWS,MEDALLION_RINGS,MEDALLION_VIEWBOX,MINARET_VIEWBOX,
+  centerMedallionLayout,centerOvalLayout,CENTER_ROWS,MEDALLION_RINGS,MEDALLION_VIEWBOX,MINARET_VIEWBOX,
 } from './centerMedallionLayout';
 
 /** The camideyiz logo crowns the medallion while a kerahet window lasts. */
@@ -208,7 +210,7 @@ function SectorIcon({sector,size,rotation,narrowest,badge}:{
  */
 function SectorStartClock({sector,size,rotation,narrowest,badge,mode,preview=false}:{
   sector:PrayerArc;size:number;rotation:SharedValue<number>;narrowest:number;
-  badge:ResolvedDialBadge;mode:DialMode;preview?:boolean;
+  badge:ResolvedDialBadge;mode:Exclude<DialMode,'oval'>;preview?:boolean;
 }){
   // Sade (owner, 06.12.2026): the same badge, outside the gold rim.
   const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest,mode);
@@ -224,25 +226,14 @@ function SectorStartClock({sector,size,rotation,narrowest,badge,mode,preview=fal
   // card, its text, the text's outline and the border, each a colour of
   // one's own if the person likes.
   const badgeColor=badge.card;
-  const ink=badge.text;
   const badgeBorder=badge.border;
   const unrotate=useAnimatedStyle(()=>({
     transform:[{rotateZ:-rotation.value+'deg'}],
   }));
   if(preview)return null;
   // Owner (04.12.2026): three equal spaces round the name and the clock,
-  // each line on its own baseline (core prayerDialBadge), and a thin halo
-  // round the letters: the stroke is drawn first, the ink over it.
-  const halo=badge.outline;
-  const timeFont=layout.timeFontSize*scale,nameFont=layout.fontSize*scale;
-  // Baselines are measured from the badge's outer edge; the SVG sits inside
-  // its border, so both offsets take the border off (no sideways drift).
-  const border=badge.borderWidth*scale,inner=width-2*border;
-  const line=(text:string,y:number,font:number,family:string,weight:'900'|'700')=>
-    (['halo','ink'] as const).map(pass=><SvgText key={pass} x={inner/2} y={y-border} textAnchor="middle"
-      fontSize={font} fontFamily={family} fontWeight={weight}
-      fill={pass==='ink'?ink:halo} stroke={pass==='ink'?'none':halo}
-      strokeWidth={pass==='ink'?0:font*badge.outlineWidth} strokeLinejoin="round">{text}</SvgText>);
+  // each line on its own baseline (core prayerDialBadge), with a thin halo.
+  const border=badge.borderWidth*scale;
   return <Animated.View pointerEvents="none" accessible
     accessibilityLabel={sector.label+' '+sector.time}
     style={[styles.sectorStartClock,{
@@ -251,10 +242,10 @@ function SectorStartClock({sector,size,rotation,narrowest,badge,mode,preview=fal
       borderWidth:border,
       backgroundColor:badgeColor,borderColor:badgeBorder,
     },unrotate]}>
-    <Svg width={inner} height={height-2*border} style={StyleSheet.absoluteFill}>
-      {line(sector.label,layout.clockNameBaseline*scale,nameFont,'serif','700')}
-      {line(sector.time,layout.clockTimeBaseline*scale,timeFont,'sans-serif','900')}
-    </Svg>
+    <DialBadgeText badge={badge} name={sector.label} time={sector.time}
+      width={width} height={height} border={border}
+      nameBaseline={layout.clockNameBaseline*scale} timeBaseline={layout.clockTimeBaseline*scale}
+      nameFont={layout.fontSize*scale} timeFont={layout.timeFontSize*scale}/>
   </Animated.View>;
 }
 
@@ -295,12 +286,19 @@ export function PrayerWheel({
   const palette=usePrayerPalette();
   const inks=usePrayerInks();
   const style=useDialStyle();
+  // Sade (owner, 06.12.2026): no band, icons or hour marks; the badges
+  // stand outside the gold rim on short leaders. Elips (07.12.2026): Sade
+  // on an oval that stands still while its cards glide round it (OvalDial).
+  const mode=style.mode;
+  const plain=mode==='plain';
+  const oval=mode==='oval';
+  const height=prayerDialHeight(size,mode);
   const badges=useMemo(()=>Object.fromEntries(times.map(item=>
     [item.key,resolveDialBadge(item.key,palette,inks,style)])) as Record<PrayerKey,ResolvedDialBadge>,
   [times,palette,inks,style]);
   const ringInk=useMemo(()=>kerahetRingColors(style.colors.kerahetRing),[style.colors.kerahetRing]);
-  // Sade's leaders: the border of one's own, else the card's colour, a
-  // shade deeper on the light theme so it holds on ivory.
+  // Sade's and Elips's leaders: the border of one's own, else the card's
+  // colour, a shade deeper on the light theme so it holds on ivory.
   const plainLeaders=useMemo(()=>Object.fromEntries(times.map(item=>[item.key,
     style.plain[item.key]?.border??(colors.isDark?badges[item.key].card
       :blendHex(badges[item.key].card,'#0A2236',.28))])) as Record<PrayerKey,string>,
@@ -346,12 +344,18 @@ export function PrayerWheel({
       rotation.value=reduceMotion?withTiming(destination,{duration:0}):
         withSpring(destination,{damping:25,stiffness:108,
           mass:.92,overshootClamping:true});
+    }else if(oval&&Math.abs(destination-rotation.value)<.05){
+      // Elips lays its cards out afresh on every frame the dial turns. The
+      // live day moves a 240th of a degree a second, far under a pixel, so
+      // the oval takes it as one quiet step a second instead.
+      cancelAnimation(rotation);
+      rotation.value=destination;
     }else{
       rotation.value=withTiming(destination,{
         duration:reduceMotion?0:1100,easing:Easing.linear,
       });
     }
-  },[focusRequest,selectedIndex,isManualSelection,preview,liveAngle,reduceMotion]);
+  },[focusRequest,selectedIndex,isManualSelection,preview,liveAngle,reduceMotion,oval]);
 
   const ringStyle = useAnimatedStyle(() => ({
     transform: [{rotateZ: rotation.value + 'deg'}],
@@ -397,7 +401,9 @@ export function PrayerWheel({
     :kerahatCountdown(indicativeWindows,nowSeconds,kerahatCountdownSettings));
   // The dates sit in the home row above the dial, not on an arc (owner,
   // 05.12.2026: the arc is the widgets' alone).
-  const layout=centerMedallionLayout(size,kerahet?kerahet.clock?2:1:0,'above');
+  // Elips: the rows inside the oval, a kerahet countdown on one line.
+  const layout=oval?centerOvalLayout(size,kerahet!==null,DIAL_OVAL)
+    :centerMedallionLayout(size,kerahet?kerahet.clock?2:1:0,'above');
   const unit=layout.unit;
   // Owner (04.12.2026): while a kerahet window lasts the logo crowns the
   // medallion in the minaret's place.
@@ -408,9 +414,6 @@ export function PrayerWheel({
   const kerahetFace=DIAL_FONT_FACES[style.fonts.kerahet??'classic'];
   const countdownInk=style.colors.countdown??colors.emerald;
   const countdownFace=DIAL_FONT_FACES[style.fonts.countdown??'classic'];
-  // Sade (owner, 06.12.2026): no band, icons or hour marks; the badges
-  // stand outside the gold rim on short leaders.
-  const plain=style.mode==='plain';
   const kerahatArcs=(kerahatRing?ringWindows:[]).flatMap(window=>{
     const from=clockSecondsToVisualAngle(window.startSeconds,times,sectors);
     const to=clockSecondsToVisualAngle(window.endSeconds,times,sectors);
@@ -426,11 +429,21 @@ export function PrayerWheel({
   });
   const nextGlowStrength=0.12+0.5*boost;
 
-  return <View style={{width: size, height: size, alignSelf: 'center', justifyContent: 'center'}}>
-    <DialLighting size={size} dark={colors.isDark}/>
+  return <View style={{width: size, height, alignSelf: 'center', justifyContent: 'center'}}>
+    {/* One dial at a time: a tap on the home switch or in Vakit Renkleri
+        brings the next in softly (not on the screen's first frame). */}
+    <LayoutAnimationConfig skipEntering>
+    <Animated.View key={mode} entering={reduceMotion?undefined:FadeIn.duration(320)}
+      style={{width:size,height,justifyContent:'center'}}>
+    <DialLighting size={size} height={height} dark={colors.isDark}/>
     {/* The turning dial. Touches pass through it, so scrolling the page
-        never turns it. */}
-    <View style={{width: size, height: size}} pointerEvents="none">
+        never turns it. Elips: the oval stands, its cards glide. */}
+    {oval?<OvalDial size={size} rotation={rotation} sectors={sectors} selectedIndex={selectedIndex}
+      preview={preview} badges={badges} leaders={plainLeaders} arcs={kerahatArcs} ringInk={ringInk}
+      warningTint={warningTint} kerahatActive={kerahatActive} kerahatApproaching={kerahatApproaching}
+      rim={rim} medallionRim={medallionRim} medallionGold={medallionGold} dark={colors.isDark}
+      centerFill={centerFill} contour={KERAHET_CONTOUR}/>
+    :<View style={{width: size, height: size}} pointerEvents="none">
       <Animated.View style={[{width: size, height: size}, ringStyle]}>
         <Svg width={size} height={size} viewBox="0 0 360 360" pointerEvents="none">
           <Defs>
@@ -565,15 +578,16 @@ export function PrayerWheel({
            sector={item} size={size} rotation={rotation} badge={badges[item.key]}/>)}
         {sectors.map(item=><SectorStartClock key={'clock-'+item.key} narrowest={narrowest}
           sector={item} size={size} rotation={rotation} preview={preview} badge={badges[item.key]}
-          mode={style.mode}/>)}
+          mode={plain?'plain':'full'}/>)}
       </Animated.View>
-    </View>
+    </View>}
 
-    <View pointerEvents="none" style={{
+    <View pointerEvents="none" style={oval?{position:'absolute',left:0,top:0,width:size,height}:{
       position:'absolute',alignSelf:'center',
       width:layout.medallion,height:layout.medallion,
     }}>
-      <Svg width="100%" height="100%" viewBox={'0 0 '+MEDALLION_VIEWBOX+' '+MEDALLION_VIEWBOX}
+      {/* Elips draws its medallion on the oval (OvalDial). */}
+      {oval?null:<Svg width="100%" height="100%" viewBox={'0 0 '+MEDALLION_VIEWBOX+' '+MEDALLION_VIEWBOX}
         style={StyleSheet.absoluteFill}>
         <Defs>
           <RadialGradient id="medallion" cx="50%" cy="52%" rx="60%" ry="61%">
@@ -594,7 +608,7 @@ export function PrayerWheel({
             r={MEDALLION_RINGS.dotRadius}
             fill={medallionGold} opacity={colors.isDark?.44:.42}/>;
         })}
-      </Svg>
+      </Svg>}
       {/* Stationary centre (outside the rotating dial), laid out by
           centerMedallionLayout: the crown one breath under the gold dots, the title
           and countdown fixed on the centre line, then an ornament or the
@@ -641,9 +655,15 @@ export function PrayerWheel({
       </View>:null}
       {kerahet&&layout.kerahet?<View accessible
         accessibilityLabel={kerahet.clock?kerahet.label+' '+kerahet.clock:kerahet.label}
-        style={[styles.row,{left:(layout.medallion-layout.kerahet.maxWidth)/2,width:layout.kerahet.maxWidth,
+        style={[styles.row,{left:(layout.box.width-layout.kerahet.maxWidth)/2,width:layout.kerahet.maxWidth,
           top:layout.kerahet.top,height:layout.kerahet.rows.reduce((a,b)=>a+b,0),justifyContent:'flex-start'}]}>
-        {kerahet.clock?<>
+        {/* Elips: the label and its clock side by side on one line. */}
+        {layout.kerahet.inline?<Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
+          style={[styles.kerahet,{color:kerahetInk,...kerahetFace,fontSize:12.5*unit,
+            lineHeight:CENTER_ROWS.kerahetLine*unit}]}>
+          {kerahet.label}{kerahet.clock?<Text style={styles.kerahetClock}>{'  '+kerahet.clock}</Text>:null}
+        </Text>
+        :kerahet.clock?<>
           <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
             style={[styles.kerahet,{color:kerahetInk,...kerahetFace,fontSize:10.5*unit,
               lineHeight:CENTER_ROWS.kerahetLabel*unit}]}>{kerahet.label}</Text>
@@ -657,7 +677,7 @@ export function PrayerWheel({
       {/* As wide as the inner gold ring allows at the row's lowest edge.
           Owner (06.12.2026): the district alone, no location icon. */}
       <View style={[styles.row,{
-        left:(layout.medallion-layout.location.maxWidth)/2,width:layout.location.maxWidth,
+        left:(layout.box.width-layout.location.maxWidth)/2,width:layout.location.maxWidth,
         top:layout.location.top,height:layout.location.height}]}>
         <Text allowFontScaling={false} numberOfLines={1}
           adjustsFontSizeToFit minimumFontScale={.6}
@@ -670,7 +690,7 @@ export function PrayerWheel({
     {/* Owner (29.11.2026): the inner kerahet marks moved from the band, where
         the Akşam badge covered them, to just inside the inner gold rim. They
         turn with the dial on their own layer above the medallion. */}
-    {kerahatArcs.length>0?<Animated.View pointerEvents="none"
+    {!oval&&kerahatArcs.length>0?<Animated.View pointerEvents="none"
       style={[StyleSheet.absoluteFill,innerMarksStyle]}>
       <Svg width={size} height={size} viewBox="0 0 360 360">
         {kerahatArcs.map(window=><G key={'inner-'+window.kind+'-'+window.sectorKey}>
@@ -685,6 +705,8 @@ export function PrayerWheel({
         </G>)}
       </Svg>
     </Animated.View>:null}
+    </Animated.View>
+    </LayoutAnimationConfig>
   </View>;
 }
 

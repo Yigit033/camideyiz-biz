@@ -73,6 +73,8 @@ export type CenterMedallionLayout={
   unit:number;
   /** Side of the square medallion, and its centre. */
   medallion:number;centre:number;
+  /** The box the rows are laid out in: the medallion, or Elips's canvas. */
+  box:{width:number;height:number};
   /** Baseline radius of the dates' arc, and its largest font size (null
    * when the dates sit above the dial). */
   dateArc:{radius:number;fontSize:number}|null;
@@ -85,8 +87,9 @@ export type CenterMedallionLayout={
   /** The ornament under the countdown (no kerahet line only). */
   ornament:Row|null;
   /** The kerahet lines, and how wide they may be (the chord one breath
-   * inside the dot ring at their lowest edge). */
-  kerahet:{top:number;rows:number[];maxWidth:number}|null;
+   * inside the dot ring at their lowest edge). `inline`: the label and its
+   * clock on one line (Elips). */
+  kerahet:{top:number;rows:number[];maxWidth:number;inline:boolean}|null;
   /** The location row, as wide as the inner gold ring allows at its
    * lowest edge. */
   location:Row&{maxWidth:number};
@@ -134,13 +137,13 @@ export function centerMedallionLayout(size:number,lines:CenterKerahetLines,dates
       :[CENTER_ROWS.kerahetLabel*unit,CENTER_ROWS.kerahetClock*unit];
     const top=below+gap,bottom=top+rows.reduce((a,b)=>a+b,0);
     const depth=bottom-centre,room=dotRing-breath;
-    kerahet={top,rows,maxWidth:Math.min(CENTER_STACK_WIDTH*unit,2*Math.sqrt(Math.max(0,room**2-depth**2)))};
+    kerahet={top,rows,maxWidth:Math.min(CENTER_STACK_WIDTH*unit,2*Math.sqrt(Math.max(0,room**2-depth**2))),inline:false};
     locationTop=bottom+gap;
   }
   const locationHeight=CENTER_ROWS.location*unit;
   const depth=locationTop+locationHeight-centre;
   return {
-    unit,medallion,centre,
+    unit,medallion,centre,box:{width:medallion,height:medallion},
     dateArc:dates==='arc'?{radius,fontSize}:null,
     crown:{top:crownTop,base:crownBase},
     minaret:{left:(medallion-minaretWidth)/2,
@@ -151,5 +154,76 @@ export function centerMedallionLayout(size:number,lines:CenterKerahetLines,dates
     title,countdown,ornament,kerahet,
     location:{top:locationTop,height:locationHeight,
       maxWidth:Math.min(CENTER_STACK_WIDTH*unit,2*Math.sqrt(Math.max(0,innerRing**2-depth**2)))},
+  };
+}
+
+/**
+ * Elips's centre (owner, 07.12.2026, with the screenshot): the same rows
+ * inside the oval's gold dots, in the dial's units (`oval`, core
+ * DIAL_OVAL), laid out on the whole canvas.
+ *
+ * The oval is wide and low, so the rows are a little smaller (OVAL_TEXT)
+ * and a kerahet countdown takes one line, its label and clock side by side
+ * ("Kerahete kalan 24:18"): the line is as tall as the ornament's place
+ * with its air, so the location never moves. The countdown's top sits
+ * OVAL_COUNTDOWN_TOP above the centre line; the crown, one breath under
+ * the dots, takes what is left above the title.
+ */
+export const OVAL_TEXT=.86;
+export const OVAL_COUNTDOWN_TOP=6;
+export type CenterOval={width:number;height:number;cx:number;cy:number;rx:number;ry:number;
+  medallion:{outer:number;inner:number;dots:number}};
+/** Half the width of an oval (radii rx, ry) at `depth` from its centre. */
+function halfChord(rx:number,ry:number,depth:number):number{
+  return rx*Math.sqrt(Math.max(0,1-(depth/ry)**2));
+}
+export function centerOvalLayout(size:number,kerahet:boolean,oval:CenterOval):CenterMedallionLayout{
+  const scale=size/oval.width;
+  const unit=size/CENTER_DESIGN_DIAL*OVAL_TEXT;
+  const width=size,height=oval.height*scale;
+  const centre=oval.cy*scale;
+  const dots={rx:(oval.rx+oval.medallion.dots)*scale,ry:(oval.ry+oval.medallion.dots)*scale};
+  const inner={rx:(oval.rx+oval.medallion.inner)*scale,ry:(oval.ry+oval.medallion.inner)*scale};
+  const breath=CENTER_BREATH*unit;
+
+  const countdown={top:centre-OVAL_COUNTDOWN_TOP*scale,height:CENTER_ROWS.countdown*unit};
+  const title={top:countdown.top-(CENTER_ROWS.title+CENTER_ROWS.countdownGap)*unit,height:CENTER_ROWS.title*unit};
+  const crownTop=centre-dots.ry+breath;
+  const crownBase=title.top-CROWN_TO_TITLE*unit;
+  const gold=crownBase-crownTop;
+  const goldShare=(MINARET_VIEWBOX.bottom-MINARET_VIEWBOX.top)/MINARET_VIEWBOX.height;
+  const minaretHeight=gold/goldShare;
+  const minaretWidth=minaretHeight*MINARET_VIEWBOX.width/MINARET_VIEWBOX.height;
+  const logoHeight=gold*LOGO_HEIGHT_SHARE,logoWidth=logoHeight*LOGO_ASPECT;
+
+  const below=countdown.top+countdown.height;
+  let ornament:Row|null=null;
+  let line:CenterMedallionLayout['kerahet']=null;
+  let locationTop:number;
+  if(!kerahet){
+    const gap=CENTER_GAP.normal*unit;
+    ornament={top:below+gap,height:CENTER_ROWS.ornament*unit};
+    locationTop=ornament.top+ornament.height+gap;
+  }else{
+    const gap=CENTER_GAP.oneLine*unit;
+    const rows=[CENTER_ROWS.kerahetLine*unit];
+    const top=below+gap,bottom=top+rows[0];
+    line={top,rows,inline:true,
+      maxWidth:Math.min(CENTER_STACK_WIDTH*unit,2*halfChord(dots.rx-breath,dots.ry-breath,bottom-centre))};
+    locationTop=bottom+gap;
+  }
+  const locationHeight=CENTER_ROWS.location*unit;
+  return {
+    unit,medallion:width,centre,box:{width,height},
+    dateArc:null,
+    crown:{top:crownTop,base:crownBase},
+    minaret:{left:(width-minaretWidth)/2,
+      top:crownTop-minaretHeight*MINARET_VIEWBOX.top/MINARET_VIEWBOX.height,
+      width:minaretWidth,height:minaretHeight},
+    logo:{left:(width-logoWidth)/2,top:crownTop+(gold-logoHeight)/2,width:logoWidth,height:logoHeight},
+    stack:{left:(width-CENTER_STACK_WIDTH*unit)/2,width:CENTER_STACK_WIDTH*unit},
+    title,countdown,ornament,kerahet:line,
+    location:{top:locationTop,height:locationHeight,
+      maxWidth:Math.min(CENTER_STACK_WIDTH*unit,2*halfChord(inner.rx,inner.ry,locationTop+locationHeight-centre))},
   };
 }

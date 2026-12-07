@@ -188,6 +188,57 @@ Uygulamanın kendi altı rengi artık Okyanus:
 - **Yazı kuralı:** Sahibin "koyu yazı" kuralı, koyu yazının okunduğu her renkte geçerlidir: Güneş, Öğle, İkindi, Akşam ve Yatsı. Okyanus'un çok koyu İmsak lacivertinde koyu yazı okunmaz (1,4:1); orada kendi tonundan açık bir yazı kullanılır (8,8:1).
 - **Widget'lar:** Uygulama açılmadan önce de Okyanus'la çizilir: halka bitmap renkleri, rozet ve ikon mürekkepleri, dolu ve çerçeveli vakit kutuları, lacivert ve fildişi tonları. Kontroller (`verify-widget-designs`) bunları core'un varsayılan paletiyle karşılaştırır.
 
+## 9. Elips ve şekil seçici (07.12.2026, üçüncü revize)
+
+Sahibin isteği, ekran görüntüsüyle: normal çemberin yanında elips şeklinde bir çember seçeneği de olsun. Kullanıcı şekli ayarlar sayfasında, bugünkü önizlemedeki gibi görüp seçebilsin. Onaylanan kararlar:
+
+- Ana sayfadaki düğme üç şekil arasında sırayla döner.
+- Elips, Sade'nin kartlarını kullanır.
+- Rozetler ovalin üzerinde kayar; oval dönmez.
+
+### Elips daire
+
+Elips, ovale taşınmış Sade dairedir:
+
+- **Ortak parçalar:** Altın halka, madalyon (minare, kalan süre, kerahet yazısı, ilçe) ve halkaya kısa çizgilerle bağlı altı kart.
+- **Kartlar:** Varsayılan olarak hepsi Okyanus'un Güneş rengindedir (`#9CC9EE`).
+- **Ölçü:** Oval yaklaşık 1,65'e 1. Dairenin tamamı genişliğinin yaklaşık üçte ikisi kadar yüksektir (`DIAL_OVAL_ASPECT` 0,674). 350 dp genişlikte 236 dp tutar; tam daire 350 dp tutar. Aradaki yaklaşık 114 dp kadar vakit kartları yukarı çıkar.
+- **Vaktin oval üzerindeki yeri:** Oval, yuvarlak dairenin yandan görünüşü gibidir. Her vakit yuvarlak dairedeki açısını korur ve ovale yansıtılır (elipsin parametrik açısı). Gün aynı biçimde okunur. Kartların yan yana durduğu üst ve alt kenarlar daha uzun kalır.
+- **Hareket:** Oval hiç dönmez, böylece hiçbir zaman yamulmaz. Gün ilerledikçe ya da bir vakit kartına dokunulunca kartlar, çizgileri ve kerahet izleri ovalin üzerinde kayar. Bu, yuvarlak dairedeki dönüşle aynı hareket ve aynı yaylanmadır.
+- **Kartlar arası boşluk:**
+  - Kartlar ovalin dış kenarından 14 birim, tuvalin kenarından en az 2 birim içeride durur.
+  - İki kart 4 birimden fazla yaklaşırsa ikisi de oval boyunca yarı yarıya açılır. Çizgileri yine kendi vaktinin noktasından çıkar.
+  - Açılma örtüşmeyle orantılıdır, bu yüzden kartlar zıplamadan, yumuşakça kayar.
+  - Yılın en dar günleri (İstanbul, Kars, Edirne, Van; kış ve yaz) her yarım derecede test edilir: kartlar birbirine değmez, kendi vaktinden 12 birimden fazla uzaklaşmaz.
+- **Kerahet halkası:** Sade'deki gibi altın ovalin iki yanında ince bir iz vardır: dışta +6,5, içte −3,5. Kalınlıklar, renkler ve üç durum aynıdır, kerahet sürerken halka da o rengi alır. Dış iz hiçbir kartın altına girmez (parıltısıyla birlikte arada en az 0,5 birim kalır). "Çemberde kerahet halkası" kapalıysa iz çizilmez.
+- **Madalyon:** Yuvarlak dairedeki halkalar oval olarak çizilir: dış halka, soluk iç halka ve uzunluk boyunca eşit aralıklı 36 altın nokta.
+- **Orta alan** (`centerOvalLayout`):
+  - Satırlar ovale sığsın diye yüzde 86 boyutundadır.
+  - Kalan süre ve başlığı sabit durur. Minare noktaların bir nefes altından başlığa kadar uzanır.
+  - Kerahet geri sayımı tek satırdadır, yazı ve süre yan yana ("Kerahete kalan  24:18"). Bu yüzden ilçe satırı hiç yer değiştirmez.
+  - Her satır, her dairede (260 ile 366 arası) altın noktaların içinde kalır; bunu `verify-home-visual-contracts` ölçer.
+- **Performans:** Kartların yeri UI iş parçacığında, her karede tek bir hesapla bulunur (`dialOvalBadges`, worklet). Canlı takipte gün saniyede bir derecenin 240'ta biri kadar ilerler, piksel altıdır. Bu yüzden Elips bunu saniyede bir sessiz adımla alır. Odaklanma ve geri dönüş yaylanmaları akıcı kalır.
+- **Widget'lar:** Tam daireyi çizmeye devam eder.
+
+### Ana sayfa düğmesi
+
+Yerel Saat'in sağındaki kutuda üç minik simge alt alta durur: Tam daire, Sade, Elips. Gösterilen şekil altın renkle yanar.
+
+- Her dokunuş sıradaki şekli getirir (Tam daire → Sade → Elips → Tam daire) ve hafif bir titreşim verir.
+- Bir şekilden ötekine yumuşak bir geçişle (320 ms) geçilir. Uygulama ilk açılırken geçiş yapılmaz.
+- Ekran okuyucu şeklin adını söyler ("Çember: Elips").
+
+### Vakit Renkleri: şekil seçici
+
+Önizlemenin üstünde üç kart yan yana durur, her birinde o şeklin minyatürü var:
+
+- **Minyatürler:**
+  - Kişinin kendi bant renkleri ve kartlarıyla, bugünün vakitleriyle çizilir.
+  - Büyük önizleme nasıl döndüyse minyatürler de öyle durur.
+  - Tam dairede renkli bant görünür, Sade'de çizgili yuvarlak halka, Elips'te oval.
+- **Seçim:** Seçili kartın altın çerçevesi vardır. Dokununca büyük önizleme ve ana sayfa o şekle geçer. Bu, ana sayfadaki düğmeyle aynı ayardır.
+- **Ortak kartlar:** Elips'te Kart, Yazı, Kontur ve Kenarlık seçilir. Bunlar Sade'nin kartlarıdır, yani birinde boyanan öbüründe de görünür. Tam dairenin kartları ayrı kalır.
+
 ## Cihazda kontrol
 
 1. **Hava kutusu:** Derece ve bulut, kendi yarılarının tam ortasında mı?
@@ -215,3 +266,10 @@ Uygulamanın kendi altı rengi artık Okyanus:
    - Kerahet vaktinde Sade'de altın halkanın iki yanında iz çıkıyor mu?
    - Vakit Renkleri'nde Sade seçiliyken kart boyanınca ana sayfadaki Sade değişiyor, tam daire aynı kalıyor mu?
 8. **Okyanus:** Rengi hiç değiştirilmemiş bir telefonda tam daire ve widget'lar Okyanus renklerinde mi? Hazır temalarda Klasik ilk renkleri geri getiriyor mu?
+9. **Elips:**
+   - Yerel Saat'in sağındaki kutuya üç kez dokununca Tam daire → Sade → Elips → Tam daire sırası geliyor mu? Her geçiş yumuşak mı?
+   - Elips'te oval sabit, kartlar oval üzerinde mi? Bir vakit kartına dokununca kartlar yumuşakça kayıp geri dönüyor mu?
+   - Akşam ile Yatsı gibi yakın vakitlerde kartlar birbirine değmeden mi duruyor?
+   - Vakit kartları dairenin altında yukarı çıktı mı, altı kart ilk ekranda tam görünüyor mu?
+   - Kerahete yakın saatte ovalin iki yanında iz ve tek satırlık "Kerahete kalan" yazısı çıkıyor mu?
+   - Vakit Renkleri'nde üç minyatür görünüyor mu? Elips seçilince büyük önizleme ovale dönüyor mu? Elips'te boyanan kart Sade'de de görünüyor mu?

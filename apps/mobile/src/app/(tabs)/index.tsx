@@ -7,11 +7,12 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import Animated,{Easing,interpolateColor,useAnimatedProps,useAnimatedStyle,useReducedMotion,
   useSharedValue,withTiming} from 'react-native-reanimated';
-import {formatCountdown,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,PRAYER_CARD,prayerCardLayout,type PrayerTime} from '@camideyiz/core';
+import {formatCountdown,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,PRAYER_CARD,prayerCardLayout,prayerDialHeight,type PrayerTime} from '@camideyiz/core';
 import Svg,{Text as SvgText} from 'react-native-svg';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import {PrayerWheel} from '@/features/prayer/PrayerWheel';
 import {usePrayerInks,usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
+import {useDialMode} from '@/features/prayer/dialStyleStore';
 import {Atmosphere} from '@/components/LuxuryArtwork';
 import {HomeBrandHeader} from '@/features/prayer/HomeBrandHeader';
 import {useKerahatSettings} from '@/features/prayer/KerahatSettingsProvider';
@@ -186,7 +187,8 @@ function cardInkTransition(from:string,to:string){
  * their tick bar. That room is measured, not assumed, so font and display
  * size, notches and navigation bars are all accounted for. Below DIAL_MIN
  * the dial's ring labels would get too small; only then may the page
- * scroll.
+ * scroll. Elips (owner, 07.12.2026) is two thirds as tall as it is wide:
+ * the room is shared by its height, and the cards come up under it.
  */
 const DIAL_MAX=366;
 const DIAL_MIN=260;
@@ -204,13 +206,15 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
   const dark=colors.isDark;
   const prayerPalette=usePrayerPalette();
   const prayerInks=usePrayerInks();
+  const dialMode=useDialMode().mode;
   // The visible screen and everything above the fold but the dial.
   const [viewport,setViewport]=useState(0);
   const [foldChrome,setFoldChrome]=useState(lastFoldChrome);
   const widthDial=Math.min(width-10,DIAL_MAX);
   const wheelSize=viewport>0&&foldChrome>0
-    ?Math.max(DIAL_MIN,Math.min(widthDial,Math.floor(viewport-foldChrome-FOLD_BREATH)))
+    ?Math.max(DIAL_MIN,Math.min(widthDial,Math.floor((viewport-foldChrome-FOLD_BREATH)/prayerDialHeight(1,dialMode))))
     :widthDial;
+  const wheelHeight=prayerDialHeight(wheelSize,dialMode);
   const chipWidth=Math.max(49,(width-26-10)/6);
   const [pickerOpen,setPickerOpen]=useState(false);
   const [manualIndex,setManualIndex]=useState<number|null>(null);
@@ -316,7 +320,8 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
         onEnableAutoLocation={official.enableAutoLocation}/>
       <DateDivider now={now} timezone={SCHEDULE.timezone} hijriDate={official.days?.today.hijriDate??null}/>
       <View style={styles.wheelStage}>
-        <View style={[styles.halo,{backgroundColor:dark?'rgba(32,182,235,.08)':'rgba(203,168,100,.12)'}]}/>
+        <View style={[styles.halo,dialMode==='oval'?{width:wheelSize*.68,height:wheelHeight*.62,borderRadius:wheelHeight*.31}:null,
+          {backgroundColor:dark?'rgba(32,182,235,.08)':'rgba(203,168,100,.12)'}]}/>
         <PrayerWheel
           kerahatCountdownSettings={kerahatSettings.countdown}
           kerahatRing={kerahatSettings.ring}
@@ -359,7 +364,7 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
           // fold's chrome; it does not depend on the dial, so this settles
           // after one pass.
           const {y,height:barHeight}=event.nativeEvent.layout;
-          const next=Math.ceil(y+barHeight-wheelSize);
+          const next=Math.ceil(y+barHeight-wheelHeight);
           if(Math.abs(next-foldChrome)>=1){lastFoldChrome=next;setFoldChrome(next);}
         }}>
         {SCHEDULE.times.map((item,index)=><View key={item.key} style={{flex:1,alignItems:'center'}}>

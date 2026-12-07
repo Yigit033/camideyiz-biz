@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import {CamideyizBrandLogo} from '@/components/CamideyizBrandLogo';
 import {HomeWeatherTile} from '@/features/weather/HomeWeatherTile';
 import {useAppTheme} from '@/theme/ThemeProvider';
+import {DIAL_MODES} from '@camideyiz/core';
 import type {PrayerPlaceSelection} from './prayerApi';
 import type {PrayerPlaceMode} from './usePrayerSource';
 import type {DevicePlaceStatus} from './useDevicePrayerLocation';
@@ -16,8 +17,8 @@ const HEADER_MIN_CLOCK=64;
 /** Owner (04.12.2026, his sketch): the right half holds the weather and
  * the clock, the weather a little wider. */
 const HEADER_CLOCK_SHARE=.43;
-/** Owner (06.12.2026): the dial switch at the row's right end, one tap
- * between the full dial and Sade. */
+/** Owner (06.12.2026): the dial switch at the row's right end; each tap
+ * brings the next dial, Tam daire, Sade, Elips (07.12.2026), again. */
 const HEADER_DIAL_SWITCH={width:30,small:26} as const;
 
 /** One HH:MM formatter per zone; building one each minute costs a JS frame on Hermes. */
@@ -104,7 +105,7 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
   const rest=half-2*gap-switchWidth;
   const timeWidth=Math.max(HEADER_MIN_CLOCK,Math.round(rest*HEADER_CLOCK_SHARE));
   const weatherWidth=rest-timeWidth;
-  const plain=dial.mode==='plain';
+  const shownDial=DIAL_MODES.find(item=>item.id===dial.mode)!;
   const switchOn=dark?'#ECD19B':'#88652C',switchOff=dark?'rgba(219,203,165,.5)':'rgba(136,101,44,.45)';
   // Location texts in grey (owner): the place reads quietly beside the clock.
   const placeInk=dark?'#C3D0DA':'#55635D';
@@ -224,29 +225,32 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
         }}>{localClock}</Text>
       </View>
 
-      {/* Tam daire / Sade: both little dials stacked, the one shown lit;
-          a tap anywhere on the tile switches. */}
-      <Pressable accessibilityRole="switch" accessibilityLabel="Sade daire"
-        accessibilityState={{checked:plain}}
+      {/* Tam daire / Sade / Elips: the three little dials stacked, the one
+          shown lit; a tap anywhere on the tile brings the next. */}
+      <Pressable accessibilityRole="button" accessibilityLabel={'Çember: '+shownDial.name}
+        accessibilityHint="Sıradaki çembere geçer"
         onPress={()=>{
           Haptics.selectionAsync().catch(()=>undefined);
-          dial.toggle();
+          dial.next();
         }}
         hitSlop={{top:6,bottom:6,right:6}}
         style={({pressed})=>({
           ...tile,width:switchWidth,
           borderColor:dark?'rgba(212,185,126,.46)':'#D6B97E',
           backgroundColor:dark?'rgba(16,48,71,.94)':'#FBF2DE',
-          alignItems:'center',justifyContent:'center',gap:2,
+          alignItems:'center',justifyContent:'center',gap:1,
           opacity:pressed?.78:1,
         })}>
-        {([false,true] as const).map(mode=><View key={String(mode)} style={{
-          width:switchWidth-6,height:(tile.height-10)/2,borderRadius:9,
-          alignItems:'center',justifyContent:'center',
-          backgroundColor:mode===plain?(dark?'rgba(236,209,155,.16)':'rgba(136,101,44,.12)'):'transparent',
-        }}>
-          <DialModeGlyph plain={mode} color={mode===plain?switchOn:switchOff}/>
-        </View>)}
+        {DIAL_MODES.map(item=>{
+          const on=item.id===dial.mode;
+          return <View key={item.id} style={{
+            width:switchWidth-6,height:(tile.height-8)/3,borderRadius:7,
+            alignItems:'center',justifyContent:'center',
+            backgroundColor:on?(dark?'rgba(236,209,155,.16)':'rgba(136,101,44,.12)'):'transparent',
+          }}>
+            <DialModeGlyph mode={item.id} size={small?13:14} color={on?switchOn:switchOff}/>
+          </View>;
+        })}
       </Pressable>
     </View>
   </View>;
