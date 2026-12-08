@@ -105,6 +105,26 @@ Metin hiçbir şekilde değiştirilmez. `scripts/build-quran-data.mjs` Tanzil'in
 
 Yayından önce meal kullanımı için Diyanet İşleri Başkanlığı'ndan teyit alınması önerilir.
 
+## 6. Zikirler
+
+Zikir ekranında **Tesbihat** ve **Zikirmatik** sekmelerinin arasına **Zikirler** sekmesi eklendi. Sekme, sahihhadisler.com'daki "Namazdan Sonra Yapılacak Dualar" sayfasının 21 maddesini aynı sırayla, sayılarıyla ve vakitleriyle gösterir. Maddeler üç bölümde toplanır:
+
+- **Her namazdan sonra:** tekbir, istiğfar, selam duası, Lâ Mâni‘a, Lâ Havle, Allâhümme E‘innî, 33'er tesbih, tahmid ve tekbir, tevhid ve Âyetü'l-Kürsî.
+- **Sabah ve akşam namazlarından sonra:** İhlâs, Felak ve Nâs (üçer kere) ile E‘ûzü bi-Kelimâtillâh.
+- **Dileyenler için:** İlmen Nâfi‘a, yüz istiğfar, yüz ya da on tevhid, Sübhânallâhi ve Bihamdihî, Adede Halkıhî, Seyyidü'l-İstiğfâr, Yâ Hayyu Yâ Kayyûm, Bike Asbahnâ, Bike Emseynâ ve Allâhümme Âfinî.
+
+Her kartta Arapça metin, okunuş, anlam, kaç kere okunacağı ve gerekiyorsa hangi namazdan sonra okunacağı yer alır. Sure kartlarında **Kur’an-ı Kerim’de aç** düğmesi vardır.
+
+Kaynak sayfa Arapçayı verir; anlamı yalnızca Seyyidü'l-İstiğfâr'da vardır. Notta da belirtildiği gibi okunuş ve anlamlar tamamlandı:
+
+- **Tesbihatta zaten olan metinler:** İstiğfar, selam duası, 33'ler, tevhid ve Âyetü'l-Kürsî, uygulamanın Diyanet'le doğrulanmış metinleridir. Böylece aynı metin her yerde aynı okunur.
+- **Sureler:** İhlâs, Felak ve Nâs, uygulamadaki Kur'an'ın Tanzil metni ve Diyanet mealidir. Gate bunları harfi harfine denetler.
+- **Sayfadaki yazım hataları düzeltildi:**
+  - "لاَ إِلَهِ" yerine "لَا إِلَهَ";
+  - elif üzerindeki fetha;
+  - "الْمَصِيرَ" yerine "الْمَصِيرُ";
+  - son duada iki kez yazılan sığınma cümlesi bir kez yazıldı (hadisteki gibi).
+
 ## 9. Ayarlar sekmesi
 
 Alt menüde "Diğer" yerine **Ayarlar** yazıyor; simgesi de dişli çark oldu.

@@ -25,3 +25,4 @@ export * from './prayerColors';
 export * from './dialStyle';
 export * from './quranSuras';
 export * from './quranReader';
+export * from './postPrayerZikirs';

@@ -2,10 +2,13 @@ import {useEffect,useState,type ReactNode} from 'react';
 import {Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather} from '@expo/vector-icons';
-import {router} from 'expo-router';
+import {router,useLocalSearchParams} from 'expo-router';
 import {activateKeepAwakeAsync,deactivateKeepAwake} from 'expo-keep-awake';
 import Svg,{Circle,Defs,LinearGradient,Stop} from 'react-native-svg';
-import {TESBIHAT,ZIKIRLER,ZIKIR_TARGETS,tesbihatFraction,type DevotionText} from '@camideyiz/core';
+import {
+  POST_PRAYER_ZIKIRS,TESBIHAT,ZIKIRLER,ZIKIR_SECTIONS,ZIKIR_TARGETS,tesbihatFraction,
+  type DevotionText,type PostPrayerZikir,
+} from '@camideyiz/core';
 import {ArabesqueCorner} from '@/components/LuxuryArtwork';
 import {TesbihMark} from '@/features/devotion/TesbihMark';
 import {TESBIHAT_TOTAL,devotion,useDevotion} from '@/features/devotion/devotionStore';
@@ -16,10 +19,16 @@ import {useAppTheme} from '@/theme/ThemeProvider';
  * as Din İşleri Yüksek Kurulu describes it, and a free zikirmatik. A tap
  * anywhere on the ring counts, with a light tick; a finished step and a
  * finished tesbihat are felt too. The screen stays awake while open.
+ * Zikirler (Notlar-2 §6, 08.12.2026): what is read after the prayers, in
+ * the order of sahihhadisler.com's "Namazdan Sonra Yapılacak Dualar",
+ * each with its Arabic, reading, meaning, count and time.
  */
 const GOLD='#E9C77E';
 const KEEP_AWAKE_TAG='camideyiz-zikir';
-type Tab='tesbihat'|'zikirmatik';
+type Tab='tesbihat'|'zikirler'|'zikirmatik';
+const TABS:readonly {key:Tab;title:string}[]=[
+  {key:'tesbihat',title:'Tesbihat'},{key:'zikirler',title:'Zikirler'},{key:'zikirmatik',title:'Zikirmatik'},
+];
 
 function Ring({size,fraction,onPress,label,children}:{size:number;fraction:number;onPress:()=>void;
   label:string;children:ReactNode}){
@@ -188,10 +197,57 @@ function Zikirmatik({ring,compact}:{ring:number;compact:boolean}){
   </View>;
 }
 
+function ZikirCard({item,number}:{item:PostPrayerZikir;number:number}){
+  const {colors}=useAppTheme();
+  const long=item.arabic.length>120;
+  return <View style={[styles.zikirCard,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+    <View style={styles.zikirHead}>
+      <View style={[styles.zikirNumber,{borderColor:colors.gold}]}>
+        <Text style={{color:colors.gold,fontSize:11.5,fontWeight:'800',fontVariant:['tabular-nums']}}>{number}</Text>
+      </View>
+      <Text style={[styles.zikirName,{color:colors.text}]}>{item.name}</Text>
+      <View style={[styles.zikirCount,{backgroundColor:colors.isDark?'rgba(233,199,126,.14)':'rgba(168,138,92,.12)'}]}>
+        <Text style={{color:colors.text,fontSize:11.5,fontWeight:'800'}}>{item.count}</Text>
+      </View>
+    </View>
+    {item.when?<View style={styles.zikirWhen}>
+      <Feather name="clock" size={13} color={colors.gold}/>
+      <Text style={{flex:1,color:colors.muted,fontSize:12.5,fontWeight:'600'}}>{item.when}</Text>
+    </View>:null}
+    <Text selectable style={[styles.arabic,{color:colors.text,fontSize:long?21:25,lineHeight:long?44:50}]}>
+      {item.arabic}
+    </Text>
+    <Text selectable style={[styles.reading,{color:colors.text,fontSize:15,lineHeight:23}]}>{item.reading}</Text>
+    {item.meaning.split('\n\n').map((paragraph,i)=><Text key={i} selectable
+      style={[styles.meaning,{color:colors.muted}]}>{paragraph}</Text>)}
+    {item.sura?<Pressable accessibilityRole="link" accessibilityLabel={item.name+', Kur’an-ı Kerim’de aç'}
+      onPress={()=>router.push({pathname:'/kuran',params:{sure:String(item.sura)}})}
+      style={[styles.zikirLink,{borderColor:colors.border}]}>
+      <Feather name="book-open" size={15} color={colors.gold}/>
+      <Text style={{color:colors.text,fontSize:13,fontWeight:'700'}}>Kur’an-ı Kerim’de aç</Text>
+    </Pressable>:null}
+  </View>;
+}
+
+function Zikirler(){
+  const {colors}=useAppTheme();
+  let number=0;
+  return <ScrollView style={{flex:1}} contentContainerStyle={styles.zikirList} showsVerticalScrollIndicator={false}>
+    {ZIKIR_SECTIONS.map(section=><View key={section.key} style={{gap:10}}>
+      <Text style={[styles.sectionTitle,{color:colors.gold}]}>{section.title.toLocaleUpperCase('tr-TR')}</Text>
+      {POST_PRAYER_ZIKIRS.filter(item=>item.section===section.key).map(item=>{
+        number++;
+        return <ZikirCard key={item.id} item={item} number={number}/>;
+      })}
+    </View>)}
+  </ScrollView>;
+}
+
 export default function ZikirScreen(){
   const {colors}=useAppTheme();
   const {height,width}=useWindowDimensions();
-  const [tab,setTab]=useState<Tab>('tesbihat');
+  const params=useLocalSearchParams<{tab?:string}>();
+  const [tab,setTab]=useState<Tab>(TABS.some(item=>item.key===params.tab)?params.tab as Tab:'tesbihat');
   const compact=height<720||width<360;
   const ring=Math.round(Math.min(width*.52,compact?176:212));
   useEffect(()=>{
@@ -206,7 +262,7 @@ export default function ZikirScreen(){
       </Pressable>
       <View style={{flex:1}}>
         <Text style={[styles.title,{color:colors.text}]}>Zikir</Text>
-        <Text style={[styles.subtitle,{color:colors.muted}]}>Namaz sonrası tesbihat ve zikirmatik</Text>
+        <Text style={[styles.subtitle,{color:colors.muted}]}>Namaz sonrası tesbihat, zikirler ve zikirmatik</Text>
       </View>
       <View style={[styles.mark,{backgroundColor:colors.isDark?'#104263':'#0A6E55'}]}>
         <ArabesqueCorner dark width={40}/>
@@ -214,18 +270,20 @@ export default function ZikirScreen(){
       </View>
     </View>
     <View accessibilityRole="tablist" style={[styles.tabs,{backgroundColor:colors.surface,borderColor:colors.border}]}>
-      {(['tesbihat','zikirmatik'] as const).map(item=>{
-        const active=tab===item;
-        return <Pressable key={item} accessibilityRole="tab" accessibilityState={{selected:active}}
-          onPress={()=>setTab(item)}
+      {TABS.map(item=>{
+        const active=tab===item.key;
+        return <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{selected:active}}
+          onPress={()=>setTab(item.key)}
           style={[styles.tab,active?{backgroundColor:colors.accentStrong}:null]}>
           <Text style={{color:active?'#FFFFFF':colors.muted,fontWeight:'800',fontSize:13}}>
-            {item==='tesbihat'?'Tesbihat':'Zikirmatik'}
+            {item.title}
           </Text>
         </Pressable>;
       })}
     </View>
-    {tab==='tesbihat'?<Tesbihat ring={ring} compact={compact}/>:<Zikirmatik ring={ring} compact={compact}/>}
+    {tab==='tesbihat'?<Tesbihat ring={ring} compact={compact}/>
+      :tab==='zikirler'?<Zikirler/>
+      :<Zikirmatik ring={ring} compact={compact}/>}
   </SafeAreaView>;
 }
 
@@ -257,4 +315,13 @@ const styles=StyleSheet.create({
   medal:{width:104,height:104,borderRadius:52,borderWidth:2,alignItems:'center',justifyContent:'center',marginBottom:10},
   doneTitle:{fontSize:24,fontWeight:'700',fontFamily:'serif'},
   doneText:{fontSize:15,textAlign:'center'},
+  zikirList:{paddingHorizontal:16,paddingTop:14,paddingBottom:28,gap:18},
+  sectionTitle:{fontSize:11.5,fontWeight:'800',letterSpacing:1.2,paddingHorizontal:4},
+  zikirCard:{borderRadius:18,borderWidth:1,paddingHorizontal:16,paddingTop:13,paddingBottom:15,gap:10},
+  zikirHead:{flexDirection:'row',alignItems:'center',gap:10},
+  zikirNumber:{width:26,height:26,borderRadius:13,borderWidth:1.2,alignItems:'center',justifyContent:'center'},
+  zikirName:{flex:1,fontSize:15,fontWeight:'800',fontFamily:'serif'},
+  zikirCount:{borderRadius:11,paddingHorizontal:9,paddingVertical:4},
+  zikirWhen:{flexDirection:'row',alignItems:'center',gap:6,marginTop:-2},
+  zikirLink:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,height:40,borderRadius:12,borderWidth:1,marginTop:2},
 });

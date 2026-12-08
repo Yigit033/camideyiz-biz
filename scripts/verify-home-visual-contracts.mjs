@@ -686,6 +686,12 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
   assert.match(zikir,/activateKeepAwakeAsync\(KEEP_AWAKE_TAG\)/,'the screen stays awake while counting');
   for(const part of ['<Ring size={ring}','devotion.tap','devotion.zikirTap','ZIKIR_TARGETS.map'])
     assert.ok(zikir.includes(part),'zikir screen: '+part);
+  // Notlar-2 §6: the Zikirler after the prayers, by section, each with its
+  // Arabic, reading, meaning, count and time; a sura opens in the Qur'an.
+  for(const part of ["{key:'zikirler',title:'Zikirler'}",'ZIKIR_SECTIONS.map(section=>',
+    'POST_PRAYER_ZIKIRS.filter(item=>item.section===section.key)','{item.arabic}','{item.reading}',
+    "item.meaning.split('\\n\\n')",'{item.count}','{item.when}',"router.push({pathname:'/kuran',params:{sure:String(item.sura)}})"])
+    assert.ok(zikir.includes(part),'zikirler: '+part);
   for(const part of ['{dua.when}','{dua.arabic}','OKUNUŞU','{dua.reading}','ANLAMI','dua.meaning.split'])
     assert.ok(dualar.includes(part),'namaz duaları screen: '+part);
   // Sources: Diyanet's own publications; Tanzil credited, as its terms ask.

@@ -15,13 +15,14 @@ const dir='apps/mobile/src/features/quran/data/';
 const {QURAN_SURAS}=await import('../packages/core/src/quranSuras.ts');
 const {TESBIHAT}=await import('../packages/core/src/prayerDevotions.ts');
 const {splitBesmele,mealGroups}=await import('../packages/core/src/quranReader.ts');
+const {POST_PRAYER_ZIKIRS}=await import('../packages/core/src/postPrayerZikirs.ts');
 
 assert.equal(QURAN_SURAS.length,114);
 assert.equal(QURAN_SURAS.reduce((sum,sura)=>sum+sura.ayahs,0),6236);
 const files=readdirSync(resolve(root,dir)).filter(name=>/^s\d{3}\.ts$/.test(name)).sort();
 assert.equal(files.length,114);
 const arabic=[],meal=[];
-let besmeles=0,grouped=0;
+let besmeles=0,grouped=0,suras=0;
 for(const sura of QURAN_SURAS){
   const name='s'+String(sura.n).padStart(3,'0')+'.ts';
   const source=read(dir+name);
@@ -40,8 +41,16 @@ for(const sura of QURAN_SURAS){
   if(split.besmele){besmeles++;assert.equal(split.besmele+' '+split.verse,ar[0]);}
   else assert.ok(sura.n===1||sura.n===9,name+': besmele');
   grouped+=mealGroups(tr).filter(group=>group.to>group.from).length;
+  // The muavvizât in the Zikirler (Notlar-2 §6) are the reader's own text.
+  const zikir=POST_PRAYER_ZIKIRS.find(item=>item.sura===sura.n);
+  if(zikir){
+    assert.equal(zikir.arabic,[split.verse,...ar.slice(1)].join(' '),zikir.id+': Tanzil\'s Arabic');
+    assert.equal(zikir.meaning,mealGroups(tr).map(group=>group.text).join(' '),zikir.id+': the Diyanet meal');
+    suras++;
+  }
   if(sura.n===2)assert.equal(ar[254],TESBIHAT.find(step=>step.id==='ayetel-kursi').arabic,'Âyetü\'l-Kürsî as in the tesbihat');
 }
+assert.equal(suras,3,'İhlâs, Felak and Nâs in the Zikirler');
 assert.equal(besmeles,112,'a besmele above all suras but el-Fâtiha and et-Tevbe');
 assert.ok(grouped>500,'the shared renderings of the meal are grouped');
 const sha=text=>createHash('sha256').update(text,'utf8').digest('hex');
