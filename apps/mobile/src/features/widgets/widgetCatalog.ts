@@ -20,9 +20,19 @@ export type WidgetCatalogEntry={
 };
 
 export const WIDGET_CATALOG:readonly WidgetCatalogEntry[]=[
+  // The 1×1s first, side by side on the screen (Notlar-2 §12, 08.12.2026).
   {provider:'CompactPrayerWidgetProvider',title:'Tekli Vakit',cols:1,rows:1,
-    shows:'Logo, sıradaki vakit ve saati, altında kalan süre.',
-    pick:'Tek karede hem saati hem kalan süreyi görmek için.'},
+    shows:'Logo, sıradaki vaktin adı ve saati, altında kalan süre.',
+    pick:'Saati ve kalan süreyi tek karede birlikte görmek için.'},
+  {provider:'CountdownTileWidgetProvider',title:'Kalan Süre 1×1',cols:1,rows:1,
+    shows:'Sıradaki vaktin simgesi ve adı, altında iri kalan süre.',
+    pick:'Yalnızca ne kadar kaldığını büyük rakamlarla görmek için.'},
+  {provider:'NextTimeTileWidgetProvider',title:'Vakit Saati 1×1',cols:1,rows:1,
+    shows:'Sıradaki vaktin simgesi, adı ve iri yazılmış saati.',
+    pick:'Geri sayım olmadan, vaktin saatini sade görmek için.'},
+  {provider:'RingTileWidgetProvider',title:'Mini Çember 1×1',cols:1,rows:1,
+    shows:'Günün vakit çemberi, ortasında sıradaki vakit ve saati.',
+    pick:'Ana sayfadaki çemberi tek karede görmek için.'},
   {provider:'NextWidePrayerWidgetProvider',title:'Sıradaki Vakit 2×1',cols:2,rows:1,
     shows:'Sıradaki vakit, büyük kalan süre, ilçe ve iki tarih.',
     pick:'Bir sıra yer ayırıp tarihleri de görmek için.'},

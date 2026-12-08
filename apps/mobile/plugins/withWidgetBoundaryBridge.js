@@ -54,6 +54,14 @@ const PROVIDERS=[
     info:'widget_next_wide_info'},
   {name:'PrayerDialListWidgetProvider',title:'Vakit Çemberi Listeli',
     info:'widget_ring_list_info'},
+  // Notlar-2 §12 (owner, 08.12.2026): more 1×1s, each plainly unlike the
+  // Tekli Vakit: only the countdown, only the clock, or the ring.
+  {name:'CountdownTileWidgetProvider',title:'Kalan Süre 1×1',
+    info:'widget_tile_countdown_info'},
+  {name:'NextTimeTileWidgetProvider',title:'Vakit Saati 1×1',
+    info:'widget_tile_time_info'},
+  {name:'RingTileWidgetProvider',title:'Mini Çember 1×1',
+    info:'widget_ring_tile_info'},
 ];
 const RESOURCES={
   layout:[
@@ -70,6 +78,9 @@ const RESOURCES={
     'widget_prayer_row.xml','widget_prayer_row_light.xml',
     'widget_prayer_column.xml','widget_prayer_column_light.xml',
     'widget_next_wide.xml','widget_next_wide_light.xml',
+    'widget_tile_countdown.xml','widget_tile_countdown_light.xml',
+    'widget_tile_time.xml','widget_tile_time_light.xml',
+    'widget_ring_tile.xml','widget_ring_tile_light.xml',
   ],
   drawable:[
     'widget_bg.xml','widget_bg_light.xml',
@@ -107,6 +118,7 @@ const RESOURCES={
     'widget_slim_prayer_info.xml','widget_ring_square_info.xml',
     'widget_prayer_row_info.xml','widget_prayer_column_info.xml',
     'widget_next_wide_info.xml','widget_ring_list_info.xml',
+    'widget_tile_countdown_info.xml','widget_tile_time_info.xml','widget_ring_tile_info.xml',
   ],
 };
 // Day/night aliases (`*_auto` layouts/drawables) and picker descriptions.

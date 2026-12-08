@@ -14,6 +14,9 @@
   <item name="widget_ring_square_auto" type="layout">@layout/widget_ring_square_light</item>
   <item name="widget_prayer_row_auto" type="layout">@layout/widget_prayer_row_light</item>
   <item name="widget_prayer_column_auto" type="layout">@layout/widget_prayer_column_light</item>
+  <item name="widget_tile_countdown_auto" type="layout">@layout/widget_tile_countdown_light</item>
+  <item name="widget_tile_time_auto" type="layout">@layout/widget_tile_time_light</item>
+  <item name="widget_ring_tile_auto" type="layout">@layout/widget_ring_tile_light</item>
   <item name="widget_box_auto" type="drawable">@drawable/widget_box_light</item>
   <item name="widget_box_kerahet_auto" type="drawable">@drawable/widget_box_kerahet_light</item>
   <item name="widget_cell_auto" type="drawable">@drawable/widget_cell_light</item>
@@ -41,4 +44,7 @@
   <string name="widget_ring_square_description">Merkezinde kalan süre olan kare vakit çemberi</string>
   <string name="widget_prayer_row_description">İlçe, tarihler, kalan süre ve altı vakit; 3×1 ile 6×1 arasında ölçeklenir</string>
   <string name="widget_prayer_column_description">Altı vakit dikey şeritte; uzadıkça kalan süre ve tarih eklenir</string>
+  <string name="widget_tile_countdown_description">Sıradaki vakte kalan süre, iri rakamlarla</string>
+  <string name="widget_tile_time_description">Sıradaki vaktin adı ve saati, sade ve iri</string>
+  <string name="widget_ring_tile_description">Tek karede vakit çemberi, ortasında sıradaki vakit</string>
 </resources>

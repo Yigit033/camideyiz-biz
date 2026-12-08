@@ -344,7 +344,8 @@ const slimXml=read(p+'widget_slim_prayer.xml');
 assert.match(slimXml,/android:text="KALAN SÜRE"[^>]*autoSizeTextType="uniform"/);
 // Ring centre text sits in a box proportional to the ring (weighted spacers),
 // so it scales with the ring instead of floating at a fixed sp size.
-for(const name of ['widget_ring_mini','widget_ring_square','widget_ring_premium']){
+// The 1×1 Mini Çember (Notlar-2 §12, 08.12.2026) centres its text in the ring too.
+for(const name of ['widget_ring_mini','widget_ring_square','widget_ring_premium','widget_ring_tile']){
   const xml=read(p+name+'.xml');
   // The weighted stage centres an exact-square frame (Android 12+ sizes), so
   // the centre text box is the ring itself on tall ColorOS cells.
@@ -487,7 +488,7 @@ assert.ok(boxes>=66,'box audit lost coverage ('+boxes+' boxes)');
 // stage, so these constants must follow the layouts (a taller chip with a
 // stale constant pushes the ring stroke under the chip).
 for(const [name,key] of [['widget_ring_mini','MINI'],['widget_ring_square','SQUARE'],
-    ['widget_ring_premium','PREMIUM']]){
+    ['widget_ring_premium','PREMIUM'],['widget_ring_tile','TILE']]){
   const root=tree(read(p+name+'.xml'));
   const x=pad(root,'Start')+pad(root,'End');
   let y=pad(root,'Top')+pad(root,'Bottom');
@@ -1006,7 +1007,7 @@ for(const pattern of [
 ])assert.match(scheduler,pattern);
 assert.match(scheduler,/city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+turn\+"\|"\+kerahat,next,/,
   '4×4 repaints when kerahet starts or ends');
-assert.match(scheduler,/dated\+"\|"\+city\+"\|"\+kerahat,city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+turn\+"\|"\+kerahat\};/,
+assert.match(scheduler,/dated\+"\|"\+city\+"\|"\+kerahat,city\+"\|"\+date\+"\|"\+next\+"\|"\+day\+turn\+"\|"\+kerahat,\n/,
   'the listed dial turns and repaints like the 4×4');
 // Widget Design 11.3 — owner (29.11.2026): the listed prayers wear the dial's
 // colours (outline and icon in the prayer colour, the current one filled
@@ -1238,6 +1239,11 @@ let stacks=0;
   const STACKS=[
     ['widget_compact_prayer','widget_compact_next_row',['widget_compact_name']],
     ['widget_compact_prayer','widget_compact_remaining_row',['widget_compact_remaining_label','widget_compact_countdown']],
+    // Notlar-2 §12 (08.12.2026): Kalan Süre's prayer row and countdown box,
+    // and Vakit Saati, which is one stack from edge to edge.
+    ['widget_tile_countdown','widget_tile_countdown_head',['row:widget_tile_countdown_name']],
+    ['widget_tile_countdown','widget_tile_countdown_box',['widget_tile_countdown_timer']],
+    ['widget_tile_time','widget_tile_time_root',['widget_tile_time_icon','widget_tile_time_name','widget_tile_time_clock']],
     ['widget_next_prayer','widget_next_countdown_row',['widget_next_kalan','widget_next_countdown']],
     ['widget_prayer_day','widget_day_remaining_row',['widget_day_footer','widget_day_countdown']],
     ['widget_prayer_strip','widget_strip_remaining_row',['widget_strip_next','widget_strip_countdown']],
@@ -1257,7 +1263,8 @@ let stacks=0;
   ];
   // Lines that come and go have their own spacer, shown and hidden with them:
   // the column box's name ("Akşama") and its "Kerahet".
-  const GAPS={widget_col_remaining:{1:'widget_col_gap_next',3:'widget_col_gap_kerahet'}};
+  const GAPS={widget_col_remaining:{1:'widget_col_gap_next',3:'widget_col_gap_kerahet'},
+    widget_tile_time_root:{1:'widget_tile_time_gap_icon'}};
   for(const [file,id,lines] of STACKS){
     for(const suffix of ['','_light']){
       const box=byId(tree(read(p+file+suffix+'.xml')),id);
@@ -1311,6 +1318,157 @@ let stacks=0;
   for(const family of ['small','compact','slim'])
     assert.match(scheduler,new RegExp('updateSized\\(manager,'+family+',size->'),family+' is built per launcher size');
 }
+// Widget Design 14 — Notlar-2 §12 (owner, 08.12.2026): three more 1×1s,
+// each plainly unlike the Tekli Vakit and each other: Kalan Süre (only the
+// countdown, large), Vakit Saati (only the clock, no ticking) and Mini
+// Çember (the ring with the next prayer inside). Families 13–15, appended.
+const TILES=[
+  {provider:'CountdownTileWidgetProvider',file:'widget_tile_countdown',index:13,code:41032,short:'tile:countdown',
+    title:'Kalan Süre 1×1',list:'countdownTile',next:'timeTile'},
+  {provider:'NextTimeTileWidgetProvider',file:'widget_tile_time',index:14,code:41033,short:'tile:time',
+    title:'Vakit Saati 1×1',list:'timeTile',next:'ringTile'},
+  {provider:'RingTileWidgetProvider',file:'widget_ring_tile',index:15,code:41034,short:'ring:tile',
+    title:'Mini Çember 1×1',list:'ringTile',next:null},
+];
+{
+  const names=[...scheduler.match(/private static final String\[\] NAMES = \{([\s\S]*?)\};/)[1].matchAll(/"(\w+)"/g)]
+    .map(m=>m[1]);
+  const shorts=[...scheduler.match(/private static String launcherShortName\(int index\)\{\s*return new String\[\]\{([\s\S]*?)\}\[index\];/)[1]
+    .matchAll(/"([\w:]+)"/g)].map(m=>m[1]);
+  assert.equal(names.length,16,'sixteen widget families');
+  assert.equal(shorts.length,names.length,'a launcher short name per family');
+  // A launcher reason is matched by its END: no family's reason may end with
+  // another family's short name, or one widget's update would repaint another.
+  for(const a of shorts)for(const b of shorts)
+    if(a!==b)assert.ok(!('launcher:update:'+a).endsWith(b),'"'+a+'" is taken for "'+b+'"');
+  assert.match(scheduler,/manager\.getAppWidgetIds\(component\(context,NAMES\[15\]\)\)\n\s*\};/,
+    'all sixteen families are inventoried');
+  assert.match(scheduler,/result\.put\("installedCountdownTile",counts\[13\]\);\s*result\.put\("installedNextTimeTile",counts\[14\]\);\s*result\.put\("installedRingTile",counts\[15\]\);/);
+  // Every tap opens the app with a request code of its own.
+  const codes=[...scheduler.matchAll(/launchAction\(context,(\d+)\)|prepared\[1\],(\d+)\)|getBroadcast\(context,(\d+),/g)]
+    .map(m=>Number(m[1]??m[2]??m[3]));
+  assert.ok(codes.length>=19,'request codes found ('+codes.length+')');
+  assert.equal(new Set(codes).size,codes.length,'request codes are unique: '+codes.join(','));
+  const day=read(p+'widget_values.xml'),night=read(p+'widget_values_night.xml');
+  for(const tile of TILES){
+    const label=tile.title;
+    assert.equal(names[tile.index]+'Provider',tile.provider,label+': family '+tile.index);
+    assert.equal(shorts[tile.index],tile.short,label+': launcher short name');
+    // Registered: picker entry, the provider class, layouts in both themes and the 1×1 info.
+    assert.ok(plugin.includes("{name:'"+tile.provider+"',title:'"+tile.title+"',\n    info:'"+tile.file+"_info'},"),
+      label+': declared in PROVIDERS, shown in the picker');
+    for(const file of [tile.file+'.xml',tile.file+'_light.xml',tile.file+'_info.xml'])
+      assert.ok(plugin.includes("'"+file+"'"),label+': CNG copies '+file);
+    const info=read(p+tile.file+'_info.xml');
+    for(const rule of [/android:targetCellWidth="1"/,/android:targetCellHeight="1"/,/android:resizeMode="none"/,
+        /android:minWidth="68dp"/,/android:minHeight="68dp"/,/android:updatePeriodMillis="1800000"/,
+        /android:widgetCategory="home_screen\|keyguard"/])
+      assert.match(info,rule,label+' info');
+    assert.ok(day.includes('<item name="'+tile.file+'_auto" type="layout">@layout/'+tile.file+'_light</item>'));
+    assert.ok(night.includes('<item name="'+tile.file+'_auto" type="layout">@layout/'+tile.file+'</item>'));
+    const description=day.match(new RegExp('<string name="'+tile.file+'_description">([^<]+)</string>'))?.[1];
+    assert.ok(description,label+': a picker description');
+    assert.doesNotMatch(description,/[Nn]ative|APK|[Ll]auncher|[Ww]idget|Chronometer/,label+': plain words');
+    for(const suffix of ['','_light']){
+      const file=tile.file+suffix,xml=read(p+file+'.xml');
+      assert.ok(xml.includes('android:id="@+id/'+tile.file+'_root"'),file+' root');
+      assert.match(xml,suffix?/android:background="@drawable\/widget_bg_light"/:/android:background="@drawable\/widget_bg"/);
+      assert.doesNotMatch(xml,/android:singleLine=|<View\b|android:(fontFamily|typeface|textFontWeight|textAppearance)=/,
+        file+': supported tags, one system font');
+      assert.doesNotMatch(xml,/android:text="(\d{2}:\d{2}|[^"]*(?:[Kk]erahet|KERAHET))/,file+': no made-up clock, no kerahet text');
+      // Dark: the mark's cyan, gold and white on midnight blue, never green.
+      if(!suffix)for(const [hex] of xml.matchAll(/#[0-9A-Fa-f]{6}\b/g))
+        assert.ok(['#F1F7F8','#F4D392','#3CC8F5','#F0C97F'].includes(hex.toUpperCase()),file+': ink '+hex);
+    }
+    // Rendered on its own: dirty only for this family, per launcher size, tap opens the app.
+    const start=scheduler.indexOf('int[] '+tile.list+'=widgetIds['+tile.index+'];');
+    assert.ok(start>0,label+': render block');
+    const end=tile.next?scheduler.indexOf('int[] '+tile.next+'=',start):scheduler.indexOf('return count;',start);
+    const block=scheduler.slice(start,end);
+    assert.match(block,new RegExp('if\\('+tile.list+'\\.length>0&&dirty\\['+tile.index+'\\]&&isCurrentGeneration\\(generation\\)\\)'));
+    assert.match(block,new RegExp('updateSized\\(manager,'+tile.list+',size->'),label+' is built per launcher size');
+    assert.ok(block.includes('R.layout.'+tile.file+'_light,R.layout.'+tile.file+',')&&
+      block.includes('R.layout.'+tile.file+'_auto'),label+': light, dark and day/night layouts');
+    assert.ok(block.includes('setOnClickPendingIntent(R.id.'+tile.file+'_root,launchAction(context,'+tile.code+'))'),
+      label+': the whole card opens the app');
+    assert.match(block,new RegExp('count\\+='+tile.list+'\\.length;'));
+    tile.block=block;
+  }
+  const [countdown,time,ringTile]=TILES.map(t=>t.block);
+  // Keys: Kalan Süre repaints with the prayer and kerahet, Vakit Saati with
+  // the prayer alone (no ticking), Mini Çember also with each ring turn.
+  assert.match(scheduler,/kerahat,\n(\s*\/\/[^\n]*\n)*\s*next\+"\|"\+kerahat,next,date\+"\|"\+next\+"\|"\+day\+turn\};/,
+    'family keys 13–15');
+  // Kalan Süre: no mark, the prayer's icon and name over one blue Chronometer
+  // in an outlined box whose outline alone turns orange during kerahet.
+  for(const suffix of ['','_light']){
+    const xml=read(p+'widget_tile_countdown'+suffix+'.xml');
+    assert.doesNotMatch(xml,/widget_brand_mark/,'Kalan Süre has no mark');
+    assert.equal((xml.match(/<Chronometer\b/g)??[]).length,1);
+    const blue=suffix?'#0C76B4':'#3CC8F5';
+    assert.ok(element(xml,'widget_tile_countdown_timer').includes('android:textColor="'+blue+'"'),'the countdown is blue');
+    assert.match(element(xml,'widget_tile_countdown_box'),/android:background="@drawable\/widget_box_(dark|light)"/);
+    const box=byId(tree(xml),'widget_tile_countdown_box');
+    assert.ok(pad(box,'Start')===pad(box,'End')&&pad(box,'Top')===pad(box,'Bottom'),'symmetric box insets');
+    assert.equal(pad(box,'Start'),k('TILE_BOX_PAD_X'),'TILE_BOX_PAD_X follows the layout');
+    assert.equal(pad(box,'Top'),k('TILE_BOX_PAD_Y'),'TILE_BOX_PAD_Y follows the layout');
+    const head=byId(tree(xml),'widget_tile_countdown_head');
+    near(weight(head),k('TILE_HEAD'),'Kalan Süre prayer row');
+    near(weight(box),k('TILE_BOX'),'Kalan Süre countdown box');
+    assert.equal(dp(box,'layout_marginTop'),k('TILE_GAP'),'TILE_GAP follows the layout');
+    assert.equal(pad(tree(xml),'Top'),k('TILE_PAD'),'TILE_PAD follows the layout');
+    assert.match(element(xml,'widget_tile_countdown_icon'),/android:src="@drawable\/widget_ic_imsak"/);
+    // The countdown is the hero: larger than the name at every size.
+    assert.ok(font(xml,'widget_tile_countdown_timer')>font(xml,'widget_tile_countdown_name'));
+  }
+  assert.match(countdown,/setCountdown\(card,R\.id\.widget_tile_countdown_timer,nextAt,now\);/);
+  assert.match(countdown,/prayerIcon\(card,look,tints,R\.id\.widget_tile_countdown_icon,prayer,tileName\);/);
+  assert.match(countdown,/card\.setInt\(R\.id\.widget_tile_countdown_box,"setBackgroundResource",kerahat\s*\?look\.pick\(R\.drawable\.widget_box_kerahet_light,R\.drawable\.widget_box_kerahet_dark,\s*R\.drawable\.widget_box_kerahet_auto\)\s*:look\.pick\(R\.drawable\.widget_box_light,R\.drawable\.widget_box_dark,\s*R\.drawable\.widget_box_auto\)\);/,
+    'Kalan Süre: only the outline turns orange during kerahet');
+  assert.ok(!(countdown.replace(/\/\/[^\n]*/g,'').match(/"(?:[^"\\\n]|\\.)*"/g)??[]).some(t=>/kerahet/i.test(t)),
+    'Kalan Süre never writes kerahet text');
+  assert.match(countdown,/WidgetTypeScale\.fit\(context,box\.width,box\.height,10f,WidgetTypeScale\.TILE_COUNTDOWN_MAX,\s*true,sample\)/,
+    'the countdown fills its box, fitted to the widest text it shows until its repaint');
+  // Vakit Saati: no countdown anywhere; gold name, white clock, the clock largest.
+  for(const suffix of ['','_light']){
+    const xml=read(p+'widget_tile_time'+suffix+'.xml');
+    assert.doesNotMatch(xml,/<Chronometer\b|widget_brand_mark/,'Vakit Saati is calm: no countdown, no mark');
+    assert.ok(element(xml,'widget_tile_time_name').includes('android:textColor="'+(suffix?'#91652D':'#F4D392')+'"'),'gold name');
+    assert.ok(element(xml,'widget_tile_time_clock').includes('android:textColor="'+(suffix?'#163045':'#F1F7F8')+'"'),'white clock');
+    assert.ok(font(xml,'widget_tile_time_clock')>font(xml,'widget_tile_time_name'),'the clock is the hero');
+  }
+  assert.doesNotMatch(time,/setCountdown|setChronometer|kerahat/,'Vakit Saati never ticks');
+  assert.match(time,/card\.setViewVisibility\(R\.id\.widget_tile_time_gap_icon,prayer>=0\?View\.VISIBLE:View\.GONE\);/,
+    'the icon\'s spacer goes with it');
+  assert.match(scale,/float namePx=Math\.min\(clockPx,fit\(context,width,lines\*TIME_NAME,/,'the name never outgrows the clock');
+  // Mini Çember: the 2×2 rings' SMALL bitmap (rendered for it too), square
+  // on tall cells, turned by the ring tick; inside only the prayer and clock.
+  assert.match(ringTile,/squareRingFrame\(card,R\.id\.widget_ring_tile_frame,size,TILE_CHROME_X,TILE_CHROME_Y\);/);
+  assert.match(ringTile,/card\.setImageViewBitmap\(R\.id\.widget_ring_tile_art,prepared\[0\]\);/);
+  assert.doesNotMatch(ringTile,/setCountdown|setChronometer/,'no countdown chip on the Mini Çember');
+  assert.match(pipe,/\(dirty\[15\]&&installed\[15\]\.length>0\)\)\s*frames\[0\]=PrayerRingBitmapRenderer\.render\(/,
+    'the small ring is drawn when only a Mini Çember needs it');
+  assert.match(scheduler,/ringHosts=[^;]*inventory\.ids\[15\]\.length;/,'a pinned Mini Çember keeps the ring tick');
+  const radius=Number(ring.match(/static final float RADIUS=([\d.]+)f;/)[1]);
+  const band=Number(ring.match(/static final float BAND=([\d.]+)f;/)[1]);
+  for(const suffix of ['','_light']){
+    const xml=read(p+'widget_ring_tile'+suffix+'.xml');
+    assert.doesNotMatch(xml,/<Chronometer\b|widget_brand_mark/,'the ring alone, no chip, no mark');
+    assert.match(xml,/android:src="@drawable\/widget_ring_track"/);
+    for(const id of ['widget_ring_tile_next','widget_ring_tile_time'])
+      assert.match(element(xml,id),/android:autoSizeTextType="uniform"[^>]*android:autoSizeMaxTextSize="\d+sp"/,id+' autosizes');
+    // The centre box (weights of the frame) stays inside the band and its glow.
+    const root=tree(xml),frame=byId(root,'widget_ring_tile_frame');
+    const row=frame.children[1],column=row.children[1];
+    const across=weight(column)/row.children.reduce((sum,n)=>sum+weight(n),0);
+    const lines=column.children.filter(n=>attr(n,'id')).reduce((sum,n)=>sum+weight(n),0)/
+      column.children.reduce((sum,n)=>sum+weight(n),0);
+    const corner=Math.hypot(across/2,lines/2);
+    assert.ok(corner<radius-band*.71,'Mini Çember text box reaches the ring ('+corner.toFixed(3)+')');
+  }
+}
+console.log('Widget Design 14: Kalan Süre, Vakit Saati and Mini Çember 1×1 as families 13–15, registered, '+
+  'themed, fitted per launcher size, each tapping into the app with its own request code');
 console.log('Widget Design 13: '+stacks+' boxes stack their lines between equal spacers; the scheduler fits and measures each, so the room above, between and below the letters is one');
 console.log('Widget Design 9.0: large brand mark, outlined 1×1 with kerahet outline, resizable six-prayer row and column');
 console.log('Widget Design 8.0: 11 variants, countdown-first hierarchy, autosized content that fills the launcher cell, ring-proportional centre text and light/dark parity validated');

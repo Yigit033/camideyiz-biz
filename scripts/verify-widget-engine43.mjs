@@ -20,7 +20,9 @@ const home=read('apps/mobile/src/app/(tabs)/index.tsx');
 const families=['widget_next_prayer','widget_prayer_day','widget_compact_prayer',
   'widget_prayer_focus','widget_prayer_strip','widget_ring_mini',
   'widget_ring_premium','widget_slim_prayer','widget_ring_square',
-  'widget_prayer_row','widget_prayer_column','widget_next_wide'];
+  'widget_prayer_row','widget_prayer_column','widget_next_wide',
+  // Notlar-2 §12 (08.12.2026): the three newer 1×1s.
+  'widget_tile_countdown','widget_tile_time','widget_ring_tile'];
 const EXACT='android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED';
 
 // 1. On-time prayer switch: exact when permitted, safe inexact fallback,
@@ -82,7 +84,7 @@ assert.match(sched,/themeKey\(context\)\+"\|"\+props\.optBoolean/,
   'family signatures must not churn on system day/night switches');
 
 // 3. Real light designs for every ring; theme-neutral ring bitmap.
-for(const name of ['widget_ring_mini','widget_ring_premium','widget_ring_square']){
+for(const name of ['widget_ring_mini','widget_ring_premium','widget_ring_square','widget_ring_tile']){
   const dark=read(p+name+'.xml'),light=read(p+name+'_light.xml');
   assert.notEqual(dark,light,name+' light layout must not be a dark copy');
   assert.match(light,/android:background="@drawable\/widget_bg_light"/);

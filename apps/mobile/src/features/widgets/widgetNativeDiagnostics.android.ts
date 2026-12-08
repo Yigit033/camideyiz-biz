@@ -20,6 +20,7 @@ export type AndroidWidgetNativeStatus={
   installedMiniRing?:number;installedPremiumRing?:number;installedSlim?:number;
   installedSquareRing?:number;installedRow?:number;installedColumn?:number;
   installedWide?:number;installedDialList?:number;
+  installedCountdownTile?:number;installedNextTimeTile?:number;installedRingTile?:number;
   calendarContentKey?:string;widgetTheme?:string;
   lastAppliedAt:number;nextAlarmAt:number;lastSyncAt:number;
   lastError:string;lastNextName:string;lastNextTime:string;

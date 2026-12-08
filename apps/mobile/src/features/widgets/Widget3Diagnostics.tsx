@@ -19,7 +19,10 @@ type NativeWidgetHealth={
   installedNext:number;installedDay:number;
   installedCompact?:number;installedFocus?:number;installedStrip?:number;
   installedMiniRing?:number;installedPremiumRing?:number;installedSlim?:number;
-  installedSquareRing?:number;widgetTheme?:string;
+  installedSquareRing?:number;installedRow?:number;installedColumn?:number;
+  installedWide?:number;installedDialList?:number;
+  installedCountdownTile?:number;installedNextTimeTile?:number;installedRingTile?:number;
+  widgetTheme?:string;
   lastTransferAttemptAt:number;lastTransferStage:string;
   lastTransferDetail:string;lastTransferError:string;
   lastReady:boolean;persisted:boolean;hasTimeline:boolean;state:string;
@@ -77,15 +80,18 @@ function clock(value:number):string{
 /** Plain-language state for users. Technical causes live only in the
  * shareable support report and the hidden (long-press) detail view. */
 const RETRY='“Takvimi eşitle”ye dokunarak tekrar dene.';
+/** Every pinned widget of every kind: each count in the status is "installed…"
+ * (the 1×1s of Notlar-2 §12, 08.12.2026, and the strips counted too). */
+function installedTotal(status:NativeWidgetHealth|null):number{
+  if(!status)return 0;
+  return Object.entries(status).reduce<number>((sum,[key,value])=>
+    key.startsWith('installed')&&typeof value==='number'?sum+value:sum,0);
+}
 function displayState(status:NativeWidgetHealth|null,cityId:number|null){
   if(!status)return {title:'Widget’lara ulaşılamıyor',
     description:'Uygulamayı güncelleyip tekrar dene.',
     icon:'alert-triangle' as const};
-  if(status.installedNext+status.installedDay+
-      (status.installedCompact??0)+(status.installedFocus??0)+
-      (status.installedStrip??0)+
-      (status.installedMiniRing??0)+(status.installedPremiumRing??0)+
-      (status.installedSlim??0)+(status.installedSquareRing??0)===0)return {
+  if(installedTotal(status)===0)return {
     title:'Ana ekranda widget yok',
     description:'Ana ekrana uzun bas, Widget’lar menüsünden Camideyiz Biz’i seç.',
     icon:'smartphone' as const};
@@ -131,11 +137,7 @@ export function Widget3Diagnostics(){
   },[query,companion.widget.lastNativeWriteAt]);
   const description=useMemo(()=>displayState(health,cityId),[health,cityId]);
   const selected=health!==null&&cityId!==null&&health.nativeCityId===cityId;
-  const installed=(health?.installedNext??0)+(health?.installedDay??0)+
-    (health?.installedCompact??0)+(health?.installedFocus??0)+
-    (health?.installedStrip??0)+
-    (health?.installedMiniRing??0)+(health?.installedPremiumRing??0)+
-    (health?.installedSlim??0)+(health?.installedSquareRing??0);
+  const installed=installedTotal(health);
   const repair=async()=>{
     if(busy)return;
     setBusy(true);
@@ -239,6 +241,11 @@ export function Widget3Diagnostics(){
             health?.installedStrip??0,health?.installedMiniRing??0,
             health?.installedPremiumRing??0,health?.installedSlim??0,
             health?.installedSquareRing??0].join(' / ')],
+        ['Kurulu widgetlar (Yatay Şerit / Dikey Şerit / 2×1 / Listeli Çember / Kalan Süre 1×1 / Vakit Saati 1×1 / Mini Çember 1×1)',
+          [health?.installedRow??0,health?.installedColumn??0,
+            health?.installedWide??0,health?.installedDialList??0,
+            health?.installedCountdownTile??0,health?.installedNextTimeTile??0,
+            health?.installedRingTile??0].join(' / ')],
         ['Widget teması',THEME_LABEL[health?.widgetTheme??'']??health?.widgetTheme??'Sistem'],
         ['Vakit geçiş hassasiyeti',!health?.nextAlarmAt?'—':
           health.nextAlarmExact?'Tam dakika (kesin alarm)':'Yaklaşık (sistem gecikebilir)'],

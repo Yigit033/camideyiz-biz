@@ -14,7 +14,9 @@ const dir=resolve(import.meta.dirname,'..','apps/mobile/plugins/widget-native');
 export const FAMILIES=['widget_next_prayer','widget_prayer_day','widget_compact_prayer',
   'widget_prayer_focus','widget_prayer_strip','widget_ring_mini','widget_ring_premium',
   'widget_slim_prayer','widget_ring_square','widget_prayer_row','widget_prayer_column',
-  'widget_next_wide','widget_ring_premium_wide'];
+  'widget_next_wide','widget_ring_premium_wide',
+  // Notlar-2 §12 (08.12.2026): the three newer 1×1s.
+  'widget_tile_countdown','widget_tile_time','widget_ring_tile'];
 // Dark ink → light ink. Any other colour in a dark layout is an error, so a
 // new colour must be given a deliberate light counterpart here.
 export const INKS={

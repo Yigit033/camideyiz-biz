@@ -9,6 +9,7 @@ export type WidgetSyncResult={
   installedMiniRing?:number;installedPremiumRing?:number;installedSlim?:number;
   installedSquareRing?:number;installedRow?:number;installedColumn?:number;
   installedWide?:number;installedDialList?:number;
+  installedCountdownTile?:number;installedNextTimeTile?:number;installedRingTile?:number;
   lastNativeWriteAt?:number;nextNativeAlarmAt?:number;
   nativePersisted?:boolean;launcherConfirmed?:false;
 };

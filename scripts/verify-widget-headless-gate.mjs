@@ -49,6 +49,13 @@ for(const patch of [
   assert.equal(shouldSkipWidgetHeadlessRefresh({...good,...patch},now),false,
     'Invalid native health must not skip headless refresh: '+JSON.stringify(patch));
 }
+// Notlar-2 §12 (08.12.2026): a phone whose only widget is one of the newer
+// 1×1s is a widget phone too; their counts are validated like the others.
+for(const key of ['installedCountdownTile','installedNextTimeTile','installedRingTile']){
+  const only={...good,installedNext:0,installedCompact:0,installedPremiumRing:0,[key]:1};
+  assert.equal(shouldSkipWidgetHeadlessRefresh(only,now),true,key+' alone counts as a pinned widget');
+  assert.equal(shouldSkipWidgetHeadlessRefresh({...good,[key]:-1},now),false,key+' must be a count');
+}
 assert.equal(shouldSkipWidgetHeadlessRefresh(null,now),false);
 assert.equal(shouldSkipWidgetHeadlessRefresh([],now),false);
 assert.equal(shouldSkipWidgetHeadlessRefresh({},now),false);

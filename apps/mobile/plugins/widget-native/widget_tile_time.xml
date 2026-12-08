@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1×1 "Vakit Saati" (Notlar-2 §12, 08.12.2026): calm, no countdown. The card is one even stack: the next prayer's icon, its name in gold and its clock large, with as much room above, between and below them (WidgetEvenStack, fitted to the launcher cell). It changes only at prayer boundaries. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/widget_tile_time_root" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:background="@drawable/widget_bg" android:padding="5dp" android:gravity="center" android:orientation="vertical">
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <ImageView android:id="@+id/widget_tile_time_icon" android:layout_width="match_parent" android:layout_height="16dp"
+  android:src="@drawable/widget_ic_imsak" android:tint="#F0C97F" android:scaleType="fitCenter"
+  android:contentDescription="Sıradaki vakit"/>
+ <TextView android:id="@+id/widget_tile_time_gap_icon" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <TextView android:id="@+id/widget_tile_time_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:text="Sıradaki" android:textSize="12sp" android:textColor="#F4D392" android:textStyle="bold"
+  android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ <TextView android:id="@+id/widget_tile_time_clock" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:text="--:--" android:textSize="22sp" android:textColor="#F1F7F8" android:textStyle="bold"
+  android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+ <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+</LinearLayout>

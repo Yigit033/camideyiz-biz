@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1×1 "Kalan Süre" (Notlar-2 §12, 08.12.2026): no mark; the next prayer's icon and name over a large live countdown in an outlined box whose outline alone turns orange during kerahet, as on the Tekli Vakit (no kerahet text). The scheduler fits both to the launcher cell and spaces them evenly (WidgetEvenStack). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/widget_tile_countdown_root" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:background="@drawable/widget_bg" android:padding="5dp" android:gravity="center" android:orientation="vertical">
+ <LinearLayout android:id="@+id/widget_tile_countdown_head" android:layout_width="match_parent"
+  android:layout_height="0dp" android:layout_weight="0.32" android:orientation="vertical" android:gravity="center">
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:orientation="horizontal" android:gravity="center">
+   <ImageView android:id="@+id/widget_tile_countdown_icon" android:layout_width="12dp" android:layout_height="12dp"
+    android:layout_marginEnd="3dp" android:src="@drawable/widget_ic_imsak" android:tint="#F0C97F"
+    android:scaleType="fitCenter" android:contentDescription="Sıradaki vakit"/>
+   <TextView android:id="@+id/widget_tile_countdown_name" android:layout_width="wrap_content"
+    android:layout_height="wrap_content" android:text="Sıradaki" android:textSize="12sp" android:textColor="#F1F7F8"
+    android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false"/>
+  </LinearLayout>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/widget_tile_countdown_box" android:layout_width="match_parent"
+  android:layout_height="0dp" android:layout_weight="0.68" android:layout_marginTop="3dp"
+  android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+  android:orientation="vertical" android:gravity="center" android:background="@drawable/widget_box_dark">
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <Chronometer android:id="@+id/widget_tile_countdown_timer" android:layout_width="match_parent"
+   android:layout_height="wrap_content" android:text="--:--" android:textColor="#3CC8F5"
+   android:textSize="22sp" android:textStyle="bold"
+   android:includeFontPadding="false" android:gravity="center" android:maxLines="1"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ </LinearLayout>
+</LinearLayout>

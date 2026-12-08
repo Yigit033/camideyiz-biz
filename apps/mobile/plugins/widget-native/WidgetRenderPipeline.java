@@ -93,8 +93,9 @@ final class WidgetRenderPipeline {
           long now=System.currentTimeMillis();
           // Theme-neutral ring art: one cached bitmap serves light, dark and
           // launcher-resolved day/night layouts alike.
+          // The 1×1 Mini Çember (15) shares the 2×2 rings' SMALL bitmap.
           if((dirty[5]&&installed[5].length>0)||
-              (dirty[8]&&installed[8].length>0))
+              (dirty[8]&&installed[8].length>0)||(dirty[15]&&installed[15].length>0))
             frames[0]=PrayerRingBitmapRenderer.render(times,now,PrayerRingBitmapRenderer.SMALL,
                 WidgetBoundaryScheduler.palette(app));
           if((dirty[6]&&installed[6].length>0)||(dirty[12]&&installed[12].length>0))

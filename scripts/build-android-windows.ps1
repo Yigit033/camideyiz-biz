@@ -278,7 +278,7 @@ try {
   # Fail locally before expensive native compilation if widget or brand
   # contracts are incomplete. These checks are offline and fast.
   if ($Configuration -eq 'Release') {
-    Invoke-Checked 'Verify all eleven native widget layouts, metadata and live countdowns' {
+    Invoke-Checked 'Verify every native widget layout, metadata and live countdown' {
       & node scripts/verify-widget-designs.mjs
     }
     Invoke-Checked 'Compile the widget Java the APK gets (seconds, before Gradle)' {

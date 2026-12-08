@@ -61,7 +61,10 @@ public final class WidgetBoundaryScheduler {
     "PrayerFocusWidget","PrayerStripWidget",
     "MiniPrayerRingWidget","PremiumPrayerRingWidget","SlimPrayerWidget",
     "SquarePrayerRingWidget","PrayerRowWidget","PrayerColumnWidget",
-    "NextWidePrayerWidget","PrayerDialListWidget"
+    "NextWidePrayerWidget","PrayerDialListWidget",
+    // Notlar-2 §12 (owner, 08.12.2026): three more 1×1s, appended so the
+    // indexes (and stored signatures) of pinned widgets never move.
+    "CountdownTileWidget","NextTimeTileWidget","RingTileWidget"
   };
   // Published days may remain valid offline up to their 16-day coverage.
   // Do not erase a still-valid published timetable after only 72 hours.
@@ -485,7 +488,7 @@ public final class WidgetBoundaryScheduler {
       WidgetInventory inventory=inspectWidgetInventory(app,selection);
       installed=inventory.count;
       ringHosts=inventory.ids[5].length+inventory.ids[6].length+inventory.ids[8].length+
-          inventory.ids[12].length;
+          inventory.ids[12].length+inventory.ids[15].length;
       if(renderPending&&!inventory.signature.equals(pendingSignature)){
         // A calendar/district/installed-host change invalidates all queued
         // rasterized frames, including when zero widgets remain installed.
@@ -570,7 +573,8 @@ public final class WidgetBoundaryScheduler {
 
   private static String launcherShortName(int index){
     return new String[]{"next","daily","compact","focus","strip",
-        "ring:mini","ring:premium","slim","ring:square","row","column","wide","ring:list"}[index];
+        "ring:mini","ring:premium","slim","ring:square","row","column","wide","ring:list",
+        "tile:countdown","tile:time","ring:tile"}[index];
   }
 
   /** Per-family signatures must not include the clock's moving seconds:
@@ -596,13 +600,16 @@ public final class WidgetBoundaryScheduler {
         "@"+line.optLong("until",0));
     String dated=date+"|"+props.optString("hijriDate","")+"|"+next+"|"+day;
     // Rings are drawn turned to the current time: a new 5-minute turn makes
-    // only the three ring families dirty.
+    // only the ring families dirty.
     String turn="|t"+(System.currentTimeMillis()/RING_TICK_MS);
     String[] data={city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
         next+"|"+kerahat,city+"|"+next,city+"|"+date+"|"+next+"|"+day+"|"+kerahat,
         date+"|"+next+"|"+day+turn,city+"|"+date+"|"+next+"|"+day+turn+"|"+kerahat,next,
         date+"|"+next+"|"+day+turn,dated+"|"+city+"|"+kerahat,dated+"|"+city+"|"+kerahat,
-        dated+"|"+city+"|"+kerahat,city+"|"+date+"|"+next+"|"+day+turn+"|"+kerahat};
+        dated+"|"+city+"|"+kerahat,city+"|"+date+"|"+next+"|"+day+turn+"|"+kerahat,
+        // Kalan Süre: the prayer, its countdown and the kerahet outline;
+        // Vakit Saati: the prayer and its clock only; Mini Çember turns.
+        next+"|"+kerahat,next,date+"|"+next+"|"+day+turn};
     String[] result=new String[NAMES.length];
     for(int i=0;i<NAMES.length;i++){
       int[] copy=ids[i].clone();
@@ -663,7 +670,7 @@ public final class WidgetBoundaryScheduler {
     }
   }
 
-  /** Only thirteen binder inventory reads per refresh, including a widget-ID
+  /** Only sixteen binder inventory reads per refresh, including a widget-ID
    * fingerprint: replacing one 1×1 instance without changing count still
    * triggers its initial render.
    */
@@ -683,7 +690,10 @@ public final class WidgetBoundaryScheduler {
       manager.getAppWidgetIds(component(context,NAMES[9])),
       manager.getAppWidgetIds(component(context,NAMES[10])),
       manager.getAppWidgetIds(component(context,NAMES[11])),
-      manager.getAppWidgetIds(component(context,NAMES[12]))
+      manager.getAppWidgetIds(component(context,NAMES[12])),
+      manager.getAppWidgetIds(component(context,NAMES[13])),
+      manager.getAppWidgetIds(component(context,NAMES[14])),
+      manager.getAppWidgetIds(component(context,NAMES[15]))
     };
     StringBuilder key=new StringBuilder(600);
     key.append(BRAND_VERSION).append('|')
@@ -1204,7 +1214,123 @@ public final class WidgetBoundaryScheduler {
       });
       count+=wide.length;
     }
+
+    // Notlar-2 §12 (owner, 08.12.2026): three more 1×1s, each plainly unlike
+    // the Tekli Vakit. Every one is fitted to its launcher cell.
+    boolean sized=Build.VERSION.SDK_INT>=Build.VERSION_CODES.S;
+    float density=context.getResources().getDisplayMetrics().density;
+    int prayer=ready?prayerIndex(times,next):-1;
+    String tileName=ready?next:"Takvim";
+    // Kalan Süre: no mark; the next prayer's icon and name over a large
+    // live countdown. Kerahet: only the box outline turns orange, as on the
+    // Tekli Vakit; no kerahet text.
+    int[] countdownTile=widgetIds[13];
+    if(countdownTile.length>0&&dirty[13]&&isCurrentGeneration(generation)){
+      updateSized(manager,countdownTile,size->{
+        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+            R.layout.widget_tile_countdown_light,R.layout.widget_tile_countdown,
+            R.layout.widget_tile_countdown_auto));
+        card.setTextViewText(R.id.widget_tile_countdown_name,tileName);
+        prayerIcon(card,look,tints,R.id.widget_tile_countdown_icon,prayer,tileName);
+        // The icon as tall as the name, the two one centred row (WidgetEvenStack).
+        WidgetTypeScale.Box head=WidgetTypeScale.tileHead(size);
+        float namePx=WidgetTypeScale.tileName(context,head,prayer>=0,tileName);
+        float iconPx=prayer<0?0f:sized?namePx:TILE_ICON_DP*density;
+        float fit=WidgetEvenStack.apply(context,card,R.id.widget_tile_countdown_head,0f,head.height,
+            WidgetEvenStack.Line.row(R.id.widget_tile_countdown_name,namePx,true,iconPx,sized,tileName));
+        if(prayer>=0&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
+          card.setViewLayoutWidth(R.id.widget_tile_countdown_icon,namePx*fit,TypedValue.COMPLEX_UNIT_PX);
+          card.setViewLayoutHeight(R.id.widget_tile_countdown_icon,namePx*fit,TypedValue.COMPLEX_UNIT_PX);
+        }
+        setCountdown(card,R.id.widget_tile_countdown_timer,nextAt,now);
+        String sample=countdownSample(nextAt,now);
+        WidgetTypeScale.Box box=WidgetTypeScale.tileBox(size);
+        WidgetEvenStack.apply(context,card,R.id.widget_tile_countdown_box,
+            new float[]{WidgetTypeScale.TILE_BOX_PAD_X,WidgetTypeScale.TILE_BOX_PAD_Y,
+                WidgetTypeScale.TILE_BOX_PAD_X,WidgetTypeScale.TILE_BOX_PAD_Y},box.height,
+            WidgetEvenStack.Line.text(R.id.widget_tile_countdown_timer,
+                WidgetTypeScale.fit(context,box.width,box.height,10f,WidgetTypeScale.TILE_COUNTDOWN_MAX,
+                    true,sample),true,sample));
+        card.setInt(R.id.widget_tile_countdown_box,"setBackgroundResource",kerahat
+            ?look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
+                R.drawable.widget_box_kerahet_auto)
+            :look.pick(R.drawable.widget_box_light,R.drawable.widget_box_dark,
+                R.drawable.widget_box_auto));
+        card.setOnClickPendingIntent(R.id.widget_tile_countdown_root,launchAction(context,41032));
+        return card;
+      });
+      count+=countdownTile.length;
+    }
+    // Vakit Saati: calm, no countdown; the icon, the name and the clock as
+    // one even stack. Its key holds only the prayer, so it repaints at the
+    // prayer boundaries alone.
+    int[] timeTile=widgetIds[14];
+    if(timeTile.length>0&&dirty[14]&&isCurrentGeneration(generation)){
+      String tileClock=ready?time:"--:--";
+      updateSized(manager,timeTile,size->{
+        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+            R.layout.widget_tile_time_light,R.layout.widget_tile_time,
+            R.layout.widget_tile_time_auto));
+        card.setTextViewText(R.id.widget_tile_time_name,tileName);
+        card.setTextViewText(R.id.widget_tile_time_clock,tileClock);
+        prayerIcon(card,look,tints,R.id.widget_tile_time_icon,prayer,tileName);
+        // Without an icon its spacer goes too: the gaps stay equal.
+        card.setViewVisibility(R.id.widget_tile_time_gap_icon,prayer>=0?View.VISIBLE:View.GONE);
+        WidgetTypeScale.TimeTile type=WidgetTypeScale.tileTime(context,size,tileName,tileClock);
+        float iconPx=sized?type.icon:TILE_TIME_ICON_DP*density;
+        List<WidgetEvenStack.Line> lines=new ArrayList<>();
+        if(prayer>=0)lines.add(WidgetEvenStack.Line.icon(R.id.widget_tile_time_icon,iconPx,sized));
+        lines.add(WidgetEvenStack.Line.text(R.id.widget_tile_time_name,type.name,true,tileName));
+        lines.add(WidgetEvenStack.Line.text(R.id.widget_tile_time_clock,type.clock,true,tileClock));
+        float fit=WidgetEvenStack.apply(context,card,R.id.widget_tile_time_root,WidgetTypeScale.TILE_PAD,
+            type.height,lines.toArray(new WidgetEvenStack.Line[0]));
+        if(prayer>=0&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S)
+          card.setViewLayoutHeight(R.id.widget_tile_time_icon,iconPx*fit,TypedValue.COMPLEX_UNIT_PX);
+        card.setOnClickPendingIntent(R.id.widget_tile_time_root,launchAction(context,41033));
+        return card;
+      });
+      count+=timeTile.length;
+    }
+    // Mini Çember: the 2×2 rings' small bitmap in an exact square, turned
+    // with the ring tick, and only the next prayer and its clock inside.
+    int[] ringTile=widgetIds[15];
+    if(ringTile.length>0&&dirty[15]&&isCurrentGeneration(generation)){
+      updateSized(manager,ringTile,size->{
+        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+            R.layout.widget_ring_tile_light,R.layout.widget_ring_tile,
+            R.layout.widget_ring_tile_auto));
+        squareRingFrame(card,R.id.widget_ring_tile_frame,size,TILE_CHROME_X,TILE_CHROME_Y);
+        card.setImageViewBitmap(R.id.widget_ring_tile_art,prepared[0]);
+        card.setTextViewText(R.id.widget_ring_tile_next,tileName);
+        card.setTextViewText(R.id.widget_ring_tile_time,ready?time:"--:--");
+        card.setOnClickPendingIntent(R.id.widget_ring_tile_root,launchAction(context,41034));
+        return card;
+      });
+      count+=ringTile.length;
+    }
     return count;
+  }
+
+  /** The 1×1 icons' sizes (dp) where a launcher cannot resize them (before Android 12). */
+  private static final float TILE_ICON_DP=12f,TILE_TIME_ICON_DP=16f;
+  private static final int[] PRAYER_ICONS={R.drawable.widget_ic_imsak,R.drawable.widget_ic_gunes,
+    R.drawable.widget_ic_ogle,R.drawable.widget_ic_ikindi,R.drawable.widget_ic_aksam,
+    R.drawable.widget_ic_yatsi};
+  /** Index of a prayer among the six published names (the usual six before data), or -1. */
+  private static int prayerIndex(JSONArray times,String name){
+    String[] names=stripNames(times);
+    for(int i=0;i<6;i++)if(names[i].equals(name))return i;
+    return -1;
+  }
+  /** The prayer's icon in its own colour (Vakit Renkleri), as in the listed
+   * boxes; hidden while no calendar is ready. */
+  private static void prayerIcon(RemoteViews card,Look look,WidgetPalette tints,int viewId,
+      int prayer,String name){
+    card.setViewVisibility(viewId,prayer<0?View.GONE:View.VISIBLE);
+    if(prayer<0)return;
+    card.setImageViewResource(viewId,PRAYER_ICONS[prayer]);
+    card.setContentDescription(viewId,name);
+    tint(card,look,viewId,tints.accentLight[prayer],tints.accentDark[prayer]);
   }
 
   // Fixed chrome around each ring stage, in dp (padding, logo/header,
@@ -1213,6 +1339,7 @@ public final class WidgetBoundaryScheduler {
   private static final float MINI_CHROME_X=12f,MINI_CHROME_Y=88f;
   private static final float SQUARE_CHROME_X=10f,SQUARE_CHROME_Y=39f;
   private static final float PREMIUM_CHROME_X=20f,PREMIUM_CHROME_Y=118f;
+  private static final float TILE_CHROME_X=8f,TILE_CHROME_Y=8f;
   /** Launcher sizes may round; keep the ring stroke off the stage edge. */
   private static final float RING_SAFETY_DP=3f;
 
@@ -1965,6 +2092,9 @@ public final class WidgetBoundaryScheduler {
     result.put("installedColumn",counts[10]);
     result.put("installedWide",counts[11]);
     result.put("installedDialList",counts[12]);
+    result.put("installedCountdownTile",counts[13]);
+    result.put("installedNextTimeTile",counts[14]);
+    result.put("installedRingTile",counts[15]);
     Look appearance=look(context);
     result.put("widgetTheme",appearance.auto?"auto":(appearance.light?"light":"dark"));
     long last=local.getLong("lastAppliedAt",0);

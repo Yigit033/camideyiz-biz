@@ -14,6 +14,9 @@
   <item name="widget_ring_square_auto" type="layout">@layout/widget_ring_square</item>
   <item name="widget_prayer_row_auto" type="layout">@layout/widget_prayer_row</item>
   <item name="widget_prayer_column_auto" type="layout">@layout/widget_prayer_column</item>
+  <item name="widget_tile_countdown_auto" type="layout">@layout/widget_tile_countdown</item>
+  <item name="widget_tile_time_auto" type="layout">@layout/widget_tile_time</item>
+  <item name="widget_ring_tile_auto" type="layout">@layout/widget_ring_tile</item>
   <item name="widget_box_auto" type="drawable">@drawable/widget_box_dark</item>
   <item name="widget_box_kerahet_auto" type="drawable">@drawable/widget_box_kerahet_dark</item>
   <item name="widget_cell_auto" type="drawable">@drawable/widget_cell_dark</item>

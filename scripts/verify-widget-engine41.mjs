@@ -60,7 +60,8 @@ assert.match(plugin,/SquarePrayerRingWidgetProvider/);
 assert.match(plugin,/widget_ring_square_info/);
 assert.match(plugin,/PrayerRowWidgetProvider/);
 assert.match(plugin,/PrayerColumnWidgetProvider/);
-for(let i=0;i<11;i++)
+// Every family repaints on its own, the three 1×1s of Notlar-2 §12 (13–15) too.
+for(let i=0;i<16;i++)
   assert.match(sched,new RegExp('if\\([a-zA-Z]+\\.length>0&&dirty\\['+i+'\\]&&isCurrentGeneration\\(generation\\)\\)'));
 assert.match(asyncReceiver,/AtomicBoolean finished=new AtomicBoolean\(false\)/);
 assert.match(asyncReceiver,/WidgetBoundaryScheduler\.refresh\(app,reason,finish\)/);

@@ -170,6 +170,59 @@ final class WidgetTypeScale{
     return new Box(width-2*COMPACT_PAD-2*COMPACT_REST_PAD_X,unit*COMPACT_REST-2*COMPACT_REST_PAD_Y);
   }
 
+  // Notlar-2 §12 (owner, 08.12.2026): more 1×1s, 5dp padding like the
+  // Tekli Vakit. Kalan Süre (widget_tile_countdown.xml): the prayer's icon
+  // and name (.32) over the countdown box (.68), 3dp apart; the box pads 5dp
+  // sideways and 2dp vertically. The icon is as tall as the name, 3dp before it.
+  static final float TILE_PAD=5f,TILE_GAP=3f,TILE_ICON_GAP=3f,TILE_HEAD=0.32f,TILE_BOX=0.68f;
+  static final float TILE_BOX_PAD_X=5f,TILE_BOX_PAD_Y=2f;
+  static final float TILE_NAME_MAX=18f,TILE_COUNTDOWN_MAX=44f;
+  /** Kalan Süre: the icon and name's row (dp). */
+  static Box tileHead(SizeF size){
+    float width=size==null?NOMINAL_COMPACT:size.getWidth(),height=size==null?NOMINAL_COMPACT:size.getHeight();
+    float unit=(height-2*TILE_PAD-TILE_GAP)/(TILE_HEAD+TILE_BOX);
+    return new Box(width-2*TILE_PAD,unit*TILE_HEAD);
+  }
+  /** Kalan Süre: the countdown box (dp, inside its paddings). */
+  static Box tileBox(SizeF size){
+    float width=size==null?NOMINAL_COMPACT:size.getWidth(),height=size==null?NOMINAL_COMPACT:size.getHeight();
+    float unit=(height-2*TILE_PAD-TILE_GAP)/(TILE_HEAD+TILE_BOX);
+    return new Box(width-2*TILE_PAD-2*TILE_BOX_PAD_X,unit*TILE_BOX-2*TILE_BOX_PAD_Y);
+  }
+  /** A name after an icon as tall as the name, the two on one line of
+   * {@code row}: the name's size (px). Without the icon it takes the width. */
+  static float tileName(Context context,Box row,boolean icon,String name){
+    float density=context.getResources().getDisplayMetrics().density;
+    if(!icon)return fit(context,row.width,row.height,7f,TILE_NAME_MAX,true,name);
+    float px=fit(context,row.width-TILE_ICON_GAP-12f,row.height,7f,TILE_NAME_MAX,true,name);
+    for(int pass=0;pass<2;pass++)
+      px=fit(context,row.width-TILE_ICON_GAP-px/density,row.height,7f,TILE_NAME_MAX,true,name);
+    return px;
+  }
+  // Vakit Saati (widget_tile_time.xml): the card is one even stack inside
+  // its 5dp padding; the icon, the gold name and the clock share
+  // STACK_LINES of the height .22 : .26 : .52, the clock the largest text.
+  static final float TIME_ICON=0.22f,TIME_NAME=0.26f,TIME_CLOCK=0.52f;
+  static final float TIME_NAME_MAX=20f,TIME_CLOCK_MAX=40f;
+  /** Vakit Saati's sizes (px) at one launcher size, and the card's height inside its padding (dp). */
+  static final class TimeTile{
+    final float icon,name,clock,height;
+    TimeTile(float icon,float name,float clock,float height){
+      this.icon=icon;this.name=name;this.clock=clock;this.height=height;
+    }
+  }
+  static TimeTile tileTime(Context context,SizeF size,String name,String clock){
+    float density=context.getResources().getDisplayMetrics().density;
+    float width=(size==null?NOMINAL_COMPACT:size.getWidth())-2*TILE_PAD;
+    float height=(size==null?NOMINAL_COMPACT:size.getHeight())-2*TILE_PAD;
+    float lines=height*STACK_LINES;
+    float clockPx=fit(context,width,lines*TIME_CLOCK,10f,TIME_CLOCK_MAX,true,clock);
+    float namePx=Math.min(clockPx,fit(context,width,lines*TIME_NAME,7f,TIME_NAME_MAX,true,name));
+    // The icon a little taller than the name, never more than its share.
+    float iconPx=Math.min(lines*TIME_ICON*density,namePx*ROW_ICON);
+    return new TimeTile(iconPx,namePx,clockPx,height);
+  }
+
   // 2×2 (widget_next_prayer.xml): 9dp padding; a 36dp header, the date
   // line (12dp, weight .18, 4dp above), the prayer (20dp, weight .5) and the
   // countdown chip (36dp, weight .8, 6dp above) padding 10dp sideways, 2dp

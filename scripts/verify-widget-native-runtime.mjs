@@ -63,9 +63,13 @@ const rowProvider=read('apps/mobile/plugins/widget-native/PrayerRowWidgetProvide
 const columnProvider=read('apps/mobile/plugins/widget-native/PrayerColumnWidgetProvider.java');
 const wideProvider=read('apps/mobile/plugins/widget-native/NextWidePrayerWidgetProvider.java');
 const dialListProvider=read('apps/mobile/plugins/widget-native/PrayerDialListWidgetProvider.java');
+// Notlar-2 §12 (owner, 08.12.2026): three more 1×1s.
+const countdownTileProvider=read('apps/mobile/plugins/widget-native/CountdownTileWidgetProvider.java');
+const timeTileProvider=read('apps/mobile/plugins/widget-native/NextTimeTileWidgetProvider.java');
+const ringTileProvider=read('apps/mobile/plugins/widget-native/RingTileWidgetProvider.java');
 for(const component of [receiver,nextProvider,dayProvider,compactProvider,focusProvider,
   miniRingProvider,premiumRingProvider,slimProvider,squareRingProvider,rowProvider,columnProvider,
-  wideProvider]){
+  wideProvider,dialListProvider,countdownTileProvider,timeTileProvider,ringTileProvider]){
   assert.match(component,/WidgetBoundaryAsyncRefresh\.dispatch\(context,goAsync\(\),/,
     'every native widget broadcast must goAsync before doing calendar IO');
   assert.doesNotMatch(component,/WidgetBoundaryScheduler\.refresh\(/,
@@ -80,7 +84,7 @@ assert.match(premiumRingProvider,/void onDisabled\(Context context\)/);
 assert.match(slimProvider,/void onDisabled\(Context context\)/);
 assert.match(squareRingProvider,/void onDisabled\(Context context\)/);
 for(const resizable of [rowProvider,columnProvider,miniRingProvider,premiumRingProvider,squareRingProvider,
-    wideProvider,dialListProvider]){
+    wideProvider,dialListProvider,countdownTileProvider,timeTileProvider,ringTileProvider]){
   assert.match(resizable,/void onDisabled\(Context context\)/);
   // Pre-Android 12 launchers report a resize only through options.
   assert.match(resizable,/void onAppWidgetOptionsChanged\([^)]*\)\{\s*WidgetBoundaryAsyncRefresh\.dispatch\(context,goAsync\(\),/);
@@ -94,17 +98,36 @@ assert.match(configPlugin,/'PrayerRingBitmapRenderer.java'/);
 assert.match(configPlugin,/'MiniPrayerRingWidgetProvider'/);
 assert.match(configPlugin,/'PremiumPrayerRingWidgetProvider'/);
 assert.match(configPlugin,/'SquarePrayerRingWidgetProvider'/);
+// Each new 1×1 asks for its own family on update, resize and removal: the
+// launcher reason ends with that family's launcherShortName.
+for(const [provider,short] of [[countdownTileProvider,'tile:countdown'],
+    [timeTileProvider,'tile:time'],[ringTileProvider,'ring:tile']]){
+  assert.equal(provider.split('"launcher:update:'+short+'"').length-1,2,
+    short+': onUpdate and onAppWidgetOptionsChanged repaint this family');
+  assert.ok(provider.includes('"launcher:disabled:'+short+'"'),short+': onDisabled');
+  assert.ok(nativeScheduler.includes('"'+short+'"'),short+' is a launcher short name');
+}
 // The product ships exactly the widgets the owner chose (02.12.2026: seven,
 // then the home dial with the prayers listed on its left);
 // the others stay in the code but out of the manifest, so no launcher can
 // list them.
 {
   const entries=[...configPlugin.matchAll(/\{name:'(\w+)',title:'[^']*',\s*info:'\w+'(,hidden:true)?\}/g)];
-  assert.equal(entries.length,13,'every widget family is declared once');
+  assert.equal(entries.length,16,'every widget family is declared once');
   const shipped=entries.filter(e=>!e[2]).map(e=>e[1]).sort();
   assert.deepEqual(shipped,['CompactPrayerWidgetProvider','NextWidePrayerWidgetProvider',
     'PrayerColumnWidgetProvider','PrayerDayWidgetProvider','PrayerDialListWidgetProvider',
-    'PrayerRowWidgetProvider','PrayerStripWidgetProvider','PremiumPrayerRingWidgetProvider'],'the seven shipped widgets');
+    'PrayerRowWidgetProvider','PrayerStripWidgetProvider','PremiumPrayerRingWidgetProvider',
+    // Notlar-2 §12 (owner, 08.12.2026): three more 1×1s.
+    'CountdownTileWidgetProvider','NextTimeTileWidgetProvider','RingTileWidgetProvider'].sort(),
+    'the shipped widgets');
+  // Every family the scheduler renders is declared under the same name, and
+  // new ones are appended, so pinned widgets keep their index and signature.
+  const families=[...nativeScheduler.match(/private static final String\[\] NAMES = \{([\s\S]*?)\};/)[1]
+    .matchAll(/"(\w+)"/g)].map(m=>m[1]+'Provider');
+  assert.deepEqual(families.slice().sort(),entries.map(e=>e[1]).sort(),'NAMES and PROVIDERS list the same families');
+  assert.deepEqual(families.slice(13),['CountdownTileWidgetProvider','NextTimeTileWidgetProvider',
+    'RingTileWidgetProvider'],'the 1×1s of Notlar-2 §12 are families 13, 14 and 15');
   // Notlar-2 §12: the Widgetlar screen lists exactly the shipped widgets,
   // under the names the picker shows.
   const {WIDGET_CATALOG}=await import('../apps/mobile/src/features/widgets/widgetCatalog.ts');
@@ -119,6 +142,18 @@ assert.match(configPlugin,/'SquarePrayerRingWidgetProvider'/);
     assert.equal(String(entry.cols),xml.match(/android:targetCellWidth="([0-9]+)"/)[1],entry.provider+': columns');
     assert.equal(String(entry.rows),xml.match(/android:targetCellHeight="([0-9]+)"/)[1],entry.provider+': rows');
   }
+  // Notlar-2 §12: the 1×1s lead the catalogue, the Tekli Vakit first, and
+  // each says plainly what it shows and when to pick it over the others.
+  const singles=WIDGET_CATALOG.filter(e=>e.cols===1&&e.rows===1);
+  assert.deepEqual(singles.map(e=>e.provider),['CompactPrayerWidgetProvider','CountdownTileWidgetProvider',
+    'NextTimeTileWidgetProvider','RingTileWidgetProvider'],'the four 1×1s, Tekli Vakit first');
+  assert.deepEqual(WIDGET_CATALOG.slice(0,singles.length),singles,'the 1×1s lead the catalogue');
+  assert.deepEqual(singles.map(e=>e.title),['Tekli Vakit','Kalan Süre 1×1','Vakit Saati 1×1','Mini Çember 1×1']);
+  assert.equal(new Set(singles.map(e=>e.shows)).size,singles.length,'each 1×1 shows something else');
+  assert.equal(new Set(singles.map(e=>e.pick)).size,singles.length,'each 1×1 has its own reason');
+  for(const entry of singles)
+    assert.doesNotMatch(entry.shows+' '+entry.pick,/[Nn]ative|APK|[Ll]auncher|[Ww]idget|Chronometer/,
+      entry.provider+': plain words only');
   // A hidden family is not declared at all (a disabled receiver still showed
   // as a black picker entry on ColorOS), and an earlier declaration is removed.
   assert.match(configPlugin,/if\(item\.hidden\)\{\n\s*application\.receiver=application\.receiver\.filter\(x=>!declared\(x\)\);\n\s*continue;\n\s*\}/,
