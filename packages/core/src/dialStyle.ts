@@ -30,11 +30,14 @@ export type DialBadgePart='card'|'text'|'outline'|'border'|'icon';
 export const DIAL_BADGE_PARTS:readonly DialBadgePart[]=['card','text','outline','border','icon'];
 export type DialBadgeStyle=Partial<Record<DialBadgePart,string>>;
 
-export type DialCenterPart='countdown'|'kerahet'|'minaret'|'ring'|'kerahetRing';
-export const DIAL_CENTER_PARTS:readonly DialCenterPart[]=['countdown','kerahet','minaret','ring','kerahetRing'];
+/** The centre's pieces. Owner (08.12.2026, Notlar-2 §3): the location
+ * line under the countdown ("Merkezde ne boyansın? Altında Konum"). */
+export type DialCenterPart='countdown'|'kerahet'|'location'|'minaret'|'ring'|'kerahetRing';
+export const DIAL_CENTER_PARTS:readonly DialCenterPart[]=['countdown','kerahet','location','minaret','ring','kerahetRing'];
 
-/** The two text lines of the centre that take a font of one's own. */
-export type DialTextPart='countdown'|'kerahet';
+/** The text lines of the centre that take a font of one's own. */
+export type DialTextPart='countdown'|'kerahet'|'location';
+export const DIAL_TEXT_PARTS:readonly DialTextPart[]=['countdown','kerahet','location'];
 export type DialFont='classic'|'modern'|'condensed'|'light';
 /** Klasik is the app's own (serif); the others are the phone's own faces,
  * so nothing is downloaded. */
@@ -130,7 +133,7 @@ export function parseDialStyle(value:unknown):DialStyle{
   const colors=record(o.colors);
   for(const part of DIAL_CENTER_PARTS)if(isHexColor(colors?.[part]))style.colors[part]=colors![part] as string;
   const fonts=record(o.fonts);
-  for(const part of ['countdown','kerahet'] as const){
+  for(const part of DIAL_TEXT_PARTS){
     const font=fonts?.[part];
     if(isFont(font)&&font!=='classic')style.fonts[part]=font;
   }

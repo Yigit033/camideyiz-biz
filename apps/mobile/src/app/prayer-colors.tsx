@@ -57,13 +57,14 @@ const BADGE_TARGETS:readonly {key:BadgeTarget;label:string;icon:IconName}[]=[
 const CENTER_TARGETS:readonly {key:DialCenterPart;label:string;icon:IconName}[]=[
   {key:'countdown',label:'Kalan süre',icon:'timer-outline'},
   {key:'kerahet',label:'Kerahet yazısı',icon:'weather-sunset'},
+  {key:'location',label:'Konum',icon:'map-marker-outline'},
   {key:'minaret',label:'Minare',icon:'mosque'},
   {key:'ring',label:'Altın halka',icon:'circle-outline'},
   {key:'kerahetRing',label:'Kerahet halkası',icon:'circle-double'},
 ];
 /** What the sliders start from while a centre piece is Otomatik. */
 const CENTER_START:Record<DialCenterPart,string>={
-  countdown:'#22B4E8',kerahet:'#E07B39',minaret:'#E3CC9C',ring:'#C9AE85',kerahetRing:'#B8434E',
+  countdown:'#22B4E8',kerahet:'#E07B39',location:'#B2C6D6',minaret:'#E3CC9C',ring:'#C9AE85',kerahetRing:'#B8434E',
 };
 /** The kerahet line shown in the preview while its look is being chosen. */
 const KERAHET_SAMPLE:KerahatCountdown={state:'approaching',kind:'zenith',label:'Kerahete kalan',clock:'24:18',seconds:1458};
@@ -170,7 +171,7 @@ export default function PrayerColorsScreen(){
   const target=center?centerTarget:badgeTarget;
   const stored=center?dial.style.colors[centerTarget]
     :badgeTarget==='band'?choice[selected]:cards[selected]?.[badgeTarget];
-  const shown=center?stored??CENTER_START[centerTarget]
+  const shown=center?stored??(centerTarget==='location'?colors.muted:CENTER_START[centerTarget])
     :badgeTarget==='band'?palette[selected]:badge[badgeTarget];
   const current=isHexColor(shown)?shown:palette[selected];
   const isAuto=stored===undefined&&!(badgeTarget==='text'&&!center&&!plain&&inkChoice[selected]!==undefined);
@@ -245,7 +246,7 @@ export default function PrayerColorsScreen(){
   const swatches=!center&&badgeTarget==='band'?PRAYER_COLOR_SWATCHES:DIAL_STYLE_SWATCHES;
   const targetName=center?CENTER_TARGETS.find(item=>item.key===centerTarget)!.label
     :NAMES[selected]+' · '+targets.find(item=>item.key===badgeTarget)!.label;
-  const fontPart=center&&(centerTarget==='countdown'||centerTarget==='kerahet')?centerTarget:null;
+  const fontPart=center&&(centerTarget==='countdown'||centerTarget==='kerahet'||centerTarget==='location')?centerTarget:null;
 
   return <SafeAreaView edges={['top','bottom']} style={[styles.screen,{backgroundColor:colors.canvas}]}>
     <View style={styles.top}>
@@ -254,8 +255,8 @@ export default function PrayerColorsScreen(){
         <Feather name="arrow-left" color={colors.text} size={21}/>
       </Pressable>
       <View style={{flex:1}}>
-        <Text style={[styles.title,{color:colors.text}]}>Vakit Renkleri</Text>
-        <Text style={[styles.subtitle,{color:colors.muted}]}>Çemberi kendi zevkine göre boya</Text>
+        <Text style={[styles.title,{color:colors.text}]}>Çember Ayarları</Text>
+        <Text style={[styles.subtitle,{color:colors.muted}]}>Şeklini seç, kendi zevkine göre boya</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Bütün renkleri ve yazıları varsayılana döndür"
         disabled={!customised}
@@ -298,7 +299,7 @@ export default function PrayerColorsScreen(){
           </Pressable>;
         })}
         <Pressable accessibilityRole="tab" accessibilityState={{selected:center}}
-          accessibilityLabel="Çemberin ortasını boya: kalan süre, kerahet yazısı, minare ve halkalar"
+          accessibilityLabel="Çemberin ortasını boya: kalan süre, kerahet yazısı, konum, minare ve halkalar"
           onPress={()=>pickScope('center')}
           style={[styles.prayer,center?{borderColor:colors.gold,backgroundColor:colors.gold}
             :{borderColor:colors.border,backgroundColor:colors.surface}]}>
@@ -431,7 +432,7 @@ export default function PrayerColorsScreen(){
               onPress={()=>{tick();dial.setFont(fontPart,font.id);}}
               style={[styles.font,active?chipOn:chipOff]}>
               <Text allowFontScaling={false} style={{...DIAL_FONT_FACES[font.id],fontSize:19,color:colors.text,
-                fontVariant:['tabular-nums']}}>{fontPart==='countdown'?'01:24':'24:18'}</Text>
+                fontVariant:['tabular-nums']}}>{fontPart==='countdown'?'01:24':fontPart==='location'?'Üsküdar':'24:18'}</Text>
               <Text style={{color:colors.muted,fontSize:11,fontWeight:'700'}}>{font.name}</Text>
             </Pressable>;
           })}

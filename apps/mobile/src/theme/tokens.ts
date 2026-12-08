@@ -1,4 +1,5 @@
-export type ThemeMode = 'system' | 'light' | 'dark';
+/** Owner (08.12.2026): two choices, Açık and Koyu; no "Telefona göre". */
+export type ThemeMode = 'light' | 'dark';
 export type ColorTokens = {
   canvas: string; surface: string; elevated: string; text: string; muted: string;
   border: string; emerald: string; accentStrong: string; gold: string; warning: string; soft: string;

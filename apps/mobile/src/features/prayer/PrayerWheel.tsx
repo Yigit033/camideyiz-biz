@@ -414,6 +414,10 @@ export function PrayerWheel({
   const kerahetFace=DIAL_FONT_FACES[style.fonts.kerahet??'classic'];
   const countdownInk=style.colors.countdown??colors.emerald;
   const countdownFace=DIAL_FONT_FACES[style.fonts.countdown??'classic'];
+  // Owner (08.12.2026, Notlar-2 §3): the location line too; Klasik is its
+  // own quiet serif.
+  const locationInk=style.colors.location??colors.muted;
+  const locationFace=style.fonts.location?DIAL_FONT_FACES[style.fonts.location]:null;
   const kerahatArcs=(kerahatRing?ringWindows:[]).flatMap(window=>{
     const from=clockSecondsToVisualAngle(window.startSeconds,times,sectors);
     const to=clockSecondsToVisualAngle(window.endSeconds,times,sectors);
@@ -681,7 +685,7 @@ export function PrayerWheel({
         top:layout.location.top,height:layout.location.height}]}>
         <Text allowFontScaling={false} numberOfLines={1}
           adjustsFontSizeToFit minimumFontScale={.6}
-          style={[styles.caption,{color:colors.muted,maxWidth:'100%',
+          style={[styles.caption,{color:locationInk,maxWidth:'100%',...locationFace,
             fontSize:12*unit,lineHeight:CENTER_ROWS.location*unit}]}>
           {preview?'Konum takvimi bekleniyor':locationName??'İlçe seçilmedi'}
         </Text>

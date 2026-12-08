@@ -72,9 +72,10 @@ export default function TabLayout(){
       </JewelTab>,
     }}/>
     <Tabs.Screen name="more" options={{
-      title:'Diğer',
+      // Owner (08.12.2026, Notlar-2 §9): "Diğer yazan yerde Ayarlar yazsın".
+      title:'Ayarlar',
       tabBarIcon:({focused})=><JewelTab focused={focused}>
-        <Feather name="more-horizontal" color={glyph(focused)} size={23}/>
+        <Feather name="settings" color={glyph(focused)} size={22}/>
       </JewelTab>,
     }}/>
   </Tabs>;

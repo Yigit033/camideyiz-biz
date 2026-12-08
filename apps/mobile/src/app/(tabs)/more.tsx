@@ -1,4 +1,4 @@
-import {Linking,Pressable,Share,StyleSheet,Text,View,useColorScheme} from 'react-native';
+import {Linking,Pressable,Share,StyleSheet,Text,View} from 'react-native';
 import {METNO_LICENSE_URL,PRAYER_KEYS,TANZIL_URL} from '@camideyiz/core';
 import {usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
 import {Feather} from '@expo/vector-icons';
@@ -7,16 +7,13 @@ import {Page,Panel} from '@/components/Page';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import type {ThemeMode} from '@/theme/tokens';
 
-/** Owner (06.12.2026: "Sistem ne?"): the third choice follows the phone's
- * own light or dark setting, so it says so, and says which one is on now. */
-const modes:{value:ThemeMode;title:string;icon:'sun'|'moon'|'smartphone'}[]=[
+/** Owner (08.12.2026, Notlar-2 §1): Açık and Koyu, nothing else. */
+const modes:{value:ThemeMode;title:string;icon:'sun'|'moon'}[]=[
   {value:'light',title:'Açık',icon:'sun'},
   {value:'dark',title:'Koyu',icon:'moon'},
-  {value:'system',title:'Telefona göre',icon:'smartphone'},
 ];
 export default function MoreScreen(){
   const {colors,mode,setMode}=useAppTheme();
-  const phone=useColorScheme()==='dark'?'Koyu':'Açık';
   const prayerPalette=usePrayerPalette();
   return <Page title="Menü ve Ayarlar" subtitle="Görünüm, namaz vakitleri ve bildirimler.">
     <Panel>
@@ -27,21 +24,18 @@ export default function MoreScreen(){
       <View style={{flexDirection:'row',gap:8}}>
         {modes.map(item=><Pressable key={item.value} onPress={()=>setMode(item.value)}
           accessibilityRole="button" accessibilityState={{selected:mode===item.value}}
-          accessibilityLabel={item.value==='system'
-            ?'Telefona göre: telefonun açık veya koyu ayarını izler, şu an '+phone:item.title}
+          accessibilityLabel={item.title+' görünüm'}
           style={[styles.mode,{
             borderColor:mode===item.value?colors.gold:colors.border,
             backgroundColor:mode===item.value?colors.soft:colors.canvas,
           }]}>
-          <Feather name={item.icon} color={colors.text} size={19}/>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
-            style={{color:colors.text,fontSize:12,fontWeight:'700'}}>{item.title}</Text>
-          {item.value==='system'?<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}
-            style={{color:colors.muted,fontSize:10,fontWeight:'600',marginTop:-3}}>Şu an {phone}</Text>:null}
+          <Feather name={item.icon} color={mode===item.value?colors.gold:colors.text} size={19}/>
+          <Text numberOfLines={1} style={{color:colors.text,fontSize:13,fontWeight:'800'}}>{item.title}</Text>
         </Pressable>)}
       </View>
-      {/* Owner (04.12.2026): each prayer's colour on the dial, as one likes. */}
-      <Pressable accessibilityRole="button" accessibilityLabel="Vakit renklerini değiştir"
+      {/* Owner (04.12.2026): each prayer's colour on the dial, as one likes;
+          (08.12.2026, Notlar-2 §2) named for the whole dial: Çember Ayarları. */}
+      <Pressable accessibilityRole="button" accessibilityLabel="Çember ayarlarını aç"
         onPress={()=>router.push('/prayer-colors')}
         style={({pressed})=>[styles.colors,{borderColor:colors.border,
           backgroundColor:pressed?colors.elevated:colors.canvas}]}>
@@ -50,8 +44,8 @@ export default function MoreScreen(){
             borderColor:colors.canvas}]}/>)}
         </View>
         <View style={{flex:1,gap:2}}>
-          <Text style={{color:colors.text,fontSize:14,fontWeight:'800'}}>Vakit Renkleri</Text>
-          <Text style={{color:colors.muted,fontSize:11,lineHeight:16}}>Çemberin renkleri, kartları ve yazıları</Text>
+          <Text style={{color:colors.text,fontSize:14,fontWeight:'800'}}>Çember Ayarları</Text>
+          <Text style={{color:colors.muted,fontSize:11,lineHeight:16}}>Şekil, renkler, kartlar ve yazılar</Text>
         </View>
         <Feather name="chevron-right" size={18} color={colors.gold}/>
       </Pressable>

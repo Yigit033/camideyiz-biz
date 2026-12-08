@@ -61,6 +61,16 @@ test('the two text looks that read on any card, and one card on all six',()=>{
   assert.deepEqual(resetDialBadge(all,'ogle').badges.ogle,undefined);
 });
 
+test('the location line under the countdown takes a colour and a font of its own (Notlar-2 §3)',()=>{
+  let style=setDialColor(DEFAULT_DIAL_STYLE,'location','#E6C478');
+  style=setDialFont(style,'location','modern');
+  const saved=parseDialStyle(JSON.parse(JSON.stringify(style)));
+  assert.equal(saved.colors.location,'#E6C478');
+  assert.equal(saved.fonts.location,'modern');
+  assert.deepEqual(setDialFont(saved,'location','classic').fonts,{});
+  assert.equal(parseDialStyle({colors:{location:'blue'}}).colors.location,undefined);
+});
+
 test('the centre: countdown and kerahet colours and fonts, minaret, gold ring, kerahet ring',()=>{
   let style=setDialColor(DEFAULT_DIAL_STYLE,'countdown','#E6C478');
   style=setDialColor(style,'minaret','#FFFFFF');

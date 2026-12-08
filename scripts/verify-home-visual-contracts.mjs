@@ -478,7 +478,7 @@ assert.match(read('apps/mobile/src/app/calendar30.tsx'),/color=\{prayerInks\[t\.
   // countdown and the kerahet lines (colour and font), the minaret, the gold
   // ring and the kerahet ring; each Otomatik until chosen.
   for(const label of ["label:'Bant'","label:'Kart'","label:'Yazı'","label:'Kontur'","label:'Kenarlık'","label:'İkon'",
-    "label:'Kalan süre'","label:'Kerahet yazısı'","label:'Minare'","label:'Altın halka'","label:'Kerahet halkası'"])
+    "label:'Kalan süre'","label:'Kerahet yazısı'","label:'Konum'","label:'Minare'","label:'Altın halka'","label:'Kerahet halkası'"])
     assert.ok(screen.includes(label),'Vakit Renkleri piece: '+label);
   for(const part of ['DIAL_TEXT_PRESETS.map','DIAL_FONTS.map','dial.copyToAll(selected)','onPress={toAuto}','kerahetSample='])
     assert.ok(screen.includes(part),'Vakit Renkleri: '+part);
@@ -536,9 +536,22 @@ assert.match(wheel,/kerahetClock:\{fontVariant:\['tabular-nums'\]\}/);
   const more=read('apps/mobile/src/app/(tabs)/more.tsx');
   assert.doesNotMatch(more,/kerahat-settings|Kerahet Vakitleri|Namaz Takvimi Ayarları/,'not under Diğer');
   assert.doesNotMatch(read('apps/mobile/src/app/_layout.tsx'),/kerahat-settings/);
-  // "Sistem ne?": the third theme follows the phone and says which is on now.
-  assert.match(more,/\{value:'system',title:'Telefona göre',icon:'smartphone'\}/);
-  assert.match(more,/const phone=useColorScheme\(\)==='dark'\?'Koyu':'Açık';/);
+  // Notlar-2 (08.12.2026): Görünüm is Açık or Koyu, no "Telefona göre";
+  // one who had not chosen keeps the phone's look of that moment, saved.
+  assert.match(more,/\{value:'light',title:'Açık',icon:'sun'\},\s*\{value:'dark',title:'Koyu',icon:'moon'\},\s*\];/);
+  assert.doesNotMatch(more,/Telefona göre|'system'/);
+  const tokens=read('apps/mobile/src/theme/tokens.ts');
+  assert.match(tokens,/export type ThemeMode = 'light' \| 'dark';/);
+  const theme=read('apps/mobile/src/theme/ThemeProvider.tsx');
+  assert.match(theme,/if\(stored==='light'\|\|stored==='dark'\)\{updateMode\(stored\);return;\}\s*updateMode\(phone\);\s*AsyncStorage\.setItem\(KEY,phone\)/,
+    'a first launch or the former "Telefona göre" keeps the look the phone shows, saved');
+  // Notlar-2 §2 and §9: "Çember Ayarları", and the tab reads "Ayarlar".
+  assert.match(more,/>Çember Ayarları<\/Text>/);
+  assert.match(read('apps/mobile/src/app/prayer-colors.tsx'),/>Çember Ayarları<\/Text>/);
+  assert.doesNotMatch(more+read('apps/mobile/src/app/prayer-colors.tsx'),/>Vakit Renkleri</);
+  const tabs=read('apps/mobile/src/app/(tabs)/_layout.tsx');
+  assert.match(tabs,/<Tabs\.Screen name="more" options=\{\{[\s\S]*?title:'Ayarlar',[\s\S]*?<Feather name="settings"/);
+  assert.doesNotMatch(tabs,/title:'Diğer'/);
 }
 // Owner (06.12.2026): the weather tile split down its middle, the degree
 // centred in the left half, the sky's look in the right.
