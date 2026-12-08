@@ -1,18 +1,20 @@
 import {memo,useState} from 'react';
 import {Linking,Modal,Pressable,ScrollView,Share,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
+import {router} from 'expo-router';
 import {GoldenLantern} from '@/components/LuxuryArtwork';
 import {DevotionRow} from '@/features/devotion/DevotionCards';
 import {CardFrame} from './WisdomCardFrame';
 import {useAppTheme} from '@/theme/ThemeProvider';
-import type {WisdomItem,WisdomKind} from '@camideyiz/core';
+import {quranPlaceFromReference,quranRoute,type WisdomItem,type WisdomKind} from '@camideyiz/core';
 import {useDailyWisdom} from './useDailyWisdom';
 import {useWisdomFavorites} from './useWisdomFavorites';
 
 const TITLE:Record<WisdomKind,string>={verse:'Ayet-i Celile',hadith:'Hadis-i Şerif'};
 /** Where the source link leads (owner, 03.12.2026: "belki gidip daha fazla
- * okumak isterler"): the verse in Diyanet's Kur'an portal, the hadith in
- * Diyanet's Hadislerle İslâm. */
+ * okumak isterler"): the verse in the app's own Qur'an, Arabic with the
+ * Diyanet İşleri meal (Notlar-2, 08.12.2026), the hadith in Diyanet's
+ * Hadislerle İslâm. */
 const READ_MORE:Record<WisdomKind,string>={
   verse:'Kur’an-ı Kerim’de oku',hadith:'Hadislerle İslâm’da oku',
 };
@@ -102,6 +104,17 @@ export const DailyWisdomSection=memo(function DailyWisdomSection({dateISO,dark}:
   const [detail,setDetail]=useState<WisdomItem|null>(null);
   const [savedOpen,setSavedOpen]=useState(false);
   const close=()=>{setDetail(null);setSavedOpen(false);};
+  /** The verse opens in the app's Qur'an, at its verse when the reference
+   * names one; the hadith opens Diyanet's page. */
+  const openSource=(item:WisdomItem)=>{
+    if(item.kind==='verse'){
+      const place=quranPlaceFromReference(item.reference);
+      close();
+      router.push((place?quranRoute(place):'/kuran') as never);
+      return;
+    }
+    void Linking.openURL(item.sourceUrl).catch(()=>undefined);
+  };
   const shareItem=async(item:WisdomItem)=>{
     try{await Share.share({message:
       TITLE[item.kind]+'\n\n'+item.text+'\n\n'+item.reference+
@@ -209,15 +222,15 @@ export const DailyWisdomSection=memo(function DailyWisdomSection({dateISO,dark}:
             </View>
             {/* Owner (03.12.2026): the source, to read more. */}
             <Pressable accessibilityRole="link"
-              accessibilityLabel={READ_MORE[detail.kind]+', tarayıcıda açılır'}
-              onPress={()=>{void Linking.openURL(detail.sourceUrl).catch(()=>undefined);}}
+              accessibilityLabel={READ_MORE[detail.kind]}
+              onPress={()=>openSource(detail)}
               style={[styles.source,{borderColor:colors.gold,backgroundColor:colors.surface}]}>
               <MaterialCommunityIcons name={detail.kind==='verse'?'book-open-variant':'book-open-page-variant'}
                 size={20} color={colors.gold}/>
               <Text style={{flex:1,color:colors.text,fontWeight:'800',fontSize:14}}>
                 {READ_MORE[detail.kind]}
               </Text>
-              <Feather name="external-link" size={17} color={colors.gold}/>
+              <Feather name={detail.kind==='verse'?'chevron-right':'external-link'} size={17} color={colors.gold}/>
             </Pressable>
           </ScrollView>:null}
         </View>

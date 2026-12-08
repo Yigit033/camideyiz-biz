@@ -28,6 +28,7 @@ function Navigation() {
       <Stack.Screen name="zikir" options={{presentation:'card'}}/>
       <Stack.Screen name="namaz-dualari" options={{presentation:'card'}}/>
       <Stack.Screen name="prayer-colors" options={{presentation:'card'}}/>
+      <Stack.Screen name="kuran" options={{presentation:'card'}}/>
     </Stack>
   </>;
 }

@@ -600,12 +600,14 @@ assert.match(reminders,/<Text \{\.\.\.SECTION_TITLE_FIT\}[^>]*>\s*Namaz Vakti Ha
   assert.match(hook,/if\(isDailyWisdom\(value\)\)stored=value;/,'a stored day is used only while whole');
   assert.match(section,/const \{wisdom,status,retry\}=useDailyWisdom\(dateISO\);/);
   assert.match(section,/verse:'Kur’an-ı Kerim’de oku',hadith:'Hadislerle İslâm’da oku',/);
-  assert.match(section,/onPress=\{\(\)=>\{void Linking\.openURL\(detail\.sourceUrl\)\.catch\(\(\)=>undefined\);\}\}/,
-    'the detail opens the source');
+  assert.match(section,/onPress=\{\(\)=>openSource\(detail\)\}/,'the detail opens the source');
+  // Notlar-2 (08.12.2026): the verse opens in the app's own Qur'an, at its
+  // verse; only the hadith leaves for Diyanet's site.
+  assert.match(section,/const place=quranPlaceFromReference\(item\.reference\);\n\s*close\(\);\n\s*router\.push\(\(place\?quranRoute\(place\):'\/kuran'\) as never\);/);
+  assert.match(section,/void Linking\.openURL\(item\.sourceUrl\)\.catch\(\(\)=>undefined\);/);
   // The source link is the last thing on the detail page.
   const detail=section.slice(section.indexOf(':detail?<ScrollView'));
-  assert.ok(detail.indexOf('Linking.openURL')>detail.indexOf("'Paylaş'")||
-    detail.indexOf('Linking.openURL')>detail.indexOf('>Paylaş<'),'the source link sits at the bottom');
+  assert.ok(detail.indexOf('openSource(detail)')>detail.indexOf('>Paylaş<'),'the source link sits at the bottom');
   assert.match(favourites,/const KEY='@camideyiz\/wisdom-favorites\/v4';/);
   assert.match(favourites,/if\(!isWisdomItem\(item\)\|\|seen\.has\(item\.id\)\)return false;/);
 }
@@ -688,7 +690,7 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
     assert.ok(dualar.includes(part),'namaz duaları screen: '+part);
   // Sources: Diyanet's own publications; Tanzil credited, as its terms ask.
   for(const source of ['Diyanet İşleri Başkanlığı Yayınları 22 / Cep Kitapları 96',
-    'Din İşleri Yüksek Kurulu, "Namazlardan sonra tesbîhât nasıl','Tanzil Quran Text (Simple)'])
+    'Din İşleri Yüksek Kurulu, "Namazlardan sonra tesbîhât nasıl','Tanzil Quran Text (Simple Plain'])
     assert.ok(content.includes(source),'content source: '+source);
   assert.match(more,/Linking\.openURL\(TANZIL_URL\)/);
 }

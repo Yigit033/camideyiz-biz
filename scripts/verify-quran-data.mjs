@@ -1,0 +1,65 @@
+/**
+ * The in-app Qur'an (Notlar-2, 08.12.2026): Tanzil's text and the Diyanet
+ * İşleri meal, verbatim. Recomputes the source digests recorded in
+ * SOURCE.md from the generated modules, so no verse can change unnoticed;
+ * checks every sura's verse count against core QURAN_SURAS, the notice in
+ * every derived file, the loader, and Âyetü'l-Kürsî against the tesbihat's.
+ */
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync,readdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+const root=resolve(import.meta.dirname,'..');
+const read=p=>readFileSync(resolve(root,p),'utf8');
+const dir='apps/mobile/src/features/quran/data/';
+const {QURAN_SURAS}=await import('../packages/core/src/quranSuras.ts');
+const {TESBIHAT}=await import('../packages/core/src/prayerDevotions.ts');
+const {splitBesmele,mealGroups}=await import('../packages/core/src/quranReader.ts');
+
+assert.equal(QURAN_SURAS.length,114);
+assert.equal(QURAN_SURAS.reduce((sum,sura)=>sum+sura.ayahs,0),6236);
+const files=readdirSync(resolve(root,dir)).filter(name=>/^s\d{3}\.ts$/.test(name)).sort();
+assert.equal(files.length,114);
+const arabic=[],meal=[];
+let besmeles=0,grouped=0;
+for(const sura of QURAN_SURAS){
+  const name='s'+String(sura.n).padStart(3,'0')+'.ts';
+  const source=read(dir+name);
+  assert.match(source,/Tanzil Quran Text \(Simple Plain, Version 1\.1\)/,name+': Tanzil\'s notice');
+  assert.match(source,/CHANGING IT IS NOT ALLOWED/,name);
+  assert.match(source,/ID: tr\.diyanet/,name+': the meal\'s notice');
+  const ar=JSON.parse(source.match(/export const ar:readonly string\[\]=(\[.*\]);\n/)[1]);
+  const tr=JSON.parse(source.match(/export const tr:readonly string\[\]=(\[.*\]);\n/)[1]);
+  assert.equal(ar.length,sura.ayahs,name+': verses');
+  assert.equal(tr.length,sura.ayahs,name+': meal');
+  ar.forEach((text,i)=>{assert.ok(text.trim().length>0);arabic.push(sura.n+'|'+(i+1)+'|'+text);});
+  tr.forEach((text,i)=>{assert.ok(text.trim().length>0);meal.push(sura.n+'|'+(i+1)+'|'+text);});
+  // The besmele that opens verse 1 (all but el-Fâtiha and et-Tevbe) stands
+  // above the sura; the two parts are the verse's own letters, in order.
+  const split=splitBesmele(sura.n,ar[0]);
+  if(split.besmele){besmeles++;assert.equal(split.besmele+' '+split.verse,ar[0]);}
+  else assert.ok(sura.n===1||sura.n===9,name+': besmele');
+  grouped+=mealGroups(tr).filter(group=>group.to>group.from).length;
+  if(sura.n===2)assert.equal(ar[254],TESBIHAT.find(step=>step.id==='ayetel-kursi').arabic,'Âyetü\'l-Kürsî as in the tesbihat');
+}
+assert.equal(besmeles,112,'a besmele above all suras but el-Fâtiha and et-Tevbe');
+assert.ok(grouped>500,'the shared renderings of the meal are grouped');
+const sha=text=>createHash('sha256').update(text,'utf8').digest('hex');
+const manifest=read(dir+'SOURCE.md');
+assert.ok(manifest.includes('`'+sha(arabic.join('\n'))+'`'),'the Arabic, verbatim (SOURCE.md digest)');
+assert.ok(manifest.includes('`'+sha(meal.join('\n'))+'`'),'the meal, verbatim (SOURCE.md digest)');
+const loader=read(dir+'index.ts');
+assert.equal((loader.match(/case \d+:return require\('\.\/s\d{3}'\) as SuraText;/g)??[]).length,114);
+// The reader: the suras' list with search, a sura's Arabic with its meal
+// (a shared rendering once, with its range), opened at the asked verse.
+const reader=read('apps/mobile/src/app/kuran.tsx');
+for(const part of ['const text=useMemo(()=>loadSura(sura.n),[sura.n]);','mealGroups(text.tr)',
+  'splitBesmele(sura.n,text.ar[0])','list.current?.scrollToIndex({index:target','onScrollToIndexFailed={onScrollToIndexFailed}',
+  'marked={place.ayah>0&&item.group.to>=place.ayah&&item.group.from<=place.ayahTo}','searchSuras(query)',
+  'quranPlaceFromQuery(query)','{range(group)}. </Text>{group.text}'])
+  assert.ok(reader.includes(part),'Kur\'an reader: '+part);
+assert.match(read('apps/mobile/src/app/_layout.tsx'),/<Stack\.Screen name="kuran" options=\{\{presentation:'card'\}\}\/>/);
+// The source is named where the app is described.
+const more=read('apps/mobile/src/app/(tabs)/more.tsx');
+assert.match(more,/Kur’an-ı Kerim'in Arapça metni Tanzil Projesi'nden \(tanzil\.net\) değiştirilmeden alınmıştır; meali Diyanet İşleri mealidir\./);
+console.log('Quran data: 114 suras, 6236 verses and their meal, verbatim from Tanzil (digests match), notices in every file; the reader opens a verse with its meal');

@@ -23,3 +23,5 @@ export * from './weather';
 export * from './prayerDevotions';
 export * from './prayerColors';
 export * from './dialStyle';
+export * from './quranSuras';
+export * from './quranReader';

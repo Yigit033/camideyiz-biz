@@ -93,14 +93,14 @@ export default function MoreScreen(){
         </Text>
       </Pressable>
       {/* Tanzil's terms: its Quran text is used verbatim, with its source
-          named and linked (Âyetü'l-Kürsî in the tesbihat). */}
+          named and linked (the in-app Qur'an, Âyetü'l-Kürsî in the tesbihat). */}
       <Pressable accessibilityRole="link"
-        accessibilityLabel="Âyetü'l-Kürsî'nin Arapça metni Tanzil Projesi'nden. Siteyi açmak için dokun."
+        accessibilityLabel="Kur'an-ı Kerim'in Arapça metni Tanzil Projesi'nden, meali Diyanet İşleri meali. Siteyi açmak için dokun."
         onPress={()=>{void Linking.openURL(TANZIL_URL).catch(()=>undefined);}}
         style={styles.credit}>
         <Feather name="book-open" color={colors.muted} size={14}/>
         <Text style={{flex:1,fontSize:11.5,lineHeight:17,color:colors.muted}}>
-          Tesbihattaki Âyetü'l-Kürsî'nin Arapça metni Tanzil Projesi'nden (tanzil.net) değiştirilmeden alınmıştır.
+          Kur’an-ı Kerim'in Arapça metni Tanzil Projesi'nden (tanzil.net) değiştirilmeden alınmıştır; meali Diyanet İşleri mealidir.
         </Text>
       </Pressable>
     </Panel>

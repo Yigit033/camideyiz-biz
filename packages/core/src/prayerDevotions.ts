@@ -16,7 +16,8 @@
  *   yapılır?" (12.07.2017). Readings of the selam duası: Namaz İlmihali.
  * - Arabic of the duas: checked word for word against Diyanet's müftülük
  *   leaflet "Namaz Duaları" (Polatlı Müftülüğü).
- * - Arabic of Âyetü'l-Kürsî (el-Bakara 2/255): Tanzil Quran Text (Simple),
+ * - Arabic of Âyetü'l-Kürsî (el-Bakara 2/255): Tanzil Quran Text (Simple Plain,
+ *   with pause marks),
  *   verbatim, credited with a link in the app's "Uygulama hakkında".
  */
 /** Tanzil's terms ask for its name and a link where its text is used. */

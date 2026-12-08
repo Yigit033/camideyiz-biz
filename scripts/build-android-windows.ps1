@@ -334,6 +334,9 @@ try {
       if ($LASTEXITCODE -ne 0) { return }
       & node scripts/verify-religious-days-share.mjs
     }
+    Invoke-Checked 'Verify the in-app Qur''an: Tanzil text and Diyanet meal, verbatim' {
+      & node --experimental-strip-types scripts/verify-quran-data.mjs
+    }
   }
   # Prevent Release APKs with placeholder images or modified source pixels.
   if ($Configuration -eq 'Release') {

@@ -80,6 +80,31 @@ Halka'nın iki şekli kartlarını ortak kullanır, Çember'in iki şekli de ken
 
 Geometri core'da (`DialRing`, `dialRingBadges`, `dialBandOvalRing`), testleri `prayerWheelPresentation.test.ts` içinde.
 
+## 5. Ayete git: uygulamanın kendi Kur'an'ı
+
+Günün Seçkisi'ndeki ayette **Kur’an-ı Kerim’de oku** artık Diyanet'in sitesini açmıyor. Ayet, uygulamaya yüklü Kur'an'da açılıyor: Arapçası ve altında Diyanet İşleri meali birlikte. Hadis bağlantısı eskisi gibi Hadislerle İslâm'a gider.
+
+- **Metin:** Tanzil Projesi'nin "Simple Plain" metni, durak işaretleri, secde ve hizb işaretleriyle. Tesbihattaki Âyetü'l-Kürsî ile harfi harfine aynıdır.
+- **Meal:** Tanzil'deki Diyanet İşleri meali (tr.diyanet).
+- **İnternet:** Gerekmez. 114 surenin her biri kendi dosyasında durur ve yalnızca açıldığında yüklenir.
+- **Açılış:** Ayetin suresi açılır, ayete kaydırılır ve ayet altın çerçeveyle işaretlenir. "Bakara, 2/45-46" gibi aralıkta iki ayet de işaretlenir.
+- **Besmele:** Fâtiha ve Tevbe dışında her surenin başında, mushaftaki gibi bir kez gösterilir.
+- **Ortak meal:** Diyanet meali bazı ayetleri tek cümlede çevirir ve aynı metni her birinin altına yazar (Nâs 1-6 gibi). Okuyucu o meali bir kez, ayet aralığıyla (1–6.) bütün Arapçanın altında gösterir.
+- **Sure listesi:** Sağ üstteki düğmeyle açılır. Ada ya da numaraya göre aranır; "fatiha", "Fâtiha", "36" hepsi bulur. "2:255" yazınca doğrudan o ayete gidilir.
+- **Paylaşma:** Her ayet kartı, Arapçası, meali ve künyesiyle paylaşılabilir.
+- **Gezinme:** Sayfanın sonunda önceki ve sonraki sure düğmeleri vardır.
+- **Kaynak:** Ayarlar › Uygulama hakkında'da Tanzil'in adı ve bağlantısıyla belirtilir; bu, Tanzil'in kullanım şartıdır.
+
+Metin hiçbir şekilde değiştirilmez. `scripts/build-quran-data.mjs` Tanzil'in dosyalarından üretir. `scripts/verify-quran-data.mjs` (APK derlemesinin bir kapısı) her derlemede şunları denetler:
+
+- metnin ve mealin özetini yeniden hesaplar;
+- 6236 ayet sayısını;
+- Tanzil notunun her dosyada bulunduğunu;
+- besmeleyi;
+- Âyetü'l-Kürsî'yi.
+
+Yayından önce meal kullanımı için Diyanet İşleri Başkanlığı'ndan teyit alınması önerilir.
+
 ## 9. Ayarlar sekmesi
 
 Alt menüde "Diğer" yerine **Ayarlar** yazıyor; simgesi de dişli çark oldu.
