@@ -321,7 +321,7 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
         onEnableAutoLocation={official.enableAutoLocation}/>
       <DateDivider now={now} timezone={SCHEDULE.timezone} hijriDate={official.days?.today.hijriDate??null}/>
       <View style={styles.wheelStage}>
-        <View style={[styles.halo,dialMode==='oval'?{width:wheelSize*.68,height:wheelHeight*.62,borderRadius:wheelHeight*.31}:null,
+        <View style={[styles.halo,dialMode==='oval'||dialMode==='bandOval'?{width:wheelSize*.68,height:wheelHeight*.62,borderRadius:wheelHeight*.31}:null,
           {backgroundColor:dark?'rgba(32,182,235,.08)':'rgba(203,168,100,.12)'}]}/>
         <PrayerWheel
           kerahatCountdownSettings={kerahatSettings.countdown}

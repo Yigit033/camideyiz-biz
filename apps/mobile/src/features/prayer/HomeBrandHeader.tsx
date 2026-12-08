@@ -18,7 +18,7 @@ const HEADER_MIN_CLOCK=64;
  * the clock, the weather a little wider. */
 const HEADER_CLOCK_SHARE=.43;
 /** Owner (06.12.2026): the dial switch at the row's right end; each tap
- * brings the next dial, Tam daire, Sade, Elips (07.12.2026), again. */
+ * brings the next dial (core nextDialMode), round the four (Notlar-2). */
 const HEADER_DIAL_SWITCH={width:30,small:26} as const;
 
 /** One HH:MM formatter per zone; building one each minute costs a JS frame on Hermes. */
@@ -225,7 +225,7 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
         }}>{localClock}</Text>
       </View>
 
-      {/* Tam daire / Sade / Elips: the three little dials stacked, the one
+      {/* The four little dials stacked (Notlar-2, 08.12.2026), the one
           shown lit; a tap anywhere on the tile brings the next. */}
       <Pressable accessibilityRole="button" accessibilityLabel={'Çember: '+shownDial.name}
         accessibilityHint="Sıradaki çembere geçer"
@@ -244,11 +244,11 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
         {DIAL_MODES.map(item=>{
           const on=item.id===dial.mode;
           return <View key={item.id} style={{
-            width:switchWidth-6,height:(tile.height-8)/3,borderRadius:7,
+            width:switchWidth-6,height:(tile.height-8)/4,borderRadius:6,
             alignItems:'center',justifyContent:'center',
             backgroundColor:on?(dark?'rgba(236,209,155,.16)':'rgba(136,101,44,.12)'):'transparent',
           }}>
-            <DialModeGlyph mode={item.id} size={small?13:14} color={on?switchOn:switchOff}/>
+            <DialModeGlyph mode={item.id} size={small?11:12} color={on?switchOn:switchOff}/>
           </View>;
         })}
       </Pressable>

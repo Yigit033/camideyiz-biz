@@ -144,174 +144,248 @@ export function prayerSectorIconRadius(sectorDegrees:number,narrowestSectorDegre
 }
 
 /**
- * Sade (owner, 06.12.2026: "Hafta sonu kampında sade sevdiğini söyleyenler
- * oldu"): the dial without its coloured band, icons and hour marks. The
- * medallion and its gold rim stay; the six badges stand outside the rim on
- * their dividers, each tied to the rim by a short leader line.
+ * The dial's four looks (owner, Notlar-2, 08.12.2026: "halka ve çember gibi
+ * iki görünüm ... Hem sade hem bandlı hali için daire ya da elips"): Halka,
+ * the coloured band, or Çember, the band gone and the cards standing round
+ * the gold rim; each on a Daire or an Elips.
  *
- * The kerahet ring's outer track (on the band's outer edge in the full
- * dial) has no band to ride in Sade: it hugs the gold rim from outside,
- * a slim track at `kerahetRadius`, mirroring the inner marks just inside
- * the rim. The rim is then held between the two marks of the same window:
- * it reads as one kerahet ring round the medallion. The leaders grow out
- * of the rim; a kerahet mark lies over their roots, never under a badge.
+ * - `full`: Halka · Daire, the round dial that turns with the day.
+ * - `plain`: Çember · Daire.
+ * - `oval`: Çember · Elips.
+ * - `bandOval`: Halka · Elips.
+ *
+ * Every dial but `full` stands still while its cards, leaders, band and
+ * kerahet marks glide round it with the day (a DialRing).
  */
-export type DialMode='full'|'plain'|'oval';
-export const DIAL_PLAIN={
-  /** The outer kerahet track's centre: the rim (106, 2.2 wide) plus air. */
-  kerahetRadius:112.5,
-  /** Its widths (active, approaching, otherwise), as the inner marks', a
-   * dark contour of `contour` round each and the active glow. */
-  kerahetWidth:{active:5,approaching:4.2,inactive:3.2,contour:2,glow:9},
-  /** Leaders start on the rim's outer edge (DIAL_INNER_RIM). */
-  leaderFrom:107.1,
-  /** Badges stay this far inside the dial's square (radius 180). */
-  edge:178,
-  /** The tallest Sade badge: no icon to clear, so a little larger. */
-  maxHeight:33,
-} as const;
-/** Sade badges' centre: the tallest badge's farthest reach meets `edge`. */
-export const DIAL_PLAIN_BADGE_RADIUS=DIAL_PLAIN.edge-DIAL_PLAIN.maxHeight*DIAL_BADGE_REACH;
-/** One badge size for the Sade dial, by the same rule as the full dial's:
- * any two neighbours clear each other at any rotation. */
-export function prayerPlainDialBadge(narrowestSectorDegrees:number){
-  if(!Number.isFinite(narrowestSectorDegrees)||narrowestSectorDegrees<=0)
-    throw new RangeError('Invalid narrowest dial sector');
-  const radius=DIAL_PLAIN_BADGE_RADIUS;
-  const chord=2*radius*Math.sin(Math.min(narrowestSectorDegrees,120)/2*Math.PI/180);
-  return dialBadgeOfHeight(radius,Math.max(22,Math.min(DIAL_PLAIN.maxHeight,(chord-1)/1.408)));
+export type DialMode='full'|'plain'|'oval'|'bandOval';
+export type DialLook='band'|'line';
+export type DialShape='circle'|'oval';
+export function dialLook(mode:DialMode):DialLook{
+  return mode==='full'||mode==='bandOval'?'band':'line';
+}
+export function dialShape(mode:DialMode):DialShape{
+  return mode==='oval'||mode==='bandOval'?'oval':'circle';
+}
+export function dialModeOf(look:DialLook,shape:DialShape):DialMode{
+  return look==='band'?shape==='circle'?'full':'bandOval':shape==='circle'?'plain':'oval';
 }
 
-/**
- * Elips (owner, 07.12.2026, with the screenshot: "elips şeklinde bir
- * çember seçeneği"): Sade on an oval, so the dial takes two thirds of the
- * height and the cards under it come up. The same gold rim, medallion and
- * cards (Sade's, shared), each tied to the rim by a leader; the kerahet
- * ring as on Sade, one mark on each side of the rim.
- *
- * The oval is the round dial seen at a slant: every time keeps its angle
- * on the round dial, squashed onto the oval (the ellipse's parametric
- * angle), so the day reads the same and the top and bottom, where cards
- * stand side by side, get the longer stretches. The oval never turns: as
- * the day goes on, and when a prayer card is tapped, the cards glide round
- * it (dialOvalBadges).
- *
- * Units are the round dial's (360 across); the oval's canvas is as wide
- * and DIAL_OVAL.height tall. Every card keeps `gap` of air off the rim and
- * stays `edge` inside the canvas; at the oval's two ends that fixes rx.
- */
-// The edge is 2.25 at the two ends: a rounded card's box reaches .21 past
-// its normal there, so every card stays at least 2 inside the canvas.
-const OVAL_RIM=2.2,OVAL_GAP=14,OVAL_EDGE=2.25,OVAL_RY=76;
-const OVAL_BADGE=dialBadgeOfHeight(0,28);
-export const DIAL_OVAL={
-  width:360,
-  height:2*(OVAL_RY+OVAL_RIM/2+OVAL_GAP+OVAL_BADGE.height+OVAL_EDGE),
-  cx:180,
-  cy:OVAL_RY+OVAL_RIM/2+OVAL_GAP+OVAL_BADGE.height+OVAL_EDGE,
-  rx:180-OVAL_EDGE-OVAL_RIM/2-OVAL_GAP-OVAL_BADGE.width,
-  ry:OVAL_RY,
-  /** The gold rim's width, the air off it and the canvas edge. */
-  rim:OVAL_RIM,gap:OVAL_GAP,edge:OVAL_EDGE,
-  /** One card size, no icon to clear: Sade's look, a little smaller. */
-  badge:OVAL_BADGE,
-  /** The least air between two cards; closer, they glide apart. */
-  air:4,
-  /** The kerahet marks' ovals (grown from the rim): outside it as on Sade
-   * (DIAL_PLAIN.kerahetRadius - 106), inside it as the inner marks. */
-  kerahetOuter:6.5,kerahetInner:-3.5,
-  /** The medallion's rings inside the rim, as on the round dial (its
-   * outer ring, the faint inner one and the gold dots). */
-  medallion:{outer:-2.6,inner:-6.4,dots:-9.3},
+/** The kerahet marks' widths on Çember (active, approaching, otherwise), a
+ * dark contour of `contour` round each and the active glow. */
+export const DIAL_PLAIN={
+  kerahetWidth:{active:5,approaching:4.2,inactive:3.2,contour:2,glow:9},
 } as const;
-/** The oval's height for one unit of width. */
-export const DIAL_OVAL_ASPECT=DIAL_OVAL.height/DIAL_OVAL.width;
+
+/** The cards' height on Çember, round and oval alike (owner, Notlar-2:
+ * "Alanlar eşit büyüklükte olsun ve çembere mesafesi aynı olsun"; on Elips
+ * "kart büyüklükleri aynı kalacak"): larger than the full dial's (31.8),
+ * there being no icon to clear. */
+export const DIAL_LINE_CARD_HEIGHT=37;
+
+/**
+ * A dial that stands still (all but `full`), in the round dial's units (360
+ * across): its canvas, the gold rim's oval (a circle when rx = ry), the
+ * cards and how they sit.
+ *
+ * - `ride` null (Çember): every card stands `gap` of air off the rim's outer
+ *   edge, measured to its nearest point, so all six are the same distance
+ *   from the rim at any turn of the day.
+ * - `ride` a number (Halka · Elips): the cards ride the band, their centres
+ *   on the rim's oval grown by `ride`.
+ *
+ * Two cards closer than `air` glide apart along their path, each by half.
+ */
+export type DialRing={
+  width:number;height:number;cx:number;cy:number;rx:number;ry:number;
+  rim:number;gap:number;edge:number;air:number;
+  badge:{width:number;height:number;corner:number;timeFont:number;nameFont:number;space:number;
+    nameBaseline:number;timeBaseline:number};
+  ride:number|null;
+  /** The inner kerahet marks' oval (grown from the rim, inward). */
+  kerahetInner:number;
+  /** The medallion's rings inside the rim, as on the round dial (its outer
+   * ring, the faint inner one and the gold dots). */
+  medallion:{outer:number;inner:number;dots:number};
+  /** Elips's centre: the countdown's top this far above the centre line. */
+  countdownTop:number;
+};
+const RING_RIM=2.2,RING_EDGE=2.25,RING_MEDALLION={outer:-2.6,inner:-6.4,dots:-9.3} as const;
+const LINE_BADGE=dialBadgeOfHeight(0,DIAL_LINE_CARD_HEIGHT);
+const LINE_GAP=11;
+
+/** Çember · Daire: the round rim (106) of the full dial, the cards round it. */
+export const DIAL_PLAIN_RING:DialRing={
+  width:360,height:360,cx:180,cy:180,rx:106,ry:106,
+  rim:RING_RIM,gap:LINE_GAP,edge:RING_EDGE,air:4,badge:LINE_BADGE,ride:null,
+  kerahetInner:-3.5,medallion:RING_MEDALLION,countdownTop:0,
+};
+
+/**
+ * Çember · Elips (owner, 07.12.2026, with the screenshot; Notlar-2: "fontlar,
+ * kart büyüklükleri, ortadaki İmsağa kalan, konum fontları ve büyüklükleri
+ * aynı kalacak. Sadece minare kısalacak ve daire elipse dönecek"): the round
+ * dial's cards and centre at their own sizes, on an oval as wide as the
+ * cards allow and just tall enough for the centre's rows; the minaret takes
+ * what is left above the title.
+ *
+ * The oval is the round dial seen at a slant: every time keeps its angle on
+ * the round dial, squashed onto the oval (the ellipse's parametric angle),
+ * so the day reads the same. At the oval's two ends the cards' width and
+ * the canvas edge fix rx.
+ */
+const OVAL_RY=82;
+export const DIAL_OVAL:DialRing={
+  width:360,
+  height:2*(OVAL_RY+RING_RIM/2+LINE_GAP+LINE_BADGE.height+RING_EDGE),
+  cx:180,
+  cy:OVAL_RY+RING_RIM/2+LINE_GAP+LINE_BADGE.height+RING_EDGE,
+  rx:180-RING_EDGE-RING_RIM/2-LINE_GAP-LINE_BADGE.width,
+  ry:OVAL_RY,
+  rim:RING_RIM,gap:LINE_GAP,edge:RING_EDGE,air:4,badge:LINE_BADGE,ride:null,
+  kerahetInner:-3.5,medallion:RING_MEDALLION,countdownTop:13,
+};
+
+/**
+ * Halka · Elips: the full dial's band on an oval. The same band (its colours,
+ * icons, hour marks, the next prayer's glow, the kerahet track on its outer
+ * edge) and the full dial's cards riding it, round the same centre as Elips.
+ * Everything is the full dial's, grown from the rim: the band's middle at
+ * +33 (139 - 106), 58 wide; the cards at DIAL_BADGE_RADIUS - 106; the
+ * kerahet track at +55; the hour marks from +61 to +71; the outer rims at
+ * +63 and +70.
+ */
+export const DIAL_BAND_OVAL_GROW={
+  band:33,bandWidth:58,selectedWidth:63,kerahet:55,
+  ticks:{major:{from:61,to:71},minor:{from:64,to:69}},
+  edgeLine:63,outerRim:70,warning:67,icon:{middle:33,outermost:49},
+} as const;
+const BAND_OVAL_RY=79;
+const BAND_OVAL_OUT=DIAL_BAND_OVAL_GROW.outerRim+1.5;
+/** Halka · Elips with the day's card (the full dial's, prayerDialBadge). */
+export function dialBandOvalRing(badge:DialRing['badge']):DialRing{
+  return {
+    width:360,height:2*(BAND_OVAL_RY+BAND_OVAL_OUT+RING_EDGE),
+    cx:180,cy:BAND_OVAL_RY+BAND_OVAL_OUT+RING_EDGE,
+    rx:180-RING_EDGE-BAND_OVAL_OUT,ry:BAND_OVAL_RY,
+    rim:RING_RIM,gap:0,edge:RING_EDGE,air:2,badge,ride:DIAL_BADGE_RADIUS-106,
+    kerahetInner:-3.5,medallion:RING_MEDALLION,countdownTop:15,
+  };
+}
+/** Halka · Elips's canvas, whatever the day's card. */
+export const DIAL_BAND_OVAL=dialBandOvalRing(dialBadgeOfHeight(0,DIAL_BADGE_MAX_HEIGHT));
+
 /** How tall a dial of this width is drawn. */
 export function prayerDialHeight(width:number,mode:DialMode):number{
-  return mode==='oval'?width*DIAL_OVAL_ASPECT:width;
+  return mode==='oval'?width*DIAL_OVAL.height/DIAL_OVAL.width
+    :mode==='bandOval'?width*DIAL_BAND_OVAL.height/DIAL_BAND_OVAL.width:width;
+}
+/** The ring a still dial stands on. */
+export function dialRingOf(mode:Exclude<DialMode,'full'>,fullBadge?:DialRing['badge']):DialRing{
+  return mode==='plain'?DIAL_PLAIN_RING:mode==='oval'?DIAL_OVAL
+    :fullBadge?dialBandOvalRing(fullBadge):DIAL_BAND_OVAL;
 }
 
-/** The point at `angle` (degrees from the top, clockwise) of the oval
+/** The point at `angle` (degrees from the top, clockwise) of the rim's oval
  * grown by `grow` units (concentric: radii rx+grow, ry+grow). */
-export function dialOvalPoint(angle:number,grow:number):{x:number;y:number}{
+export function dialRingPoint(g:DialRing,angle:number,grow:number):{x:number;y:number}{
   'worklet';
   const a=angle*Math.PI/180;
-  return {x:DIAL_OVAL.cx+(DIAL_OVAL.rx+grow)*Math.sin(a),y:DIAL_OVAL.cy-(DIAL_OVAL.ry+grow)*Math.cos(a)};
+  return {x:g.cx+(g.rx+grow)*Math.sin(a),y:g.cy-(g.ry+grow)*Math.cos(a)};
 }
 /** `distance` out from the rim's centre line along its normal at `angle`. */
-function dialOvalOut(angle:number,distance:number):{x:number;y:number}{
+export function dialRingOut(g:DialRing,angle:number,distance:number):{x:number;y:number}{
   'worklet';
   const a=angle*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
-  let nx=s/DIAL_OVAL.rx,ny=-c/DIAL_OVAL.ry;
+  let nx=s/g.rx,ny=-c/g.ry;
   const n=Math.hypot(nx,ny);nx/=n;ny/=n;
-  return {x:DIAL_OVAL.cx+DIAL_OVAL.rx*s+nx*distance,y:DIAL_OVAL.cy-DIAL_OVAL.ry*c+ny*distance};
+  return {x:g.cx+g.rx*s+nx*distance,y:g.cy-g.ry*c+ny*distance};
 }
 /** Where a leader leaves the rim: its outer edge at the time's angle. */
-export function dialOvalRimEdge(angle:number):{x:number;y:number}{
+export function dialRingRimEdge(g:DialRing,angle:number):{x:number;y:number}{
   'worklet';
-  return dialOvalOut(angle,DIAL_OVAL.rim/2);
+  return dialRingOut(g,angle,g.rim/2);
 }
-/** A card's centre for its place on the oval: `gap` of air between the
- * rim's outer edge and the card's nearest point (the rounded card's reach
- * along the normal). */
-export function dialOvalBadgeCentre(angle:number):{x:number;y:number}{
+/** A card's centre for its place on the ring: riding the band, or `gap` of
+ * air between the rim's outer edge and the card's nearest point.
+ *
+ * The rim curves away under a card, so the air is measured to the rim
+ * itself, not to its tangent: near the card the rim is its circle of
+ * curvature (exact on Çember · Daire), and the card stands where that
+ * circle, grown by the rim's half width and the gap, just touches the
+ * rounded card. Solved in closed form for the card's corner arc or its
+ * flat side, whichever faces the rim. */
+export function dialRingBadgeCentre(g:DialRing,angle:number):{x:number;y:number}{
   'worklet';
-  const a=angle*Math.PI/180;
-  let nx=Math.sin(a)/DIAL_OVAL.rx,ny=-Math.cos(a)/DIAL_OVAL.ry;
+  if(g.ride!==null)return dialRingPoint(g,angle,g.ride);
+  const t=angle*Math.PI/180,s=Math.sin(t),c=Math.cos(t);
+  let nx=s/g.rx,ny=-c/g.ry;
   const n=Math.hypot(nx,ny);nx/=n;ny/=n;
-  const b=DIAL_OVAL.badge;
-  const reach=(b.width/2-b.corner)*Math.abs(nx)+(b.height/2-b.corner)*Math.abs(ny)+b.corner;
-  return dialOvalOut(angle,DIAL_OVAL.rim/2+DIAL_OVAL.gap+reach);
+  // The rim's radius of curvature here.
+  const speed=Math.sqrt(g.rx*g.rx*c*c+g.ry*g.ry*s*s);
+  const rho=speed*speed*speed/(g.rx*g.ry);
+  const b=g.badge;
+  const a=Math.abs(nx),e=Math.abs(ny);
+  const A=b.width/2-b.corner,B=b.height/2-b.corner;
+  const reach=rho+g.rim/2+g.gap+b.corner;
+  // D: from the circle of curvature's centre to the card's centre.
+  const k=a*A+e*B;
+  let D=k+Math.sqrt(Math.max(0,k*k-(A*A+B*B-reach*reach)));
+  if(D*a<A)D=(B+reach)/Math.max(e,1e-9);
+  else if(D*e<B)D=(A+reach)/Math.max(a,1e-9);
+  return dialRingOut(g,angle,D-rho);
 }
-/**
- * The six cards' centres (units) for the dial's angles in day order, the
- * dial turned by `rotation` degrees. Two cards closer than DIAL_OVAL.air
- * glide apart along the oval, each by half, until they clear; their
- * leaders still start at their own time. Every step is proportional to the
- * overlap, so as the dial turns the cards move smoothly, never jump.
- */
-export function dialOvalBadges(angles:readonly number[],rotation:number):{x:number;y:number}[]{
+/** The six cards' angles (degrees) for the dial's angles in day order, the
+ * dial turned by `rotation`: two cards closer than `air` glide apart along
+ * their path, each by half, until they clear; every step is proportional to
+ * the overlap, so as the day turns the cards move smoothly, never jump. */
+export function dialRingBadgeAngles(g:DialRing,angles:readonly number[],rotation:number):number[]{
   'worklet';
   const count=angles.length;
   const at:number[]=[];
   for(let i=0;i<count;i++){
     at.push(i===0?angles[0]+rotation:at[i-1]+(((angles[i]-angles[i-1])%360)+360)%360);
   }
-  const w=DIAL_OVAL.badge.width+DIAL_OVAL.air,h=DIAL_OVAL.badge.height+DIAL_OVAL.air;
+  const w=g.badge.width+g.air,h=g.badge.height+g.air;
   for(let pass=0;pass<16;pass++){
     let moved=false;
     for(let i=0;i<count;i++){
       const j=(i+1)%count;
       const ta=at[i],tb=j===0?at[0]+360:at[j];
-      const a=dialOvalBadgeCentre(ta),b=dialOvalBadgeCentre(tb);
+      const a=dialRingBadgeCentre(g,ta),b=dialRingBadgeCentre(g,tb);
       const ox=w-Math.abs(a.x-b.x),oy=h-Math.abs(a.y-b.y);
       if(ox<=0||oy<=0)continue;
       // How fast the two part per degree of spread, near their middle.
-      const p=dialOvalBadgeCentre((ta+tb)/2-.5),q=dialOvalBadgeCentre((ta+tb)/2+.5);
+      const p=dialRingBadgeCentre(g,(ta+tb)/2-.5),q=dialRingBadgeCentre(g,(ta+tb)/2+.5);
       const step=Math.min(ox/Math.max(.05,Math.abs(q.x-p.x)),oy/Math.max(.05,Math.abs(q.y-p.y)),8);
       at[i]-=step/2;at[j]+=step/2;
       moved=true;
     }
     if(!moved)break;
   }
-  return at.map(angle=>dialOvalBadgeCentre(angle));
+  return at;
 }
-/** An SVG arc along the oval grown by `grow`, clockwise from `from` to `to`. */
-export function dialOvalArc(from:number,to:number,grow:number):string{
+/** The six cards' centres (units). */
+export function dialRingBadges(g:DialRing,angles:readonly number[],rotation:number):{x:number;y:number}[]{
   'worklet';
-  const start=dialOvalPoint(from,grow),end=dialOvalPoint(to,grow);
+  return dialRingBadgeAngles(g,angles,rotation).map(angle=>dialRingBadgeCentre(g,angle));
+}
+/** An SVG arc along the rim's oval grown by `grow`, clockwise from `from`
+ * to `to` (degrees, any turn). */
+export function dialRingArc(g:DialRing,from:number,to:number,grow:number):string{
+  'worklet';
+  const start=dialRingPoint(g,from,grow),end=dialRingPoint(g,to,grow);
   return 'M '+start.x.toFixed(2)+' '+start.y.toFixed(2)+
-    ' A '+(DIAL_OVAL.rx+grow)+' '+(DIAL_OVAL.ry+grow)+' 0 '+(to-from>180?1:0)+
+    ' A '+(g.rx+grow)+' '+(g.ry+grow)+' 0 '+(to-from>180?1:0)+
     ' 1 '+end.x.toFixed(2)+' '+end.y.toFixed(2);
 }
-/** `count` points evenly spaced by length round the oval grown by `grow`
- * (the medallion's gold dots), the first at the top. */
-export function dialOvalEvenPoints(count:number,grow:number):{x:number;y:number}[]{
+/** `count` points evenly spaced by length round the rim's oval grown by
+ * `grow` (the medallion's gold dots), the first at the top. */
+export function dialRingEvenPoints(g:DialRing,count:number,grow:number):{x:number;y:number}[]{
   if(!Number.isInteger(count)||count<1)throw new RangeError('Invalid point count');
   const samples=1440,lengths=[0];
-  let previous=dialOvalPoint(0,grow);
+  let previous=dialRingPoint(g,0,grow);
   for(let i=1;i<=samples;i++){
-    const point=dialOvalPoint(i*360/samples,grow);
+    const point=dialRingPoint(g,i*360/samples,grow);
     lengths.push(lengths[i-1]+Math.hypot(point.x-previous.x,point.y-previous.y));
     previous=point;
   }
@@ -322,14 +396,14 @@ export function dialOvalEvenPoints(count:number,grow:number):{x:number;y:number}
     const target=total*k/count;
     while(lengths[i+1]<target)i++;
     const t=(target-lengths[i])/(lengths[i+1]-lengths[i]||1);
-    points.push(dialOvalPoint((i+t)*360/samples,grow));
+    points.push(dialRingPoint(g,(i+t)*360/samples,grow));
   }
   return points;
 }
 
 export function prayerSectorVisualLayout(from:number,to:number,
-  narrowestSectorDegrees:number=to-from,mode:Exclude<DialMode,'oval'>='full'){
-  const badge=mode==='plain'?prayerPlainDialBadge(narrowestSectorDegrees):prayerDialBadge(narrowestSectorDegrees);
+  narrowestSectorDegrees:number=to-from){
+  const badge=prayerDialBadge(narrowestSectorDegrees);
   return {
     labelAngle:prayerSectorLabelAngle(from,to),
     labelRadius:prayerSectorIconRadius(to-from,narrowestSectorDegrees),

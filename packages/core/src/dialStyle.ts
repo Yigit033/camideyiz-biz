@@ -3,7 +3,7 @@ import {
   PRAYER_COLOR_SWATCHES,isHexColor,type PrayerInks,type PrayerPalette,
 } from './prayerColors.ts';
 import {
-  DIAL_BADGE_HALO,prayerBadgeInk,prayerDialBadgeHalo,type DialMode,
+  DIAL_BADGE_HALO,dialLook,prayerBadgeInk,prayerDialBadgeHalo,type DialMode,
 } from './prayerWheelPresentation.ts';
 
 /**
@@ -17,11 +17,11 @@ import {
  *   round it; the kerahet ring.
  * Only what differs from Otomatik is stored.
  *
- * Three dials (owner, 06.12.2026 and 07.12.2026): the full dial ("Tam
- * daire"), Sade and Elips (Sade on an oval), one tap apart on the home
- * screen. The full dial has its own cards; Sade and Elips share theirs
- * (the same card on a round or an oval rim), so neither look repaints the
- * full dial. The centre (countdown, kerahet lines, minaret, rings) is the
+ * Four dials (owner, 06.12.2026, 07.12.2026; Notlar-2, 08.12.2026): Halka
+ * (the coloured band) or Çember (the band gone, the cards round the rim),
+ * each on a Daire or an Elips, one tap apart on the home screen. The two
+ * Halka dials share the band's cards, the two Çember dials theirs (the same
+ * card on a round or an oval rim), so neither look repaints the other. The centre (countdown, kerahet lines, minaret, rings) is the
  * same in all three and is styled once.
  */
 const KEYS:readonly PrayerKey[]=['imsak','gunes','ogle','ikindi','aksam','yatsi'];
@@ -50,22 +50,32 @@ type DialBadges=Partial<Record<PrayerKey,DialBadgeStyle>>;
 export type DialStyle={
   /** The dial shown on the home screen. */
   mode:DialMode;
-  /** The full dial's cards, and Sade's (Elips's too). */
+  /** Halka's cards, and Çember's (round and oval alike). */
   badges:DialBadges;
   plain:DialBadges;
   colors:Partial<Record<DialCenterPart,string>>;
   fonts:Partial<Record<DialTextPart,DialFont>>;
 };
 export const DEFAULT_DIAL_STYLE:DialStyle=Object.freeze({mode:'full',badges:{},plain:{},colors:{},fonts:{}}) as DialStyle;
-/** The badge pieces each dial has: Sade and Elips have no band and no icons. */
+/** The badge pieces each dial has: Çember has no band and no icons. */
 export const DIAL_MODE_BADGE_PARTS:Readonly<Record<DialMode,readonly DialBadgePart[]>>={
-  full:DIAL_BADGE_PARTS,plain:['card','text','outline','border'],oval:['card','text','outline','border'],
+  full:DIAL_BADGE_PARTS,bandOval:DIAL_BADGE_PARTS,
+  plain:['card','text','outline','border'],oval:['card','text','outline','border'],
 };
-/** The three dials, in the order the home switch steps through them. */
+/** The four dials, in the order the home switch steps through them: the
+ * look first (Halka, Çember), then the shape (Daire, Elips). */
 export const DIAL_MODES:readonly {id:DialMode;name:string}[]=[
-  {id:'full',name:'Tam daire'},{id:'plain',name:'Sade'},{id:'oval',name:'Elips'},
+  {id:'full',name:'Halka · Daire'},{id:'plain',name:'Çember · Daire'},
+  {id:'oval',name:'Çember · Elips'},{id:'bandOval',name:'Halka · Elips'},
 ];
-/** The dial after this one on the home switch: Tam daire, Sade, Elips, again. */
+/** The two looks and the two shapes, as Çember Ayarları offers them. */
+export const DIAL_LOOKS:readonly {id:'band'|'line';name:string}[]=[
+  {id:'band',name:'Halka'},{id:'line',name:'Çember'},
+];
+export const DIAL_SHAPES:readonly {id:'circle'|'oval';name:string}[]=[
+  {id:'circle',name:'Daire'},{id:'oval',name:'Elips'},
+];
+/** The dial after this one on the home switch, round the four. */
 export function nextDialMode(mode:DialMode):DialMode{
   const index=DIAL_MODES.findIndex(item=>item.id===mode);
   if(index<0)throw new RangeError('Unknown dial');
@@ -77,10 +87,10 @@ export function nextDialMode(mode:DialMode):DialMode{
 export const PLAIN_DIAL_CARD='#9CC9EE';
 /** The cards of the dial being styled. */
 function cardsOf(style:DialStyle):DialBadges{
-  return style.mode==='full'?style.badges:style.plain;
+  return dialLook(style.mode)==='band'?style.badges:style.plain;
 }
 function withCards(style:DialStyle,cards:DialBadges):DialStyle{
-  return style.mode==='full'?{...style,badges:cards}:{...style,plain:cards};
+  return dialLook(style.mode)==='band'?{...style,badges:cards}:{...style,plain:cards};
 }
 
 /** The colours offered for the dial's pieces: white and black first (the
@@ -140,7 +150,7 @@ export function parseDialStyle(value:unknown):DialStyle{
   return style;
 }
 
-/** The dial on the home screen: Tam daire, Sade or Elips. */
+/** The dial on the home screen, one of the four. */
 export function setDialMode(style:DialStyle,mode:DialMode):DialStyle{
   if(!DIAL_MODES.some(item=>item.id===mode))throw new RangeError('Unknown dial');
   return {...style,mode};
@@ -211,13 +221,13 @@ export type ResolvedDialBadge={
  * What one prayer's card is painted with, on the dial shown. Otomatik keeps
  * the app's rule: the card in the prayer's colour, the text in the ink
  * chosen for it (Kart yazısı), the thin halo, the one dark border, the icon
- * in the badge ink. Sade's and Elips's cards are all PLAIN_DIAL_CARD with
+ * in the badge ink. Çember's cards (round and oval) are all PLAIN_DIAL_CARD with
  * the ink that reads on it. A card colour of one's own brings its own readable ink while
  * the text is Otomatik.
  */
 export function resolveDialBadge(key:PrayerKey,palette:PrayerPalette,inks:PrayerInks,style:DialStyle):ResolvedDialBadge{
   const chosen=cardsOf(style)[key]??{};
-  const plain=style.mode!=='full';
+  const plain=dialLook(style.mode)==='line';
   const card=chosen.card??(plain?PLAIN_DIAL_CARD:palette[key]);
   const text=chosen.text??(chosen.card||plain?prayerBadgeInk(card):inks[key].badge);
   return {

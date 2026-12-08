@@ -9,9 +9,10 @@ import {
   DIAL_BADGE_RADIUS,DIAL_INNER_RIM,DIAL_KERAHET_TRACK,
   kerahatRingWindows,KERAHAT_APPROACH_SECONDS,kerahatCountdown,KERAHAT_ACTIVE_LABEL,
   DIAL_BADGE_DIGIT_HEIGHT,DIAL_BADGE_NAME_HEIGHT,DIAL_BADGE_HALO,prayerDialBadgeHalo,
-  DIAL_BADGE_AIR,DIAL_BADGE_MAX_HEIGHT,DIAL_PLAIN,DIAL_PLAIN_BADGE_RADIUS,prayerPlainDialBadge,
-  DIAL_OVAL,DIAL_OVAL_ASPECT,dialOvalArc,dialOvalBadgeCentre,dialOvalBadges,dialOvalEvenPoints,dialOvalPoint,
-  dialOvalRimEdge,prayerDialHeight,
+  DIAL_BADGE_AIR,DIAL_BADGE_MAX_HEIGHT,DIAL_PLAIN,
+  DIAL_OVAL,DIAL_PLAIN_RING,DIAL_BAND_OVAL,DIAL_BAND_OVAL_GROW,DIAL_LINE_CARD_HEIGHT,dialBandOvalRing,dialRingOf,
+  dialRingArc,dialRingBadgeCentre,dialRingBadges,dialRingEvenPoints,dialRingPoint,dialRingRimEdge,prayerDialHeight,
+  dialLook,dialShape,dialModeOf,type DialRing,
   PRAYER_CARD,prayerCardLayout,
   prayerBadgeForeground,PRAYER_BADGE_DARK_INK,PRAYER_BADGE_LIGHT_INK,
 } from './prayerWheelPresentation.ts';
@@ -409,42 +410,52 @@ test('the prayer cards: icon, name and clock with four equal spaces, a size larg
   assert.equal(narrow.nameBaseline,card.nameBaseline);
 });
 
-test('Sade: the badges stand outside the gold rim, tied to it by leaders, the kerahet ring hugging the rim',()=>{
-  const sectors=makeVisualDialSectors(schedule.times);
-  const narrowest=Math.min(...sectors.map(item=>item.to-item.from));
-  for(const sector of sectors){
-    const layout=prayerSectorVisualLayout(sector.from,sector.to,narrowest,'plain');
-    assert.equal(layout.clockAngle,sector.from,'on its divider, as on the full dial');
-    assert.equal(layout.clockRadius,DIAL_PLAIN_BADGE_RADIUS);
-    assert.ok(layout.clockNameBaseline<layout.clockTimeBaseline&&layout.clockTimeBaseline<layout.clockHeight);
-  }
-  const k=DIAL_PLAIN.kerahetWidth;
-  // The outer kerahet track sits outside the gold rim (106, 2.2 wide),
-  // glow and contour included; the leaders grow out of the rim itself.
-  const track=Math.max(k.active+k.contour,k.glow)/2;
-  assert.ok(DIAL_PLAIN.kerahetRadius-track>=106+1.1,'off the rim');
-  assert.equal(DIAL_PLAIN.leaderFrom,DIAL_INNER_RIM,'leaders start on the rim');
-  for(const degrees of [12,15,21.5,30,45,60]){
-    const badge=prayerPlainDialBadge(degrees);
-    const reach=prayerDialBadgeReach(badge);
-    // Inside the dial's square at any rotation; a visible leader at any rotation.
-    assert.ok(badge.radius+reach<=DIAL_PLAIN.edge+1e-9,degrees+'°: inside the dial');
-    assert.ok(badge.radius-reach-DIAL_PLAIN.leaderFrom>=20,degrees+'°: a leader of at least 20 units');
-    assert.ok(badge.radius-reach-(DIAL_PLAIN.kerahetRadius+track)>=8,degrees+'°: a kerahet mark never under a badge');
-    // Two neighbours clear each other at any rotation.
-    const chord=2*badge.radius*Math.sin(degrees/2*Math.PI/180);
-    const effective=Math.hypot(badge.width,badge.height)-2*(Math.SQRT2-1)*badge.corner;
-    assert.ok(effective<=chord||badge.height===22,degrees+'°: badges collide');
-    assert.ok(Math.abs(badge.space*3+badge.timeFont*DIAL_BADGE_DIGIT_HEIGHT+badge.nameFont*DIAL_BADGE_NAME_HEIGHT-badge.height)<1e-9);
-  }
-  // No icon to clear: as large as the full dial's at least.
-  assert.equal(prayerPlainDialBadge(45).height,DIAL_PLAIN.maxHeight);
-  for(const degrees of [15,21.5,30,45])
-    assert.ok(prayerPlainDialBadge(degrees).height>=prayerDialBadge(degrees).height,degrees+'°');
-  assert.throws(()=>prayerPlainDialBadge(0));
+const LINE_RINGS:readonly [string,DialRing][]=[['Çember · Daire',DIAL_PLAIN_RING],['Çember · Elips',DIAL_OVAL]];
+/** The air between a rounded card centred at `c` and the point `p`. */
+function cardGap(b:DialRing['badge'],c:{x:number;y:number},p:{x:number;y:number}){
+  return Math.hypot(Math.max(0,Math.abs(p.x-c.x)-b.width/2+b.corner),
+    Math.max(0,Math.abs(p.y-c.y)-b.height/2+b.corner))-b.corner;
+}
+
+test('the four dials: Halka or Çember, on a Daire or an Elips',()=>{
+  assert.deepEqual((['full','plain','oval','bandOval'] as const).map(mode=>[dialLook(mode),dialShape(mode)]),
+    [['band','circle'],['line','circle'],['line','oval'],['band','oval']]);
+  for(const mode of ['full','plain','oval','bandOval'] as const)
+    assert.equal(dialModeOf(dialLook(mode),dialShape(mode)),mode);
+  assert.equal(prayerDialHeight(350,'full'),350);
+  assert.equal(prayerDialHeight(350,'plain'),350);
+  assert.equal(prayerDialHeight(350,'oval'),350*DIAL_OVAL.height/360);
+  assert.equal(prayerDialHeight(350,'bandOval'),350*DIAL_BAND_OVAL.height/360);
+  assert.equal(dialRingOf('plain'),DIAL_PLAIN_RING);
+  assert.equal(dialRingOf('oval'),DIAL_OVAL);
 });
 
-/** Real days the oval must carry: the narrowest prayers of the year, east
+test('Çember (Notlar-2): every card the same air off the rim at every turn, as large on the oval as on the circle',()=>{
+  // "Alanlar eşit büyüklükte olsun ve çembere mesafesi aynı olsun"; on the
+  // oval "kart büyüklükleri aynı kalacak".
+  assert.equal(DIAL_PLAIN_RING.badge.height,DIAL_LINE_CARD_HEIGHT);
+  assert.equal(DIAL_OVAL.badge,DIAL_PLAIN_RING.badge);
+  assert.ok(DIAL_LINE_CARD_HEIGHT>DIAL_BADGE_MAX_HEIGHT,'larger than the full dial’s');
+  assert.equal(DIAL_PLAIN_RING.rx,106);assert.equal(DIAL_PLAIN_RING.ry,106);
+  assert.ok(DIAL_OVAL.rx/DIAL_OVAL.ry>1.35,'a true oval');
+  assert.equal(DIAL_OVAL.cy,DIAL_OVAL.height/2,'the oval in the middle of its canvas');
+  for(const [name,g] of LINE_RINGS){
+    const b=g.badge;
+    assert.ok(Math.abs(b.space*3+b.timeFont*DIAL_BADGE_DIGIT_HEIGHT+b.nameFont*DIAL_BADGE_NAME_HEIGHT-b.height)<1e-9,'three equal spaces');
+    for(let angle=0;angle<360;angle+=1){
+      const c=dialRingBadgeCentre(g,angle);
+      assert.ok(c.x-b.width/2>=2-1e-9&&c.x+b.width/2<=g.width-2+1e-9,name+' '+angle+'°: inside, across');
+      assert.ok(c.y-b.height/2>=2-1e-9&&c.y+b.height/2<=g.height-2+1e-9,name+' '+angle+'°: inside, down');
+      let nearest=Infinity;
+      for(let a=0;a<360;a+=.1)nearest=Math.min(nearest,cardGap(b,c,dialRingRimEdge(g,a)));
+      assert.ok(Math.abs(nearest-g.gap)<.02,name+' '+angle+'°: '+nearest.toFixed(2)+' off the rim, not '+g.gap);
+      const edge=dialRingRimEdge(g,angle),on=dialRingPoint(g,angle,0);
+      assert.ok(Math.abs(Math.hypot(edge.x-on.x,edge.y-on.y)-g.rim/2)<1e-9,'the leader leaves the rim');
+    }
+  }
+});
+
+/** Real days the dials must carry: the narrowest prayers of the year, east
  * and west, winter and summer. */
 const OVAL_DAYS:Record<string,readonly string[]>={
   'İstanbul, December':['06:36','08:07','13:00','15:22','17:43','19:09'],
@@ -456,95 +467,105 @@ const OVAL_DAYS:Record<string,readonly string[]>={
 };
 const ovalTimes=(clocks:readonly string[])=>schedule.times.map((item,i)=>({...item,time:clocks[i]}));
 
-test('Elips: a wide oval, two thirds of the round dial’s height, cards clear of the canvas edge',()=>{
-  assert.ok(DIAL_OVAL.rx/DIAL_OVAL.ry>1.6&&DIAL_OVAL.rx/DIAL_OVAL.ry<1.75,'about 1.7 to 1');
-  assert.ok(DIAL_OVAL_ASPECT>.6&&DIAL_OVAL_ASPECT<.7,'two thirds of the round dial');
-  assert.equal(prayerDialHeight(350,'oval'),350*DIAL_OVAL_ASPECT);
-  assert.equal(prayerDialHeight(350,'plain'),350);
-  assert.equal(prayerDialHeight(350,'full'),350);
-  assert.equal(DIAL_OVAL.cy,DIAL_OVAL.height/2,'the oval in the middle of its canvas');
-  const b=DIAL_OVAL.badge;
-  assert.equal(b.height,28);
-  assert.ok(Math.abs(b.space*3+b.timeFont*DIAL_BADGE_DIGIT_HEIGHT+b.nameFont*DIAL_BADGE_NAME_HEIGHT-b.height)<1e-9,'three equal spaces');
-  for(let angle=0;angle<360;angle+=.25){
-    const c=dialOvalBadgeCentre(angle);
-    assert.ok(c.x-b.width/2>=2-1e-9&&c.x+b.width/2<=DIAL_OVAL.width-2+1e-9,angle+'°: inside, across');
-    assert.ok(c.y-b.height/2>=2-1e-9&&c.y+b.height/2<=DIAL_OVAL.height-2+1e-9,angle+'°: inside, down');
-    // The card's nearest point keeps its air off the rim's outer edge.
-    let nearest=Infinity;
-    for(let a=0;a<360;a+=.5){
-      const p=dialOvalRimEdge(a);
-      // To the rounded card: its inner box less the corner.
-      nearest=Math.min(nearest,Math.hypot(Math.max(0,Math.abs(p.x-c.x)-b.width/2+b.corner),
-        Math.max(0,Math.abs(p.y-c.y)-b.height/2+b.corner))-b.corner);
-    }
-    assert.ok(nearest>=DIAL_OVAL.gap-.05,angle+'°: '+nearest.toFixed(2)+' off the rim');
-    // The leader leaves the rim's outer edge.
-    const edge=dialOvalRimEdge(angle),on=dialOvalPoint(angle,0);
-    assert.ok(Math.abs(Math.hypot(edge.x-on.x,edge.y-on.y)-DIAL_OVAL.rim/2)<1e-9);
+/** Every dial that stands still, on every hard day, at every half degree of
+ * the day's turn: no two cards closer than `air`, all inside the canvas, a
+ * short glide from their own time, never a jump. */
+function glideRound(name:string,g:DialRing,clocks:readonly string[],stray:number){
+  const b=g.badge;
+  const angles=makeVisualDialSectors(ovalTimes(clocks)).map(item=>item.from);
+  let previous:{x:number;y:number}[]|null=null;
+  for(let rotation=0;rotation<=360;rotation+=.5){
+    const cards=dialRingBadges(g,angles,rotation);
+    cards.forEach((card,i)=>{
+      for(let j=i+1;j<cards.length;j++){
+        const other=cards[j];
+        const air=Math.max(Math.abs(card.x-other.x)-b.width,Math.abs(card.y-other.y)-b.height);
+        assert.ok(air>=g.air-.05,name+' at '+rotation+'°: cards '+i+' and '+j+' '+air.toFixed(2)+' apart');
+      }
+      assert.ok(card.x-b.width/2>=2-1e-9&&card.x+b.width/2<=g.width-2+1e-9,name+': inside');
+      assert.ok(card.y-b.height/2>=2-1e-9&&card.y+b.height/2<=g.height-2+1e-9,name+': inside');
+      const own=dialRingBadgeCentre(g,angles[i]+rotation);
+      assert.ok(Math.hypot(own.x-card.x,own.y-card.y)<=stray,name+': card '+i+' strays '+
+        Math.hypot(own.x-card.x,own.y-card.y).toFixed(1));
+    });
+    if(previous)cards.forEach((card,i)=>assert.ok(
+      Math.hypot(card.x-previous![i].x,card.y-previous![i].y)<4,name+' at '+rotation+'°: card '+i+' jumps'));
+    previous=cards;
   }
-});
+}
 
-test('Elips: as the day turns the cards glide round the oval, never touching, never over a kerahet mark',()=>{
-  const b=DIAL_OVAL.badge;
-  const k=DIAL_PLAIN.kerahetWidth;
-  const track=Math.max(k.active/2+k.contour/2,k.glow/2);
-  for(const [day,clocks] of Object.entries(OVAL_DAYS)){
-    const angles=makeVisualDialSectors(ovalTimes(clocks)).map(item=>item.from);
-    let previous:{x:number;y:number}[]|null=null;
-    for(let rotation=0;rotation<=360;rotation+=.5){
-      const cards=dialOvalBadges(angles,rotation);
-      cards.forEach((card,i)=>{
-        for(let j=i+1;j<cards.length;j++){
-          const other=cards[j];
-          const air=Math.max(Math.abs(card.x-other.x)-b.width,Math.abs(card.y-other.y)-b.height);
-          assert.ok(air>=DIAL_OVAL.air-.05,day+' at '+rotation+'°: cards '+i+' and '+j+' '+air.toFixed(2)+' apart');
-        }
-        assert.ok(card.x-b.width/2>=2-1e-9&&card.x+b.width/2<=DIAL_OVAL.width-2+1e-9,day+': inside');
-        assert.ok(card.y-b.height/2>=2-1e-9&&card.y+b.height/2<=DIAL_OVAL.height-2+1e-9,day+': inside');
-        // A card stays by its own time: a short glide, never round the oval.
-        const own=dialOvalBadgeCentre(angles[i]+rotation);
-        assert.ok(Math.hypot(own.x-card.x,own.y-card.y)<=12,day+': card '+i+' strays');
-        // The outer kerahet oval (glow and contour included) stays off every card.
-        for(let a=0;a<360;a+=1){
-          const p=dialOvalPoint(a,DIAL_OVAL.kerahetOuter);
-          const gap=Math.hypot(Math.max(0,Math.abs(p.x-card.x)-b.width/2),Math.max(0,Math.abs(p.y-card.y)-b.height/2));
-          assert.ok(gap>=track+.5,day+': a kerahet mark under card '+i);
-        }
-      });
-      // Smoothly: half a degree of turning moves no card more than a few units.
-      if(previous)cards.forEach((card,i)=>assert.ok(
-        Math.hypot(card.x-previous![i].x,card.y-previous![i].y)<4,day+' at '+rotation+'°: card '+i+' jumps'));
-      previous=cards;
-    }
-  }
+test('Çember: as the day turns the cards glide round the rim, never touching',()=>{
+  for(const [day,clocks] of Object.entries(OVAL_DAYS))
+    for(const [name,g] of LINE_RINGS)glideRound(name+', '+day,g,clocks,16);
   // Same day, same turn: the same places (no state between frames).
   const angles=makeVisualDialSectors(schedule.times).map(item=>item.from);
-  const once=dialOvalBadges(angles,123.4),round=dialOvalBadges(angles,123.4+360);
+  const once=dialRingBadges(DIAL_OVAL,angles,123.4),round=dialRingBadges(DIAL_OVAL,angles,123.4+360);
   once.forEach((card,i)=>assert.ok(Math.hypot(card.x-round[i].x,card.y-round[i].y)<1e-9));
 });
 
-test('Elips: the kerahet ring, one mark each side of the rim, and the medallion’s rings inside',()=>{
+test('Çember: only the inner kerahet mark, inside the rim, clear of the medallion’s dots',()=>{
+  // Notlar-2: "sade halinde kerahet çemberini göster dediğimizde sadece
+  // kerahet çemberinin içini göstermeli".
   const k=DIAL_PLAIN.kerahetWidth;
-  const outer=Math.max(k.active+k.contour,k.glow)/2;
-  assert.ok(DIAL_OVAL.kerahetOuter-outer>=DIAL_OVAL.rim/2,'the outer mark off the rim');
-  assert.equal(DIAL_OVAL.kerahetOuter,DIAL_PLAIN.kerahetRadius-106,'as on Sade');
-  assert.ok(DIAL_OVAL.kerahetInner<0&&DIAL_OVAL.medallion.dots<DIAL_OVAL.medallion.inner&&
-    DIAL_OVAL.medallion.inner<DIAL_OVAL.medallion.outer&&DIAL_OVAL.medallion.outer<0);
-  // An arc on the oval: its two ends on the grown oval, the short or long way.
-  const short=dialOvalArc(80,120,DIAL_OVAL.kerahetOuter),long=dialOvalArc(10,250,DIAL_OVAL.kerahetInner);
-  const end=dialOvalPoint(120,DIAL_OVAL.kerahetOuter);
-  assert.match(short,new RegExp(' A '+(DIAL_OVAL.rx+DIAL_OVAL.kerahetOuter)+' '+(DIAL_OVAL.ry+DIAL_OVAL.kerahetOuter)+' 0 0 1 '));
+  const half=Math.max(k.active+k.contour,k.glow)/2;
+  for(const [,g] of LINE_RINGS){
+    assert.ok(g.kerahetInner<0&&g.medallion.dots<g.medallion.inner&&g.medallion.inner<g.medallion.outer&&g.medallion.outer<0);
+    assert.ok(g.kerahetInner<-g.rim/2&&g.kerahetInner+k.active/2<=0,'just inside the rim');
+    assert.ok(g.kerahetInner-half>g.medallion.dots-1,'the dots stay clear');
+    assert.equal(Object.keys(g).includes('kerahetOuter'),false);
+  }
+  // An arc along the ring: its two ends on the grown oval, the short or long way.
+  const g=DIAL_OVAL;
+  const short=dialRingArc(g,80,120,g.kerahetInner),long=dialRingArc(g,10,250,g.kerahetInner);
+  const end=dialRingPoint(g,120,g.kerahetInner);
+  assert.match(short,new RegExp(' A '+(g.rx+g.kerahetInner)+' '+(g.ry+g.kerahetInner)+' 0 0 1 '));
   assert.ok(short.endsWith(end.x.toFixed(2)+' '+end.y.toFixed(2)));
   assert.match(long,/ 0 1 1 /);
   // The gold dots: evenly spaced by length, all on their oval.
-  const dots=dialOvalEvenPoints(36,DIAL_OVAL.medallion.dots);
+  const dots=dialRingEvenPoints(g,36,g.medallion.dots);
   assert.equal(dots.length,36);
   const steps=dots.map((dot,i)=>{const next=dots[(i+1)%36];return Math.hypot(next.x-dot.x,next.y-dot.y);});
   assert.ok(Math.max(...steps)-Math.min(...steps)<.35,'even');
   for(const dot of dots){
-    const x=(dot.x-DIAL_OVAL.cx)/(DIAL_OVAL.rx+DIAL_OVAL.medallion.dots),y=(dot.y-DIAL_OVAL.cy)/(DIAL_OVAL.ry+DIAL_OVAL.medallion.dots);
+    const x=(dot.x-g.cx)/(g.rx+g.medallion.dots),y=(dot.y-g.cy)/(g.ry+g.medallion.dots);
     assert.ok(Math.abs(x*x+y*y-1)<1e-6);
   }
-  assert.throws(()=>dialOvalEvenPoints(0,0));
+  // On the circle the dots are the round medallion's, ten degrees apart.
+  const round=dialRingEvenPoints(DIAL_PLAIN_RING,36,DIAL_PLAIN_RING.medallion.dots);
+  round.forEach((dot,i)=>{
+    const p=dialRingPoint(DIAL_PLAIN_RING,i*10,DIAL_PLAIN_RING.medallion.dots);
+    assert.ok(Math.hypot(dot.x-p.x,dot.y-p.y)<.05);
+  });
+  assert.throws(()=>dialRingEvenPoints(g,0,0));
+});
+
+test('Halka · Elips (Notlar-2): the full dial’s band on an oval, its cards riding the band',()=>{
+  const g=DIAL_BAND_OVAL,grow=DIAL_BAND_OVAL_GROW;
+  assert.ok(g.rx/g.ry>1.3,'a true oval');
+  assert.equal(g.cy,g.height/2);
+  assert.equal(g.ride,DIAL_BADGE_RADIUS-106,'the full dial’s card radius');
+  // The outer rim inside the canvas.
+  assert.ok(g.cx+g.rx+grow.outerRim+1<=g.width-2+1e-9&&g.cy+g.ry+grow.outerRim+1<=g.height-2+1e-9);
+  // The band as wide as the full dial’s, between the rim and the kerahet track.
+  assert.equal(grow.band,139-106);assert.equal(grow.bandWidth,58);assert.equal(grow.kerahet,161-106);
+  // Every hard day, the day's full-dial card: never touching, inside.
+  for(const [day,clocks] of Object.entries(OVAL_DAYS)){
+    const sectors=makeVisualDialSectors(ovalTimes(clocks));
+    const badge=prayerDialBadge(Math.min(...sectors.map(item=>item.to-item.from)));
+    const ring=dialBandOvalRing(badge);
+    assert.equal(ring.height,g.height,'one canvas whatever the day');
+    glideRound('Halka · Elips, '+day,ring,clocks,16);
+  }
+  // A card never reaches the rim or the kerahet track.
+  const b=g.badge;
+  for(let angle=0;angle<360;angle+=1){
+    const c=dialRingBadgeCentre(g,angle);
+    let rim=Infinity,track=Infinity;
+    for(let a=0;a<360;a+=.5){
+      rim=Math.min(rim,cardGap(b,c,dialRingRimEdge(g,a)));
+      track=Math.min(track,cardGap(b,c,dialRingPoint(g,a,DIAL_KERAHET_TRACK-106)));
+    }
+    assert.ok(rim>=1,angle+'°: off the rim '+rim.toFixed(2));
+    assert.ok(track>=.5,angle+'°: off the kerahet track '+track.toFixed(2));
+  }
 });

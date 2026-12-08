@@ -6,7 +6,7 @@ import {router} from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import Svg,{Defs,LinearGradient,Path,Rect,Stop,Text as SvgText} from 'react-native-svg';
 import {
-  DEFAULT_PRAYER_PALETTE,DIAL_FONTS,DIAL_MODE_BADGE_PARTS,DIAL_STYLE_SWATCHES,DIAL_TEXT_PRESETS,PLAIN_DIAL_CARD,
+  DEFAULT_PRAYER_PALETTE,DIAL_FONTS,dialLook,DIAL_MODE_BADGE_PARTS,DIAL_STYLE_SWATCHES,DIAL_TEXT_PRESETS,PLAIN_DIAL_CARD,
   PRAYER_COLOR_SWATCHES,PRAYER_KEYS,
   PRAYER_PALETTE_PRESETS,effectivePrayerInk,formatCountdown,getKerahatView,isDefaultDialStyle,isHexColor,
   prayerBadgeInk,prayerColorFromHueTone,prayerColorHueTone,prayerDialBadge,prayerDialBadgeHalo,prayerInkOptions,
@@ -33,11 +33,12 @@ import {useAppTheme} from '@/theme/ThemeProvider';
  * kerahet ring. Every piece is Otomatik until a colour is picked from the
  * palette or made on the two sliders; every change is live on the dial.
  *
- * Tam daire / Sade (owner, 06.12.2026: "sade halinde de ayarlar aynı
- * şekilde yapılabilmeli") / Elips (07.12.2026): the three dials in little
- * over the preview (DialShapePicker) are the home switch's own choice. Sade
- * and Elips share their cards, painted piece by piece the same way; they
- * have no band and no icons, so those two pieces are not offered there.
+ * Görünüm (Halka, Çember) and Şekil (Daire, Elips) (owner, 06.12.2026:
+ * "sade halinde de ayarlar aynı şekilde yapılabilmeli"; 07.12.2026; Notlar-2,
+ * 08.12.2026): the four dials in little over the preview (DialShapePicker)
+ * are the home switch's own choice. The two Çember dials share their cards,
+ * painted piece by piece the same way; they have no band and no icons, so
+ * those two pieces are not offered there. The two Halka dials share theirs.
  */
 const NAMES:Record<PrayerKey,string>={imsak:'İmsak',gunes:'Güneş',ogle:'Öğle',ikindi:'İkindi',aksam:'Akşam',yatsi:'Yatsı'};
 const PLACEHOLDER:readonly PrayerTime[]=PRAYER_KEYS.map(key=>({key,label:NAMES[key],time:'00:00'}));
@@ -147,9 +148,10 @@ export default function PrayerColorsScreen(){
   const source=useSharedPrayerSource();
   const [scope,setScope]=useState<Scope>('imsak');
   const [badgeChoice,setBadgeTarget]=useState<BadgeTarget>('band');
-  // The dial being styled is the one on the home screen; Sade's cards (on
-  // Elips too) have no band and no icon, so their first piece is the card.
-  const plain=dial.style.mode!=='full';
+  // The dial being styled is the one on the home screen; Çember's cards
+  // have no band and no icon, so their first piece is the card.
+  // Çember (round or oval) has no band and no icons, and cards of its own.
+  const plain=dialLook(dial.style.mode)==='line';
   const targets=plain?BADGE_TARGETS.filter(item=>item.key!=='band'&&
     DIAL_MODE_BADGE_PARTS.plain.includes(item.key as DialBadgePart)):BADGE_TARGETS;
   const badgeTarget:BadgeTarget=targets.some(item=>item.key===badgeChoice)?badgeChoice:targets[0].key;
@@ -228,7 +230,7 @@ export default function PrayerColorsScreen(){
   const kerahatWindows=useMemo(()=>today&&center
     ?getKerahatView(today,zoned.dateISO,nowSeconds,kerahatSettings).windows:[],
   [today,center,zoned.dateISO,Math.floor(nowSeconds/60),kerahatSettings]);
-  // The three dials in little, as the preview stands: today's prayers,
+  // The four dials in little, as the preview stands: today's prayers,
   // turned to the prayer being painted, or live for the centre.
   const sectors=useMemo(()=>today?makeVisualDialSectors(times)
     :times.map((time,index)=>({...time,from:index*60,to:(index+1)*60})),[today,times]);
@@ -271,7 +273,7 @@ export default function PrayerColorsScreen(){
 
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       {/* The real dial: turned to the prayer being painted, or live for the
-          centre; Tam daire, Sade or Elips, as on the home screen. */}
+          centre; the dial shown on the home screen. */}
       <View style={[styles.preview,{backgroundColor:dark?'rgba(16,43,64,.55)':'rgba(255,255,255,.7)',
         borderColor:colors.border}]}>
         <DialShapePicker mode={dial.style.mode} look={shapes} width={width-52} colors={colors}

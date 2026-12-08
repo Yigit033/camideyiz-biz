@@ -3,9 +3,9 @@ import {existsSync,readFileSync} from 'node:fs';
 import {
   centerMedallionLayout,centerOvalLayout,CENTER_BREATH,CENTER_DESIGN_DIAL,CENTER_GAP,CENTER_ROWS,
   CENTER_STACK_WIDTH,CROWN_TO_TITLE,DATE_ARC,LOGO_ASPECT,LOGO_HEIGHT_SHARE,
-  MEDALLION_FRACTION,MEDALLION_RINGS,MEDALLION_VIEWBOX,MINARET_VIEWBOX,OVAL_TEXT,
+  MEDALLION_FRACTION,MEDALLION_RINGS,MEDALLION_VIEWBOX,MINARET_VIEWBOX,
 } from '../apps/mobile/src/features/prayer/centerMedallionLayout.ts';
-import {DIAL_OVAL,DIAL_OVAL_ASPECT} from '../packages/core/src/prayerWheelPresentation.ts';
+import {DIAL_BAND_OVAL,DIAL_OVAL} from '../packages/core/src/prayerWheelPresentation.ts';
 import {
   MINARET_ART_BOTTOM,MINARET_ART_TOP,MINARET_DETAIL,MINARET_FILLS,MINARET_PALETTE,MINARET_SHAPES,
 } from '../apps/mobile/src/features/prayer/ottomanMinaret.ts';
@@ -74,8 +74,8 @@ assert.match(header,/const rest=half-2\*gap-switchWidth;\n\s*const timeWidth=Mat
   const sw=header.slice(at);
   assert.ok(header.indexOf("accessibilityLabel={'Yerel saat '")<at&&at>0,'switch right of the clock');
   assert.match(sw,/Haptics\.selectionAsync\(\)\.catch\(\(\)=>undefined\);\n\s*dial\.next\(\);/);
-  assert.match(sw,/\{DIAL_MODES\.map\(item=>\{\n\s*const on=item\.id===dial\.mode;/,'all three dials in the tile, the one shown lit');
-  assert.match(sw,/height:\(tile\.height-8\)\/3,/);
+  assert.match(sw,/\{DIAL_MODES\.map\(item=>\{\n\s*const on=item\.id===dial\.mode;/,'all four dials in the tile, the one shown lit');
+  assert.match(sw,/height:\(tile\.height-8\)\/4,/);
   assert.match(sw,/\.\.\.tile,width:switchWidth,/);
   assert.match(header,/const HEADER_DIAL_SWITCH=\{width:30,small:26\} as const;/);
   // Even on the narrowest phone the weather keeps room for its two halves
@@ -150,7 +150,7 @@ assert.match(wheel,/\{crownLogo\n\s*\?<Animated\.View key="crown-logo" entering=
 assert.match(wheel,/<Image source=\{HOME_LOGO\} resizeMode="contain"/);
 assert.match(wheel,/const HOME_LOGO=require\('\.\.\/\.\.\/\.\.\/assets\/home-logo\.png'\) as number;/);
 assert.equal((wheel.match(/<OttomanMinaret /g)??[]).length,1);
-assert.match(wheel,/const layout=oval\?centerOvalLayout\(size,kerahet!==null,DIAL_OVAL\)\n\s*:centerMedallionLayout\(size,kerahet\?kerahet\.clock\?2:1:0,'above'\);\n\s*const unit=layout\.unit;/);
+assert.match(wheel,/const layout=oval&&ring\?centerOvalLayout\(size,kerahet!==null,ring\)\n\s*:centerMedallionLayout\(size,kerahet\?kerahet\.clock\?2:1:0,'above'\);\n\s*const unit=layout\.unit;/);
 for(const row of ['title','countdown'])
   assert.match(wheel,new RegExp('top:layout\\.'+row+'\\.top,height:layout\\.'+row+'\\.height\\}\\]\\}>'),row+' at its fixed row');
 assert.match(wheel,/top:layout\.location\.top,height:layout\.location\.height\}\]\}>/);
@@ -734,28 +734,25 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
   assert.match(more,/Linking\.openURL\(METNO_LICENSE_URL\)/);
 }
 
-// Sade (owner, 06.12.2026: "Hafta sonu kampında sade sevdiğini söyleyenler
-// oldu"): no band, icons or hour marks; the badges outside the gold rim on
-// leaders; the kerahet ring's outer track hugging the rim (core DIAL_PLAIN);
-// Okyanus's Güneş on all six cards by default; Vakit Renkleri styles the
-// dial the home screen shows, Sade without band and icon pieces.
+// The four dials (owner, 06.12.2026, 07.12.2026; Notlar-2, 08.12.2026):
+// Halka · Daire turns as a whole; Çember (round or oval, RingDial) and
+// Halka · Elips (BandOvalDial) stand still while their cards glide round
+// them; Okyanus's Güneş on Çember's cards by default; Çember Ayarları
+// styles the dial the home screen shows, Çember without band and icons.
 {
-  assert.match(wheel,/const mode=style\.mode;\n\s*const plain=mode==='plain';\n\s*const oval=mode==='oval';/);
-  assert.match(wheel,/\{plain\?null:<>\n\s*\{warningTint\?<Circle cx="180" cy="180" r="173"/,'the full dial\'s band and outer rings only on the full dial');
-  assert.match(wheel,/\{plain\?null:sectors\.map\(item=><SectorIcon /,'no icons on Sade');
-  assert.match(wheel,/const p1=polar\(item\.from,DIAL_PLAIN\.leaderFrom\),p2=polar\(item\.from,DIAL_PLAIN_BADGE_RADIUS\);/,'leaders from the rim to the badge, on its divider');
+  assert.match(wheel,/const mode=style\.mode;\n\s*const still=mode!=='full';\n\s*const oval=mode==='oval'\|\|mode==='bandOval';/);
+  assert.match(wheel,/const ring=useMemo\(\(\)=>mode==='full'\?null:mode==='bandOval'\n\s*\?dialBandOvalRing\(prayerDialBadge\(narrowest\)\):dialRingOf\(mode\),\[mode,narrowest\]\);/);
+  assert.match(wheel,/\{mode==='bandOval'&&ring\?<BandOvalDial ring=\{ring\}/,'Halka · Elips draws its own dial');
+  assert.match(wheel,/:still&&ring\?<RingDial ring=\{ring\}/,'Çember draws its own dial');
+  assert.match(wheel,/\{!still&&kerahatArcs\.length>0\?<Animated\.View pointerEvents="none"/,'the round inner marks only on the turning dial');
+  assert.match(wheel,/\{still\?null:<Svg width="100%" height="100%" viewBox=\{'0 0 '\+MEDALLION_VIEWBOX/,'a still dial draws its medallion on its ring');
   assert.match(wheel,/style\.plain\[item\.key\]\?\.border\?\?/,'a border of one\'s own colours the leader');
-  assert.match(wheel,/const d=arc\(window\.from,window\.to,DIAL_PLAIN\.kerahetRadius\);/,'Sade\'s kerahet track hugs the rim');
-  assert.match(wheel,/const layout=prayerSectorVisualLayout\(sector\.from,sector\.to,narrowest,mode\);/);
-  assert.match(wheel,/mode=\{plain\?'plain':'full'\}\/>/);
-  // Leaders are drawn before the rim, the kerahet marks after it: a mark
-  // lies over the leaders' roots.
-  const leaders=wheel.indexOf("key={'leader-'"),rim=wheel.indexOf('<Circle cx="180" cy="180" r="106"'),marks=wheel.indexOf('DIAL_PLAIN.kerahetRadius');
-  assert.ok(leaders>0&&leaders<rim&&rim<marks,'leaders, rim, kerahet marks');
+  assert.match(wheel,/const layout=prayerSectorVisualLayout\(sector\.from,sector\.to,narrowest\);/);
+  assert.doesNotMatch(wheel,/DIAL_PLAIN|plain\?/,'no Sade branches left in the turning dial');
   const screen=read('apps/mobile/src/app/prayer-colors.tsx');
   assert.match(screen,/<DialShapePicker mode=\{dial\.style\.mode\} look=\{shapes\} width=\{width-52\} colors=\{colors\}\n\s*onChange=\{mode=>\{tick\(\);dial\.setMode\(mode\);\}\}\/>/,'the preview\'s shapes are the home dial\'s own');
-  assert.match(screen,/const plain=dial\.style\.mode!=='full';/,'Elips wears Sade\'s cards');
-  assert.match(screen,/const targets=plain\?BADGE_TARGETS\.filter\(item=>item\.key!=='band'&&/,'Sade: no band piece');
+  assert.match(screen,/const plain=dialLook\(dial\.style\.mode\)==='line';/,'both Çember dials wear Çember\'s cards');
+  assert.match(screen,/const targets=plain\?BADGE_TARGETS\.filter\(item=>item\.key!=='band'&&/,'Çember: no band piece');
   assert.match(screen,/const cards=plain\?dial\.style\.plain:dial\.style\.badges;/);
   assert.doesNotMatch(screen,/dial\.style\.badges\[selected\]/,'every card piece reads the dial being styled');
   assert.match(screen,/\{!plain&&cards\[selected\]\?\.card===undefined\?<View style=\{styles\.inks\}/,'Koyu / Açık follow the band: full dial only');
@@ -767,41 +764,59 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
   assert.equal(colors.PRAYER_PALETTE_PRESETS[0].id,'okyanus','Okyanus is the full dial\'s own');
 }
 
-// Elips (owner, 07.12.2026, with the screenshot): Sade on an oval that
-// stands still while its cards glide round it (core DIAL_OVAL,
-// dialOvalBadges); its centre in the oval (centerOvalLayout); one of three
-// shapes in the home switch and in Vakit Renkleri.
+// The still dials (owner, 07.12.2026; Notlar-2, 08.12.2026): their cards,
+// leaders and kerahet marks glide round the ring (core dialRingBadges);
+// Çember shows only the inner kerahet mark; Halka · Elips the full dial's
+// band on an oval; their centres at the round dial's sizes
+// (centerOvalLayout); four dials in the home switch and in Çember Ayarları.
 {
-  const ovalDial=read('apps/mobile/src/features/prayer/OvalDial.tsx');
+  const ringDial=read('apps/mobile/src/features/prayer/RingDial.tsx');
+  const bandDial=read('apps/mobile/src/features/prayer/BandOvalDial.tsx');
   const picker=read('apps/mobile/src/features/prayer/DialShapePicker.tsx');
-  assert.match(wheel,/\{oval\?<OvalDial size=\{size\} rotation=\{rotation\}/,'Elips draws its own dial');
-  assert.match(wheel,/\{!oval&&kerahatArcs\.length>0\?<Animated\.View pointerEvents="none"/,'the round inner marks stay off the oval');
+  assert.ok(!existsSync(new URL('../apps/mobile/src/features/prayer/OvalDial.tsx',import.meta.url)));
   assert.match(wheel,/<Animated\.View key=\{mode\} entering=\{reduceMotion\?undefined:FadeIn\.duration\(320\)\}/,'one dial fades into the next');
   assert.match(wheel,/const height=prayerDialHeight\(size,mode\);/);
-  assert.doesNotMatch(ovalDial,/rotateZ|rotate\(/,'the oval never turns');
-  assert.match(ovalDial,/const cards=useDerivedValue\(\(\)=>dialOvalBadges\(angles,rotation\.value\),\[angles\]\);/,'the cards glide with the dial\'s turn');
-  assert.match(ovalDial,/const from=dialOvalRimEdge\(angle\+turn\.value\),to=cards\.value\[index\];/,'leaders from the rim at their own time');
-  assert.match(ovalDial,/d:dialOvalArc\(from\+turn\.value,to\+turn\.value,grow\),/,'kerahet marks turn with the day');
-  assert.match(ovalDial,/grow=\{DIAL_OVAL\.kerahetOuter\}/);
-  assert.match(ovalDial,/grow=\{DIAL_OVAL\.kerahetInner\}/);
-  assert.match(picker,/\{DIAL_MODES\.map\(item=>\{/,'the three dials side by side');
+  for(const [name,dial] of [['RingDial',ringDial],['BandOvalDial',bandDial]]){
+    assert.doesNotMatch(dial,/rotateZ|rotate\(/,name+': the ring never turns');
+    assert.match(dial,/const cards=useDerivedValue\(\(\)=>dialRingBadges\(ring,angles,rotation\.value\),\[angles,ring\]\);/,name+': the cards glide with the day');
+  }
+  assert.match(ringDial,/const from=dialRingRimEdge\(ring,angle\+turn\.value\),to=cards\.value\[index\];/,'leaders from the rim at their own time');
+  assert.match(ringDial,/d:dialRingArc\(ring,from\+turn\.value,to\+turn\.value,grow\),/,'arcs turn with the day');
+  // Notlar-2: "sadece kerahet çemberinin içini göstermeli".
+  assert.match(ringDial,/grow:ring\.kerahetInner\}/);
+  assert.doesNotMatch(ringDial,/kerahetOuter/,'Çember: the inner mark alone');
+  // Halka · Elips: the full dial's band, dividers, hour marks, kerahet
+  // track, next prayer's glow, icons and cards, all gliding.
+  for(const part of ["key={'band-'+item.key}","key={'edge-'+item.key}","key={'glow-'+item.key}",
+    "key={'contour-'+key}","key={'inner-'+key}",'<BandIcon ','<RingBadge ','<RingStrokes angles={angles}'])
+    assert.ok(bandDial.includes(part),'Halka · Elips: '+part);
+  assert.match(bandDial,/opacity:Math\.max\(0,Math\.min\(1,\(room-1\)\/3\)\),/,'an icon gives way to the cards where the oval crowds it');
+  assert.match(picker,/\{title:'Görünüm',items:DIAL_LOOKS\.map\(/,'Halka or Çember');
+  assert.match(picker,/\{title:'Şekil',items:DIAL_SHAPES\.map\(/,'Daire or Elips');
   // Its centre: every row inside the oval's gold dots on every dial size;
   // the location never moves; a kerahet countdown on one line.
   const inside=(x,y,rx,ry)=>(x/rx)**2+(y/ry)**2<=1+1e-9;
+  // Notlar-2: "fontlar ... İmsağa kalan, konum fontları ve büyüklükleri
+  // aynı kalacak. Sadece minare kısalacak": the round dial's unit.
+  for(const [shape,ring] of [['Çember · Elips',DIAL_OVAL],['Halka · Elips',DIAL_BAND_OVAL]])
   for(const dial of [260,280,300,320,340,350,360,366]){
-    const scale=dial/DIAL_OVAL.width,unit=dial/CENTER_DESIGN_DIAL*OVAL_TEXT;
-    const dots={rx:(DIAL_OVAL.rx+DIAL_OVAL.medallion.dots)*scale,ry:(DIAL_OVAL.ry+DIAL_OVAL.medallion.dots)*scale};
-    const inner={rx:(DIAL_OVAL.rx+DIAL_OVAL.medallion.inner)*scale,ry:(DIAL_OVAL.ry+DIAL_OVAL.medallion.inner)*scale};
+    const scale=dial/ring.width,unit=dial/CENTER_DESIGN_DIAL;
+    const dots={rx:(ring.rx+ring.medallion.dots)*scale,ry:(ring.ry+ring.medallion.dots)*scale};
+    const inner={rx:(ring.rx+ring.medallion.inner)*scale,ry:(ring.ry+ring.medallion.inner)*scale};
     const breath=CENTER_BREATH*unit;
-    const plainCentre=centerOvalLayout(dial,false,DIAL_OVAL),kerahet=centerOvalLayout(dial,true,DIAL_OVAL);
+    const plainCentre=centerOvalLayout(dial,false,ring),kerahet=centerOvalLayout(dial,true,ring);
+    const round=centerMedallionLayout(dial,0,'above');
     for(const [name,layout] of [['ornament',plainCentre],['kerahet',kerahet]]){
-      const label=dial+'pt Elips, '+name;
-      close(layout.box.height,dial*DIAL_OVAL_ASPECT,label+': canvas');
+      const label=dial+'pt '+shape+', '+name;
+      close(layout.unit,round.unit,label+': the round dial\'s sizes');
+      close(layout.box.height,dial*ring.height/ring.width,label+': canvas');
       close(layout.centre,layout.box.height/2,label+': centre');
       for(const row of ['title','countdown'])for(const key of ['top','height'])
         close(layout[row][key],plainCentre[row][key],label+': '+row+' fixed');
-      for(const y of [layout.title.top,layout.countdown.top+layout.countdown.height])
-        assert.ok(inside(CENTER_STACK_WIDTH*unit/2,y-layout.centre,dots.rx-breath,dots.ry-breath),label+': title/countdown inside the dots');
+      // The widest title ("İkindiye kalan", 18px serif) and the countdown's stack.
+      assert.ok(inside(140*unit/2,layout.title.top-layout.centre,dots.rx-breath,dots.ry-breath),label+': title inside the dots');
+      for(const y of [layout.countdown.top,layout.countdown.top+layout.countdown.height])
+        assert.ok(inside(CENTER_STACK_WIDTH*unit/2,y-layout.centre,dots.rx-breath,dots.ry-breath),label+': countdown inside the dots');
       close(layout.crown.top,layout.centre-dots.ry+breath,label+': crown one breath under the dots');
       close(layout.title.top-layout.crown.base,CROWN_TO_TITLE*unit,label+': crown above the title');
       const m=layout.minaret;
@@ -811,14 +826,15 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
           assert.fail(label+': minaret gold ('+x+','+y+') keeps a breath from the dots');
       const g=layout.logo;
       assert.ok(inside(g.width/2,g.top-layout.centre,dots.rx-breath,dots.ry-breath),label+': logo corners inside the dots');
-      assert.ok(m.height>=dial*.09,label+': a minaret to see ('+m.height.toFixed(1)+')');
+      assert.ok(m.height>=dial*.07,label+': a shorter minaret, still to see ('+m.height.toFixed(1)+')');
+      assert.ok(m.height<round.minaret.height,label+': shorter than on the round dial');
       close(layout.location.top,plainCentre.location.top,label+': the location never moves');
       const bottom=layout.location.top+layout.location.height;
       assert.ok(inside(layout.location.maxWidth/2,bottom-layout.centre,inner.rx,inner.ry),label+': location inside the inner ring');
-      assert.ok(layout.location.maxWidth>=100*unit,label+': location keeps its room');
+      assert.ok(layout.location.maxWidth>=115*unit,label+': location keeps its room');
       if(layout.kerahet){
         assert.equal(layout.kerahet.inline,true,label+': label and clock on one line');
-        assert.deepEqual(layout.kerahet.rows.map(row=>row/unit),[CENTER_ROWS.kerahetLine]);
+        close(layout.kerahet.rows[0]/unit,CENTER_ROWS.kerahetLine,label+': one kerahet line');assert.equal(layout.kerahet.rows.length,1);
         const low=layout.kerahet.top+layout.kerahet.rows[0];
         assert.ok(inside(layout.kerahet.maxWidth/2,low-layout.centre,dots.rx-breath,dots.ry-breath),label+': kerahet inside the dots');
         // "Kerahetin çıkmasına 1:02:33" (~14em at 12.5px) fits at 80% or more.

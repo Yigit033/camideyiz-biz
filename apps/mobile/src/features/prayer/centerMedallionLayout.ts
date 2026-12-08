@@ -158,20 +158,20 @@ export function centerMedallionLayout(size:number,lines:CenterKerahetLines,dates
 }
 
 /**
- * Elips's centre (owner, 07.12.2026, with the screenshot): the same rows
- * inside the oval's gold dots, in the dial's units (`oval`, core
- * DIAL_OVAL), laid out on the whole canvas.
+ * Elips's centre (owner, 07.12.2026; Notlar-2, 08.12.2026: "fontlar ...
+ * ortadaki İmsağa kalan, konum fontları ve büyüklükleri aynı kalacak.
+ * Sadece minare kısalacak"): the round dial's rows at their own sizes,
+ * inside the oval's gold dots, in the dial's units (`oval`, core DialRing),
+ * laid out on the whole canvas.
  *
- * The oval is wide and low, so the rows are a little smaller (OVAL_TEXT)
- * and a kerahet countdown takes one line, its label and clock side by side
- * ("Kerahete kalan 24:18"): the line is as tall as the ornament's place
- * with its air, so the location never moves. The countdown's top sits
- * OVAL_COUNTDOWN_TOP above the centre line; the crown, one breath under
- * the dots, takes what is left above the title.
+ * The countdown's top sits `oval.countdownTop` above the centre line, so
+ * the location keeps its width low in the oval; the crown, one breath under
+ * the dots, takes what is left above the title: a shorter minaret. A
+ * kerahet countdown takes one line, its label and clock side by side
+ * ("Kerahete kalan 24:18"), as tall as the ornament's place with its air,
+ * so the location never moves.
  */
-export const OVAL_TEXT=.86;
-export const OVAL_COUNTDOWN_TOP=6;
-export type CenterOval={width:number;height:number;cx:number;cy:number;rx:number;ry:number;
+export type CenterOval={width:number;height:number;cx:number;cy:number;rx:number;ry:number;countdownTop:number;
   medallion:{outer:number;inner:number;dots:number}};
 /** Half the width of an oval (radii rx, ry) at `depth` from its centre. */
 function halfChord(rx:number,ry:number,depth:number):number{
@@ -179,14 +179,14 @@ function halfChord(rx:number,ry:number,depth:number):number{
 }
 export function centerOvalLayout(size:number,kerahet:boolean,oval:CenterOval):CenterMedallionLayout{
   const scale=size/oval.width;
-  const unit=size/CENTER_DESIGN_DIAL*OVAL_TEXT;
+  const unit=size/CENTER_DESIGN_DIAL;
   const width=size,height=oval.height*scale;
   const centre=oval.cy*scale;
   const dots={rx:(oval.rx+oval.medallion.dots)*scale,ry:(oval.ry+oval.medallion.dots)*scale};
   const inner={rx:(oval.rx+oval.medallion.inner)*scale,ry:(oval.ry+oval.medallion.inner)*scale};
   const breath=CENTER_BREATH*unit;
 
-  const countdown={top:centre-OVAL_COUNTDOWN_TOP*scale,height:CENTER_ROWS.countdown*unit};
+  const countdown={top:centre-oval.countdownTop*scale,height:CENTER_ROWS.countdown*unit};
   const title={top:countdown.top-(CENTER_ROWS.title+CENTER_ROWS.countdownGap)*unit,height:CENTER_ROWS.title*unit};
   const crownTop=centre-dots.ry+breath;
   const crownBase=title.top-CROWN_TO_TITLE*unit;

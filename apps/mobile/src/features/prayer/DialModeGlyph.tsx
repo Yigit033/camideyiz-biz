@@ -14,15 +14,18 @@ function marks(color:string,rx:number,ry:number,from:number){
   });
 }
 
-/** The three dials in little (owner, 06.12.2026 and 07.12.2026): the full
- * one, a thick band round the centre; Sade, the rim with its six cards
- * outside; Elips, the same on an oval. The home switch and Vakit Renkleri
- * show the same three. */
+/** The four dials in little (owner, 06.12.2026, 07.12.2026; Notlar-2,
+ * 08.12.2026): Halka, a thick band round the centre; Çember, the rim with
+ * its six cards outside; each on a circle or an oval. The home switch and
+ * Çember Ayarları show the same four. */
 export function DialModeGlyph({mode,color,size=18}:{mode:DialMode;color:string;size?:number}){
   return <Svg width={size} height={size} viewBox="0 0 18 18">
     {mode==='full'?<>
       <Circle cx={9} cy={9} r={6.2} stroke={color} strokeWidth={3.6} fill="none"/>
       <Circle cx={9} cy={9} r={2.2} fill={color}/>
+    </>:mode==='bandOval'?<>
+      <Ellipse cx={9} cy={9} rx={6.9} ry={4.6} stroke={color} strokeWidth={3} fill="none"/>
+      <Ellipse cx={9} cy={9} rx={2.4} ry={1.3} fill={color}/>
     </>:mode==='plain'?<>
       <Circle cx={9} cy={9} r={3.8} stroke={color} strokeWidth={1.4} fill="none"/>
       {marks(color,3.8,3.8,0)}
