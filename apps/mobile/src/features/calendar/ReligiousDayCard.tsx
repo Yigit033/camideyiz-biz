@@ -7,15 +7,15 @@ import {
 } from '@camideyiz/core';
 import {
   CARD_PALETTE,CARD_WIDTH,LOGO_ASPECT,cardArt,cardLayout,headlineBox,
-  type CardTone,
+  type CardArt,type CardTone,
 } from './religiousDayCardArt';
 
 /** Transparent brand marks: cyan on midnight, deep azure on ivory. No box. */
-const MARKS={
+export const MARKS={
   dark:require('../../../assets/widget-mark-dark.png') as number,
   light:require('../../../assets/widget-mark-light.png') as number,
 };
-const SERIF=Platform.select({ios:'Georgia',default:'serif'});
+export const SERIF=Platform.select({ios:'Georgia',default:'serif'});
 
 type Props={
   day:ReligiousDay;format:GalleryFormat;tone:CardTone;
@@ -24,11 +24,10 @@ type Props={
   onLogoLoaded?:(loaded:boolean)=>void;
 };
 
-const CardArtwork=memo(function CardArtwork({format,tone,motif,width,height}:{
-  format:GalleryFormat;tone:CardTone;motif:ReturnType<typeof religiousDayShareCopy>['motif'];
-  width:number;height:number;
+/** Draws a card's artwork list (religiousDayCardArt.ts) as one SVG layer. */
+export const CardArtSvg=memo(function CardArtSvg({art,width,height}:{
+  art:CardArt;width:number;height:number;
 }){
-  const art=useMemo(()=>cardArt(format,tone,motif),[format,tone,motif]);
   return <Svg width={width} height={height} viewBox={'0 0 '+art.width+' '+art.height}
     style={StyleSheet.absoluteFill} pointerEvents="none">
     <Defs>
@@ -46,6 +45,14 @@ const CardArtwork=memo(function CardArtwork({format,tone,motif,width,height}:{
       fillOpacity={s.fillOpacity} stroke={s.stroke} strokeWidth={s.strokeWidth}
       strokeOpacity={s.strokeOpacity} strokeLinecap="round"/>)}
   </Svg>;
+});
+
+const CardArtwork=memo(function CardArtwork({format,tone,motif,width,height}:{
+  format:GalleryFormat;tone:CardTone;motif:ReturnType<typeof religiousDayShareCopy>['motif'];
+  width:number;height:number;
+}){
+  const art=useMemo(()=>cardArt(format,tone,motif),[format,tone,motif]);
+  return <CardArtSvg art={art} width={width} height={height}/>;
 });
 
 /** The branded religious-day card. The same native tree is the on-screen

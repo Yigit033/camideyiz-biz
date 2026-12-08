@@ -4,8 +4,9 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import Animated,{FadeIn,FadeOut,LinearTransition} from 'react-native-reanimated';
-import {religiousDaysFrom,RELIGIOUS_DAYS,zonedClock,type ReligiousDay,
-  type ReligiousDayKind} from '@camideyiz/core';
+import {religiousDaysFrom,RELIGIOUS_DAYS,threeMonthsSeasonFor,TURKISH_MONTHS,zonedClock,
+  type ReligiousDay,type ReligiousDayKind} from '@camideyiz/core';
+import {ThreeMonthsCard} from '@/features/calendar/ThreeMonthsCard';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import type {ColorTokens} from '@/theme/tokens';
 
@@ -16,18 +17,22 @@ import type {ColorTokens} from '@/theme/tokens';
  * its kind by colour and mark and counts the days to it; the next one wears
  * a gold frame. A tap opens its details right under its row, joined to the card
  * by a tab, with the share card one tap away.
+ *
+ * Notlar-2 §8 (owner, 08.12.2026): each card reads top to bottom as the
+ * day's name, its Hijri date, then its Gregorian date; a fourth tab, Üç
+ * Aylar, shows the season's ready-made share template, Hijri date first.
  */
-type Filter='yaklasan'|'2026'|'2027';
+type Filter='yaklasan'|'2026'|'2027'|'ucaylar';
 type Kind='hepsi'|'kandil'|'bayram'|'diger';
 const PER_ROW=3;
 const GAP=7;
 const EDGE=1.5;
-const MONTH_SHORT=new Intl.DateTimeFormat('tr-TR',{month:'short',timeZone:'UTC'});
-const MONTH_LONG=new Intl.DateTimeFormat('tr-TR',{month:'long',timeZone:'UTC'});
 const WEEKDAY=new Intl.DateTimeFormat('tr-TR',{weekday:'long',timeZone:'UTC'});
 const noon=(iso:string)=>new Date(iso+'T12:00:00Z');
 const daysBetween=(from:string,to:string)=>Math.round((noon(to).getTime()-noon(from).getTime())/86400000);
 const cap=(text:string)=>text.charAt(0).toLocaleUpperCase('tr-TR')+text.slice(1);
+/** "10 Aralık 2026" from the ISO date itself, the same on every phone. */
+const gregorian=(iso:string)=>Number(iso.slice(8,10))+' '+TURKISH_MONTHS[Number(iso.slice(5,7))-1]+' '+iso.slice(0,4);
 
 type Look={icon:keyof typeof MaterialCommunityIcons.glyphMap;name:string;accent:string};
 function kindLook(kind:ReligiousDayKind,colors:ColorTokens):Look{
@@ -54,8 +59,7 @@ const DayCard=memo(function DayCard({item,current,open,next,height,onToggle}:{
   const past=left<0;
   return <Pressable onPress={()=>onToggle(item.id)}
     accessibilityRole="button" accessibilityState={{expanded:open}}
-    accessibilityLabel={item.title+', '+Number(item.dateISO.slice(8,10))+' '+MONTH_LONG.format(day)+' '+
-      item.dateISO.slice(0,4)+' '+WEEKDAY.format(day)+', '+look.name+', '+
+    accessibilityLabel={item.title+', '+item.hijri+', '+gregorian(item.dateISO)+' '+WEEKDAY.format(day)+', '+look.name+', '+
       (left===0?'bugün':left===1?'yarın':left>1?left+' gün kaldı':'geçti')+(open?'. Ayrıntıları kapat':'. Ayrıntıları göster')}
     style={({pressed})=>({
       flex:1,height,borderWidth:EDGE,borderRadius:16,padding:9,gap:4,overflow:'hidden',
@@ -77,16 +81,15 @@ const DayCard=memo(function DayCard({item,current,open,next,height,onToggle}:{
         </Text>
       </View>
     </View>
-    <View style={{flexDirection:'row',alignItems:'flex-end',gap:4}}>
-      <Text allowFontScaling={false} style={{fontSize:26,lineHeight:28,fontWeight:'800',
-        color:look.accent,fontVariant:['tabular-nums']}}>{Number(item.dateISO.slice(8,10))}</Text>
-      <Text allowFontScaling={false} numberOfLines={1} style={{fontSize:10.5,fontWeight:'800',color:colors.muted,
-        marginBottom:3,flexShrink:1}}>
-        {MONTH_SHORT.format(day).toLocaleUpperCase('tr-TR')+' '+item.dateISO.slice(0,4)}
-      </Text>
-    </View>
-    <Text allowFontScaling={false} numberOfLines={2} style={{fontSize:12,lineHeight:15,fontWeight:'800',
-      color:colors.text,fontFamily:'serif'}}>{item.title}</Text>
+    {/* Name, then the Hijri date, then the Gregorian date (Notlar-2 §8). */}
+    <Text allowFontScaling={false} numberOfLines={2} style={{fontSize:12.5,lineHeight:15.5,minHeight:31,
+      fontWeight:'800',color:colors.text,fontFamily:'serif'}}>{item.title}</Text>
+    <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.78}
+      style={{fontSize:11,fontWeight:'800',color:look.accent}}>{item.hijri}</Text>
+    <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.78}
+      style={{fontSize:10.5,fontWeight:'700',color:colors.text,fontVariant:['tabular-nums']}}>
+      {gregorian(item.dateISO)}
+    </Text>
     <Text allowFontScaling={false} numberOfLines={1} style={{fontSize:10,color:colors.muted,marginTop:'auto'}}>
       {cap(WEEKDAY.format(day))}
     </Text>
@@ -102,7 +105,7 @@ function DayPanel({item,column,cellWidth,current}:{item:ReligiousDay;column:numb
   const left=daysBetween(current,item.dateISO);
   const fill=colors.isDark?colors.elevated:'#FBF2DE';
   const edge=colors.isDark?'rgba(216,191,141,.72)':'#D6B97E';
-  const date=Number(item.dateISO.slice(8,10))+' '+MONTH_LONG.format(day)+' '+item.dateISO.slice(0,4);
+  const date=gregorian(item.dateISO);
   return <Animated.View entering={FadeIn.duration(190)} exiting={FadeOut.duration(110)}
     style={{borderWidth:EDGE,borderColor:edge,backgroundColor:fill,borderRadius:16,
       borderTopLeftRadius:column===0?0:16,borderTopRightRadius:column===PER_ROW-1?0:16,
@@ -128,12 +131,12 @@ function DayPanel({item,column,cellWidth,current}:{item:ReligiousDay;column:numb
     </View>
     <View style={{gap:8}}>
       <View style={{flexDirection:'row',gap:8,alignItems:'center'}}>
-        <Feather name="calendar" size={14} color={colors.gold}/>
-        <Text style={{flex:1,fontSize:13,color:colors.text,fontWeight:'700'}}>{date+' '+cap(WEEKDAY.format(day))}</Text>
+        <MaterialCommunityIcons name="moon-waning-crescent" size={14} color={colors.gold}/>
+        <Text style={{flex:1,fontSize:13,color:colors.text,fontWeight:'700'}}>{item.hijri}</Text>
       </View>
       <View style={{flexDirection:'row',gap:8,alignItems:'center'}}>
-        <MaterialCommunityIcons name="moon-waning-crescent" size={14} color={colors.gold}/>
-        <Text style={{flex:1,fontSize:13,color:colors.text}}>{item.hijri}</Text>
+        <Feather name="calendar" size={14} color={colors.gold}/>
+        <Text style={{flex:1,fontSize:13,color:colors.text}}>{date+' '+cap(WEEKDAY.format(day))}</Text>
       </View>
       {item.night?<View style={{flexDirection:'row',gap:8,alignItems:'center'}}>
         <MaterialCommunityIcons name="weather-night" size={14} color={colors.gold}/>
@@ -156,6 +159,36 @@ function DayPanel({item,column,cellWidth,current}:{item:ReligiousDay;column:numb
   </Animated.View>;
 }
 
+/** Üç Aylar: the season's share template as it will be shared, one tap from its share screen. */
+function ThreeMonthsPanel({width,current}:{width:number;current:string}){
+  const {colors}=useAppTheme();
+  const season=useMemo(()=>threeMonthsSeasonFor(current),[current]);
+  const open=()=>router.push({pathname:'/religious-day-share',params:{set:'uc-aylar'}});
+  if(!season)return <View style={{padding:28,alignItems:'center',gap:9}}>
+    <MaterialCommunityIcons name="moon-waxing-crescent" size={27} color={colors.gold}/>
+    <Text style={{fontSize:13,color:colors.text,textAlign:'center'}}>
+      Üç Aylar takvimi yakında burada.
+    </Text>
+  </View>;
+  return <Animated.View entering={FadeIn.duration(190)} style={{gap:10}}>
+    <Pressable onPress={open} accessibilityRole="button"
+      accessibilityLabel={'Üç Aylar, Hicri '+season.hijriYear+'. Paylaşım kartını aç'}
+      style={({pressed})=>({borderRadius:16,overflow:'hidden',borderWidth:1,
+        borderColor:colors.border,opacity:pressed?.9:1})}>
+      <ThreeMonthsCard season={season} format="story" tone={colors.isDark?'night':'ivory'}
+        width={width-2}/>
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Üç Aylar için paylaşım kartı hazırla"
+      onPress={open}
+      style={({pressed})=>({minHeight:48,borderRadius:14,borderWidth:1,borderColor:colors.gold,
+        backgroundColor:pressed?colors.elevated:colors.soft,
+        flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8})}>
+      <Feather name="share-2" size={17} color={colors.gold}/>
+      <Text style={{fontSize:13.5,fontWeight:'800',color:colors.text}}>Paylaşım kartı hazırla</Text>
+    </Pressable>
+  </Animated.View>;
+}
+
 export default function ReligiousDaysScreen(){
   const {colors}=useAppTheme();
   const {fontScale}=useWindowDimensions();
@@ -165,6 +198,7 @@ export default function ReligiousDaysScreen(){
   const [open,setOpen]=useState<string|null>(null);
   const [gridWidth,setGridWidth]=useState(0);
   const events=useMemo(()=>{
+    if(filter==='ucaylar')return [];
     const group=filter==='yaklasan'
       ?religiousDaysFrom(current)
       :RELIGIOUS_DAYS.filter(e=>e.dateISO.startsWith(filter+'-'));
@@ -176,7 +210,7 @@ export default function ReligiousDaysScreen(){
     events.slice(r*PER_ROW,r*PER_ROW+PER_ROW)),[events]);
   const onToggle=useCallback((id:string)=>setOpen(old=>old===id?null:id),[]);
   const cellWidth=gridWidth>0?(gridWidth-GAP*(PER_ROW-1))/PER_ROW:0;
-  const cellHeight=Math.round(128*Math.min(Math.max(fontScale,1),1.15));
+  const cellHeight=Math.round(136*Math.min(Math.max(fontScale,1),1.15));
 
   return <SafeAreaView edges={['top','bottom']}
     style={{flex:1,backgroundColor:colors.canvas}}>
@@ -200,17 +234,17 @@ export default function ReligiousDaysScreen(){
     <View style={{paddingHorizontal:10,paddingTop:10,gap:8}}>
       <View style={{flexDirection:'row',gap:6,padding:4,borderRadius:14,borderWidth:1,
         borderColor:colors.border,backgroundColor:colors.surface}} accessibilityRole="tablist">
-        {([['yaklasan','Yaklaşan'],['2026','2026'],['2027','2027']] as const)
+        {([['yaklasan','Yaklaşan'],['2026','2026'],['2027','2027'],['ucaylar','Üç Aylar']] as const)
           .map(([id,label])=><Pressable key={id} accessibilityRole="tab"
             accessibilityState={{selected:filter===id}}
             onPress={()=>{setFilter(id);setOpen(null);}}
             style={{flex:1,height:36,justifyContent:'center',alignItems:'center',borderRadius:11,
               backgroundColor:filter===id?colors.accentStrong:'transparent'}}>
-            <Text style={{fontWeight:'800',fontSize:12.5,
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={{fontWeight:'800',fontSize:12.5,
               color:filter===id?'#FFFFFF':colors.muted}}>{label}</Text>
           </Pressable>)}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>
+      {filter==='ucaylar'?null:<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>
         {([['hepsi','Tümü',null],['kandil','Kandiller','kandil'],['bayram','Bayramlar','bayram'],['diger','Diğer','ozel']] as const)
           .map(([id,label,look])=>{
             const active=kind===id;
@@ -225,13 +259,14 @@ export default function ReligiousDaysScreen(){
               <Text style={{fontSize:12,fontWeight:'800',color:active?colors.text:colors.muted}}>{label}</Text>
             </Pressable>;
           })}
-      </ScrollView>
+      </ScrollView>}
     </View>
 
     <ScrollView style={{flex:1}} showsVerticalScrollIndicator={false}
       contentContainerStyle={{padding:10,paddingBottom:30,gap:GAP}}
       onLayout={e=>setGridWidth(e.nativeEvent.layout.width-20)}>
-      {!events.length?<View style={{padding:28,alignItems:'center',gap:9}}>
+      {filter==='ucaylar'?(gridWidth>0?<ThreeMonthsPanel width={gridWidth} current={current}/>:null)
+      :!events.length?<View style={{padding:28,alignItems:'center',gap:9}}>
         <Feather name="calendar" size={27} color={colors.gold}/>
         <Text style={{fontSize:13,color:colors.text,textAlign:'center'}}>
           Bu filtrede dini gün bulunmuyor.

@@ -16,16 +16,16 @@ export type ReligiousDayShareCopy={
   motif:ReligiousDayMotif;
 };
 
-const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz',
+export const TURKISH_MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz',
   'Ağustos','Eylül','Ekim','Kasım','Aralık'] as const;
-const WEEKDAYS=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'] as const;
+export const TURKISH_WEEKDAYS=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'] as const;
 
 /** Deterministic Turkish long date, independent of the device's Intl data. */
 export function turkishLongDate(dateISO:string):string{
   assertISODate(dateISO);
   const day=new Date(dateISO+'T12:00:00Z');
-  return day.getUTCDate()+' '+MONTHS[day.getUTCMonth()]+' '+day.getUTCFullYear()+
-    ' '+WEEKDAYS[day.getUTCDay()];
+  return day.getUTCDate()+' '+TURKISH_MONTHS[day.getUTCMonth()]+' '+day.getUTCFullYear()+
+    ' '+TURKISH_WEEKDAYS[day.getUTCDay()];
 }
 
 /** Turkish capitals without relying on the device's locale tables (i→İ, ı→I). */

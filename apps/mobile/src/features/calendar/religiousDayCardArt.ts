@@ -199,8 +199,12 @@ function motifShapes(motif:ReligiousDayMotif,cx:number,cy:number,s:number,
   ];
 }
 
-export function cardArt(format:GalleryFormat,tone:CardTone,motif:ReligiousDayMotif):CardArt{
-  const L=cardLayout(format),P=CARD_PALETTE[tone],W=L.width,H=L.height,a=L.arch;
+/** The niche every card stands in: wall with girih lattice, lit pointed
+ * arch, double gold frame with köşebent corners, plinth and alem finial. */
+function nicheArt(spec:{width:number;height:number;frame:number;arch:CardLayout['arch'];
+  glow:{cy:number;rx:number;ry:number};corner:number;alem:number},tone:CardTone)
+  :{gradients:ArtGradient[];shapes:ArtShape[]}{
+  const P=CARD_PALETTE[tone],W=spec.width,H=spec.height,a=spec.arch;
   const night=tone==='night',mid=W/2;
   const gradients:ArtGradient[]=[
     {id:'cardBg',type:'linear',x1:'0',y1:'0',x2:'0.35',y2:'1',stops:[
@@ -225,16 +229,15 @@ export function cardArt(format:GalleryFormat,tone:CardTone,motif:ReligiousDayMot
   shapes.push({d:lattice,fill:'none',stroke:P.gold,strokeWidth:.6,strokeOpacity:night?.085:.12});
   // Niche: a plain, softly lit field that keeps the words calm.
   shapes.push({d:archOutline(a,0,true),fill:'url(#niche)'});
-  const textMid=(L.headline.top+L.blessing.top+L.blessing.height)/2;
-  shapes.push({d:ellipse(mid,textMid,(a.right-a.left)*.56,(a.base-a.apex)*.42),fill:'url(#nicheGlow)'});
+  shapes.push({d:ellipse(mid,spec.glow.cy,spec.glow.rx,spec.glow.ry),fill:'url(#nicheGlow)'});
   // Frame: double gold rule with corner medallions.
-  const o=L.frame,i=o+6;
+  const o=spec.frame,i=o+6;
   shapes.push({d:'M'+o+' '+o+'H'+(W-o)+'V'+(H-o)+'H'+o+'Z',fill:'none',stroke:P.gold,
     strokeWidth:1.1,strokeOpacity:.7});
   shapes.push({d:'M'+i+' '+i+'H'+(W-i)+'V'+(H-i)+'H'+i+'Z',fill:'none',stroke:P.gold,
     strokeWidth:.55,strokeOpacity:.45});
   for(const [x,y,sx,sy] of [[i,i,1,1],[W-i,i,-1,1],[i,H-i,1,-1],[W-i,H-i,-1,-1]] as const){
-    const [sun,ring,core]=cornerPiece(x,y,sx,sy,format==='story'?40:33);
+    const [sun,ring,core]=cornerPiece(x,y,sx,sy,spec.corner);
     shapes.push({d:sun,fill:P.gold,fillOpacity:night?.08:.1,stroke:P.gold,strokeWidth:.7,strokeOpacity:.8});
     shapes.push({d:ring,fill:P.gold,fillOpacity:.8});
     shapes.push({d:core,fill:P.gold,fillOpacity:.55,stroke:P.gold,strokeWidth:.6});
@@ -246,19 +249,95 @@ export function cardArt(format:GalleryFormat,tone:CardTone,motif:ReligiousDayMot
   shapes.push({d:'M'+f(a.left-4)+' '+(a.base+5)+'H'+f(a.right+4),stroke:P.gold,strokeWidth:.55,strokeOpacity:.55});
   shapes.push({d:lozenge(mid,a.base,6,3.6),fill:P.gold});
   for(const x of [a.left,a.right])shapes.push({d:lozenge(x,a.spring,2.6,4.2),fill:P.gold,fillOpacity:.9});
-  const k=format==='story'?1:.78;
+  const k=spec.alem;
   shapes.push({d:'M'+mid+' '+(a.apex-1)+'V'+f(a.apex-27*k),stroke:P.gold,strokeWidth:1.1});
   shapes.push({d:circle(mid,a.apex-9*k,3*k),fill:P.gold});
   shapes.push({d:circle(mid,a.apex-17*k,2.2*k),fill:P.gold});
   shapes.push({d:crescent(mid,a.apex-28*k,5.4*k,4.6*k,2.6*k,0,-1),fill:P.gold});
+  return {gradients,shapes};
+}
+/** Divider between a greeting and its dates: a sparkle between two rules. */
+function dividerShapes(mid:number,dv:number,gold:string):ArtShape[]{
+  return [
+    {d:'M'+(mid-62)+' '+dv+'H'+(mid-26)+'M'+(mid-14)+' '+dv+'H'+(mid-11)+
+      'M'+(mid+11)+' '+dv+'H'+(mid+14)+'M'+(mid+26)+' '+dv+'H'+(mid+62),
+    stroke:gold,strokeWidth:.8,strokeOpacity:.8},
+    {d:sparkle(mid,dv,9,7),fill:gold},
+    {d:lozenge(mid-20,dv,3,2.2)+lozenge(mid+20,dv,3,2.2),fill:gold,fillOpacity:.85},
+    {d:circle(mid-68,dv,1.5)+circle(mid+68,dv,1.5),fill:gold,fillOpacity:.8},
+  ];
+}
+
+export function cardArt(format:GalleryFormat,tone:CardTone,motif:ReligiousDayMotif):CardArt{
+  const L=cardLayout(format),P=CARD_PALETTE[tone],a=L.arch,mid=L.width/2;
+  const textMid=(L.headline.top+L.blessing.top+L.blessing.height)/2;
+  const {gradients,shapes}=nicheArt({width:L.width,height:L.height,frame:L.frame,arch:a,
+    glow:{cy:textMid,rx:(a.right-a.left)*.56,ry:(a.base-a.apex)*.42},
+    corner:format==='story'?40:33,alem:format==='story'?1:.78},tone);
   shapes.push(...motifShapes(motif,mid,L.motif.cy,L.motif.scale,P.gold,a.apex));
-  // Divider between the greeting and the dates.
-  const dv=L.divider;
-  shapes.push({d:'M'+(mid-62)+' '+dv+'H'+(mid-26)+'M'+(mid-14)+' '+dv+'H'+(mid-11)+
-    'M'+(mid+11)+' '+dv+'H'+(mid+14)+'M'+(mid+26)+' '+dv+'H'+(mid+62),
-    stroke:P.gold,strokeWidth:.8,strokeOpacity:.8});
-  shapes.push({d:sparkle(mid,dv,9,7),fill:P.gold});
-  shapes.push({d:lozenge(mid-20,dv,3,2.2)+lozenge(mid+20,dv,3,2.2),fill:P.gold,fillOpacity:.85});
-  shapes.push({d:circle(mid-68,dv,1.5)+circle(mid+68,dv,1.5),fill:P.gold,fillOpacity:.8});
-  return {width:W,height:H,gradients,shapes};
+  shapes.push(...dividerShapes(mid,L.divider,P.gold));
+  return {width:L.width,height:L.height,gradients,shapes};
+}
+
+/**
+ * Üç Aylar template (owner, Notlar-2 §8): the same niche, raised and widened
+ * so the season's eight days stand in it as a list, each with its Hijri date
+ * first and its Gregorian date under it, the day's name across.
+ */
+export type ThreeMonthsLayout={
+  width:number;height:number;frame:number;
+  arch:CardLayout['arch'];
+  motif:{cy:number;scale:number}|null;
+  eyebrow:TextBox&{inset:number};headline:TextBox&{inset:number};sub:TextBox&{inset:number};
+  divider:number;
+  /** Rows in grid units: `date` is the width of the date column. */
+  rows:{top:number;height:number;left:number;right:number;date:number};
+  type:{hijri:number;gregorian:number;title:number};
+  logo:{top:number;height:number};
+};
+export const THREE_MONTHS_ROWS=8;
+export function threeMonthsLayout(format:GalleryFormat):ThreeMonthsLayout{
+  if(format==='story')return {
+    width:CARD_WIDTH,height:640,frame:16,
+    arch:{left:34,right:326,spring:214,apex:62,base:522},
+    motif:{cy:92,scale:.62},
+    eyebrow:{top:114,height:16,fontSize:9,inset:82},
+    headline:{top:131,height:42,fontSize:33,inset:70},
+    sub:{top:173,height:16,fontSize:10.5,inset:56},
+    divider:199,
+    rows:{top:212,height:37,left:52,right:308,date:122},
+    type:{hijri:12.5,gregorian:9.5,title:12.5},
+    logo:{top:532,height:48},
+  };
+  return {
+    width:CARD_WIDTH,height:450,frame:14,
+    arch:{left:44,right:316,spring:190,apex:50,base:384},
+    motif:null,
+    eyebrow:{top:86,height:14,fontSize:8,inset:104},
+    headline:{top:101,height:34,fontSize:27,inset:88},
+    sub:{top:135,height:14,fontSize:9.5,inset:68},
+    divider:156,
+    rows:{top:166,height:26.5,left:60,right:300,date:104},
+    type:{hijri:10.5,gregorian:8,title:10.5},
+    logo:{top:393,height:35},
+  };
+}
+export function threeMonthsArt(format:GalleryFormat,tone:CardTone):CardArt{
+  const L=threeMonthsLayout(format),P=CARD_PALETTE[tone],a=L.arch,mid=L.width/2,R=L.rows;
+  const listBottom=R.top+R.height*THREE_MONTHS_ROWS;
+  const {gradients,shapes}=nicheArt({width:L.width,height:L.height,frame:L.frame,arch:a,
+    glow:{cy:(L.headline.top+listBottom)/2,rx:(a.right-a.left)*.6,ry:(listBottom-L.headline.top)*.62},
+    corner:format==='story'?40:33,alem:format==='story'?1:.78},tone);
+  if(L.motif)shapes.push(...motifShapes('crescent',mid,L.motif.cy,L.motif.scale,P.gold,a.apex));
+  shapes.push(...dividerShapes(mid,L.divider,P.gold));
+  // Fine rules between the days and a lozenge between each date and its name.
+  let rules='',marks='';
+  for(let i=0;i<THREE_MONTHS_ROWS;i++){
+    const y=R.top+i*R.height;
+    if(i)rules+='M'+R.left+' '+y+'H'+R.right;
+    marks+=lozenge(R.left+R.date+7,y+R.height/2,2.6,3.6);
+  }
+  shapes.push({d:rules,stroke:P.gold,strokeWidth:.5,strokeOpacity:.4});
+  shapes.push({d:marks,fill:P.gold,fillOpacity:.85});
+  return {width:L.width,height:L.height,gradients,shapes};
 }

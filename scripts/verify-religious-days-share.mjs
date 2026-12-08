@@ -18,11 +18,12 @@ const root=resolve(import.meta.dirname,'..');
 const r=p=>readFileSync(resolve(root,p),'utf8');
 
 // Node < 23.6 needs the flag to import the TypeScript art and copy modules.
-let art,share,days;
+let art,share,days,three;
 try{
   art=await import(pathToFileURL(resolve(root,'apps/mobile/src/features/calendar/religiousDayCardArt.ts')).href);
   share=await import(pathToFileURL(resolve(root,'packages/core/src/religiousDayShare.ts')).href);
   days=await import(pathToFileURL(resolve(root,'packages/core/src/religiousDays.ts')).href);
+  three=await import(pathToFileURL(resolve(root,'packages/core/src/threeMonths.ts')).href);
 }catch(error){
   if(process.execArgv.includes('--experimental-strip-types'))throw error;
   const run=spawnSync(process.execPath,['--experimental-strip-types',...process.argv.slice(1)],
@@ -73,7 +74,7 @@ assert.match(screen,/\{id:'story',name:'Durum',ratio:'9:16'\}/);
 assert.match(screen,/\{id:'post',name:'Gönderi',ratio:'4:5'\}/);
 assert.match(screen,/shareDesignPng\(\(\)=>captureDesignPng\(cardRef,format\)\)/);
 assert.match(screen,/saveDesignPng\(\(\)=>captureDesignPng\(cardRef,format\)\)/);
-assert.match(screen,/canExport=Boolean\(day\)&&loadedTone===tone&&!busy&&scale>0/,
+assert.match(screen,/canExport=Boolean\(day\|\|season\)&&loadedTone===tone&&!busy&&scale>0/,
   'no capture before the logo of the visible tone has loaded');
 assert.match(screen,/const exportWidth=1080\/PixelRatio\.get\(\);/,
   'the card is laid out at native 1080 px; only the preview is scaled');
@@ -145,5 +146,60 @@ for(const day of days.RELIGIOUS_DAYS){
 const uc=days.RELIGIOUS_DAYS.find(d=>d.title==='Üç Ayların Başlangıcı');
 assert.equal(share.religiousDayShareCopy(uc).headline,'Üç Aylar başlıyor');
 
+// 6. Notlar-2 §8 (owner, 08.12.2026). Each day card reads name, Hijri date,
+// Gregorian date, top to bottom; a fourth tab, Üç Aylar, shows the season's
+// ready-made share template: only its days, Hijri date first.
+{
+  const cardFn=list.slice(list.indexOf('const DayCard=memo('),list.indexOf('function DayPanel('));
+  const order=['{item.title}','{item.hijri}','{gregorian(item.dateISO)}','{cap(WEEKDAY.format(day))}']
+    .map(part=>cardFn.indexOf(part));
+  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),
+    'day card order: name, Hijri, Gregorian, weekday');
+  assert.doesNotMatch(cardFn,/fontSize:26,lineHeight:28/,'no big day number above the name');
+  assert.match(list,/\['2027','2027'\],\['ucaylar','Üç Aylar'\]\] as const/,'Üç Aylar is the fourth tab');
+  assert.match(list,/filter==='ucaylar'\?\(gridWidth>0\?<ThreeMonthsPanel width=\{gridWidth\} current=\{current\}\/>/);
+  assert.match(list,/<ThreeMonthsCard season=\{season\} format="story" tone=\{colors\.isDark\?'night':'ivory'\}/,
+    'the tab shows the template as it is shared');
+  assert.match(list,/router\.push\(\{pathname:'\/religious-day-share',params:\{set:'uc-aylar'\}\}\)/);
+  assert.match(screen,/const season=set==='uc-aylar'\s*\?threeMonthsSeasonFor\(zonedClock\(new Date\(\),'Europe\/Istanbul'\)\.dateISO\):null;/);
+  assert.match(screen,/\{season\?<ThreeMonthsCard ref=\{cardRef\} season=\{season\} format=\{format\} tone=\{tone\}/);
+  assert.match(screen,/\(season\?threeMonthsLayout\(format\):cardLayout\(format\)\)\.height/);
+  const tm=r('apps/mobile/src/features/calendar/ThreeMonthsCard.tsx');
+  assert.equal((tm.match(/<Text allowFontScaling=\{false\}/g)??[]).length,(tm.match(/<Text /g)??[]).length,
+    'exported text must not follow the phone font size');
+  assert.ok(tm.indexOf('{row.hijri}')>0&&tm.indexOf('{row.hijri}')<tm.indexOf('{row.gregorian}'),'Hijri first');
+  assert.match(tm,/source=\{MARKS\[palette\.logo\]\}/);
+  assert.match(tm,/onLoad=\{\(\)=>onLogoLoaded\?\.\(true\)\} onError=\{\(\)=>onLogoLoaded\?\.\(false\)\}/);
+  assert.match(tm,/collapsable=\{false\}/);
+  const season=three.threeMonthsSeasonFor('2026-12-08');
+  assert.equal(season.rows.length,art.THREE_MONTHS_ROWS);
+  assert.deepEqual(season.rows.map(row=>row.title),[...three.THREE_MONTHS_PARTS]);
+  // Every word inside the niche and the WhatsApp chrome; nothing on the arch line.
+  const archX=(a,y)=>{
+    const half=(a.right-a.left)/2,rise=a.spring-a.apex;
+    const rad=Math.max(half,(half*half+rise*rise)/(2*half));
+    return y>=a.spring?a.left:a.left+rad-Math.sqrt(Math.max(0,rad*rad-(a.spring-y)**2));
+  };
+  for(const format of ['story','post']){
+    const L=art.threeMonthsLayout(format),a=L.arch,R=L.rows;
+    assert.ok(a.spring-a.apex>=(a.right-a.left)/2,format+': pointed arch, never notched');
+    for(const box of [L.eyebrow,L.headline,L.sub])
+      assert.ok(box.inset>=archX(a,box.top)+10,format+': header word on the arch at '+box.top);
+    assert.ok(R.left>=archX(a,R.top)+10&&R.right<=L.width-R.left+4,format+': rows inside the niche');
+    assert.ok(L.divider<R.top&&R.top+R.height*art.THREE_MONTHS_ROWS<=a.base-4,format+': rows above the plinth');
+    assert.ok(a.base+8<L.logo.top&&L.logo.top+L.logo.height<L.height-L.frame-6,format+': logo inside the frame');
+    assert.ok(a.apex-28*(format==='story'?1:.78)-6>L.frame+6,format+': alem inside the frame');
+    for(const tone of ['night','ivory'])
+      for(const s of art.threeMonthsArt(format,tone).shapes)
+        assert.doesNotMatch(s.d,/NaN|undefined|Infinity/,'Üç Aylar '+format+'/'+tone);
+  }
+  const story=art.threeMonthsLayout('story');
+  assert.equal(story.height/story.width,16/9);
+  assert.equal(art.threeMonthsLayout('post').height/story.width,5/4);
+  assert.ok(story.eyebrow.top>story.height*.1&&story.logo.top+story.logo.height<story.height*.91,
+    'Üç Aylar story inside the WhatsApp Durum chrome');
+}
+
 console.log('Religious-day share cards: one Gallery export pipeline, a share button per row, '+
-  'transparent brand mark, 9:16 + 4:5 Ottoman gold cards for '+days.RELIGIOUS_DAYS.length+' days OK');
+  'transparent brand mark, 9:16 + 4:5 Ottoman gold cards for '+days.RELIGIOUS_DAYS.length+' days, '+
+  'name/Hijri/Gregorian day cards and the Üç Aylar template OK');

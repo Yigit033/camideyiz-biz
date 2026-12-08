@@ -5,10 +5,13 @@ import {
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather} from '@expo/vector-icons';
 import {router,useLocalSearchParams} from 'expo-router';
-import {RELIGIOUS_DAYS,type GalleryFormat} from '@camideyiz/core';
+import {RELIGIOUS_DAYS,threeMonthsSeasonFor,zonedClock,type GalleryFormat} from '@camideyiz/core';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import {ReligiousDayCard} from '@/features/calendar/ReligiousDayCard';
-import {CARD_WIDTH,cardLayout,type CardTone} from '@/features/calendar/religiousDayCardArt';
+import {ThreeMonthsCard} from '@/features/calendar/ThreeMonthsCard';
+import {
+  CARD_WIDTH,cardLayout,threeMonthsLayout,type CardTone,
+} from '@/features/calendar/religiousDayCardArt';
 import {
   captureDesignPng,saveDesignPng,shareDesignPng,
 } from '@/features/gallery/designExport';
@@ -24,8 +27,11 @@ const TONES:readonly {id:CardTone;name:string;swatch:string;ring:string}[]=[
 
 export default function ReligiousDayShareScreen(){
   const {colors}=useAppTheme();
-  const {id}=useLocalSearchParams<{id?:string}>();
-  const day=RELIGIOUS_DAYS.find(d=>d.id===id)??null;
+  const {id,set}=useLocalSearchParams<{id?:string;set?:string}>();
+  // Üç Aylar (Notlar-2 §8): the season's ready-made template; otherwise one day's card.
+  const season=set==='uc-aylar'
+    ?threeMonthsSeasonFor(zonedClock(new Date(),'Europe/Istanbul').dateISO):null;
+  const day=season?null:RELIGIOUS_DAYS.find(d=>d.id===id)??null;
   const cardRef=useRef<ComponentRef<typeof View>>(null);
   const [format,setFormat]=useState<GalleryFormat>('story');
   const [tone,setTone]=useState<CardTone>(colors.isDark?'night':'ivory');
@@ -38,9 +44,10 @@ export default function ReligiousDayShareScreen(){
   // the PNG is drawn natively at export size; only the preview is scaled down
   // to fit, which never changes the captured pixels.
   const exportWidth=1080/PixelRatio.get();
-  const exportHeight=Math.round(exportWidth*cardLayout(format).height/CARD_WIDTH);
+  const exportHeight=Math.round(exportWidth*
+    (season?threeMonthsLayout(format):cardLayout(format)).height/CARD_WIDTH);
   const scale=area?Math.min(1,area.width/exportWidth,area.height/exportHeight):0;
-  const canExport=Boolean(day)&&loadedTone===tone&&!busy&&scale>0;
+  const canExport=Boolean(day||season)&&loadedTone===tone&&!busy&&scale>0;
 
   const share=async()=>{
     if(!canExport)return;
@@ -65,7 +72,7 @@ export default function ReligiousDayShareScreen(){
     }finally{setBusy(null);}
   };
 
-  if(!day)return <SafeAreaView edges={['top','bottom']}
+  if(!day&&!season)return <SafeAreaView edges={['top','bottom']}
     style={[styles.missing,{backgroundColor:colors.canvas}]}>
     <Feather name="alert-circle" size={30} color={colors.gold}/>
     <Text style={{color:colors.text,textAlign:'center'}}>Bu gün bulunamadı.</Text>
@@ -87,7 +94,7 @@ export default function ReligiousDayShareScreen(){
         <Text style={{fontFamily:'serif',fontSize:20,fontWeight:'800',color:colors.text}}>
           Paylaşım Kartı
         </Text>
-        <Text numberOfLines={1} style={{fontSize:11,color:colors.muted}}>{day.title}</Text>
+        <Text numberOfLines={1} style={{fontSize:11,color:colors.muted}}>{season?'Üç Aylar':day?.title}</Text>
       </View>
     </View>
 
@@ -102,8 +109,10 @@ export default function ReligiousDayShareScreen(){
         <View style={{position:'absolute',width:exportWidth,height:exportHeight,
           left:(exportWidth*scale-exportWidth)/2,top:(exportHeight*scale-exportHeight)/2,
           transform:[{scale}]}}>
-          <ReligiousDayCard ref={cardRef} day={day} format={format} tone={tone}
+          {season?<ThreeMonthsCard ref={cardRef} season={season} format={format} tone={tone}
             width={exportWidth} onLogoLoaded={ok=>setLoadedTone(ok?tone:null)}/>
+            :day?<ReligiousDayCard ref={cardRef} day={day} format={format} tone={tone}
+              width={exportWidth} onLogoLoaded={ok=>setLoadedTone(ok?tone:null)}/>:null}
         </View>
         {/* Preview edge only; drawn over the card so it never shifts or clips it. */}
         <View pointerEvents="none" style={[StyleSheet.absoluteFill,styles.edge,

@@ -167,6 +167,53 @@ Ekran: `/dualar?tab=ezan|namaz|kuran`. Üstte üç sekme, altta duaların şerid
 
 Kur'an duaları `scripts/verify-quran-data.mjs` ile denetlenir. Her dua kendi suresinde bulunur, kendi ilk kelimesiyle başlar ve ayetin bir parçasıdır.
 
+## 8. Dini Günler ve Geceler
+
+### Gün kartları
+
+Her kart yukarıdan aşağıya şöyle okunur:
+
+1. günün adı (ör. Regaip Kandili);
+2. hicri tarihi (ör. 1 Receb 1448);
+3. miladi tarihi (ör. 10 Aralık 2026);
+4. haftanın günü.
+
+Kartın üstündeki büyük gün numarası kaldırıldı. Açılan ayrıntı panelinde de hicri tarih miladi tarihten önce gelir.
+
+### Üç Aylar sekmesi
+
+Yaklaşan, 2026 ve 2027 sekmelerinin ardından dördüncü sekme **Üç Aylar**dır. Bu sekmede, herkesin paylaşabileceği hazır şablon, paylaşılacağı gibi görünür. Şablon yalnızca üç ayların günlerini gösterir:
+
+- Üç Ayların Başlangıcı;
+- Regaip, Miraç ve Berat kandilleri;
+- Ramazan Başlangıcı;
+- Kadir Gecesi;
+- Ramazan Bayramı Arefesi;
+- Ramazan Bayramı (üç gün tek satırda, ör. "1–3 Şevval 1448 · 9–11 Mart 2027").
+
+Her satırda önce hicri tarih, altında miladi tarih, yanında günün adı yer alır.
+
+Şablon, dini gün kartlarının altın mihrabı ve camideyiz.biz işaretiyle çizilir. "Paylaşım kartı hazırla" düğmesi her gün kartında kullanılan paylaşım ekranını açar (`/religious-day-share?set=uc-aylar`). Orada şunlar seçilebilir:
+
+- Durum (9:16) ya da Gönderi (4:5);
+- Gece ya da Gündüz;
+- Kaydet ya da Paylaş.
+
+Dışa aktarma 1080 px'tir ve logo yüklenmeden görsel alınmaz.
+
+Günler yalnızca Diyanet'in yayımladığı satırlardan alınır, hiçbir tarih hesaplanmaz (`packages/core/src/threeMonths.ts`). Bir mevsim ancak bütün günleri yayımlanmışsa gösterilir:
+
+- Şu an gösterilen: 1448 mevsimi (10 Aralık 2026 – 11 Mart 2027).
+- 1447 mevsiminin Aralık 2025 günleri listede yok.
+- 1449 mevsiminin 2028 günleri henüz yayımlanmadı. Diyanet yayımlayınca `religiousDays.ts`'e eklenmeleri yeter.
+
+Denetim `scripts/verify-religious-days-share.mjs` içindedir:
+
+- kart sırası;
+- dördüncü sekme;
+- şablonun hicri-önce düzeni;
+- her yazının mihrap içinde ve WhatsApp Durum çerçevesinin dışında kalması.
+
 ## 9. Ayarlar sekmesi
 
 Alt menüde "Diğer" yerine **Ayarlar** yazıyor; simgesi de dişli çark oldu.
