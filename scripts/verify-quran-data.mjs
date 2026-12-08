@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 const root=resolve(import.meta.dirname,'..');
-const read=p=>readFileSync(resolve(root,p),'utf8');
+const read=p=>readFileSync(resolve(root,p),'utf8').replace(/\r\n/g,'\n');
 const dir='apps/mobile/src/features/quran/data/';
 const {QURAN_SURAS}=await import('../packages/core/src/quranSuras.ts');
 const {TESBIHAT}=await import('../packages/core/src/prayerDevotions.ts');
