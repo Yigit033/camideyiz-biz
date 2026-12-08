@@ -650,7 +650,22 @@ assert.doesNotMatch(home,/<AdhanExperience/,'the ezan player lives in the Seçki
   // its text: no mat, blurred fill, frame, bars or rounded corners of the
   // app's, in its own shape by default or filling 9:16 / 4:5.
   assert.doesNotMatch(canvas,/blurRadius|resizeMode="contain"|galleryPhotoFraming|borderRadius:12/,'nothing of the app around the photograph');
-  assert.equal((canvas.match(/<Image /g)??[]).length,1,'one photograph, edge to edge');
+  // Notlar-2 §13 (08.12.2026): the photograph edge to edge, and the owner's
+  // camideyiz.biz band at the bottom centre, nothing else.
+  assert.equal((canvas.match(/<Image /g)??[]).length,2,'the photograph and the band');
+  assert.match(canvas,/<Image key=\{'band-'\+draft\.band\} source=\{GALLERY_BAND_ART\[draft\.band\]\} resizeMode="stretch"/);
+  assert.match(canvas,/style=\{\{position:'absolute',left:band\.left,top:band\.top,width:band\.width,height:band\.height\}\}/);
+  assert.match(canvas,/const band=galleryBandRect\(width,height\);/);
+  assert.ok(canvas.indexOf("<Image key={'band-'")>canvas.indexOf('{draft.text}</Text>'),'the band over the shade, never darkened');
+  for(const band of ['gray','blue','black']){
+    assert.match(canvas,new RegExp(band+":require\\('\\.\\./\\.\\./\\.\\./assets/gallery-band/band-"+band+"\\.png'\\)"));
+    const png=readFileSync(new URL('../apps/mobile/assets/gallery-band/band-'+band+'.png',import.meta.url));
+    assert.equal(png.readUInt32BE(16)+'×'+png.readUInt32BE(20),'1200×223',band+': the artwork at its size');
+  }
+  assert.match(editor,/\{id:'gray',name:'Gri'\},\{id:'blue',name:'Mavi'\},\{id:'black',name:'Siyah'\},/);
+  assert.match(editor,/\{id:'band',label:'Alt bant',icon:'dock-bottom'\}/);
+  assert.match(editor,/&&bandLoaded===draft\.band&&draftReady/,'shared only once the band is drawn');
+  assert.match(editor,/if\(!photo\|\|!imageLoaded\|\|bandLoaded!==draft\.band\|\|/);
   // The photograph gets exact numbers from core galleryCoverRect (tested):
   // given absoluteFill, Android drew the WebP from its top-left at its
   // pixel size, 2.75× too large (05.12.2026; the tiles on 18.11.2026).

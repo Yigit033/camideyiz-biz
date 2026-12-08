@@ -3,8 +3,8 @@ import {
   Image,Platform,StyleSheet,Text,View,type ImageSourcePropType,
 } from 'react-native';
 import Svg,{Defs,LinearGradient,Stop,Rect,Path,Circle} from 'react-native-svg';
-import type {GalleryDraft,GalleryFont,GalleryTextTone} from '@camideyiz/core';
-import {galleryCoverRect,galleryTextTop,galleryTextFitScale} from '@camideyiz/core';
+import type {GalleryBand,GalleryDraft,GalleryFont,GalleryTextTone} from '@camideyiz/core';
+import {galleryBandRect,galleryCoverRect,galleryTextTop,galleryTextFitScale} from '@camideyiz/core';
 import type {GallerySlot} from './galleryCatalog';
 
 export const GALLERY_TONES:Record<GalleryTextTone,string>={
@@ -19,6 +19,13 @@ export const GALLERY_FONTS:Record<GalleryFont,string>=Platform.select({
     condensed:'sans-serif-condensed'},
 })!;
 
+/** The owner's camideyiz.biz bands (Notlar-2 §13), 1200 × 223 px. */
+export const GALLERY_BAND_ART:Record<GalleryBand,ImageSourcePropType>={
+  gray:require('../../../assets/gallery-band/band-gray.png'),
+  blue:require('../../../assets/gallery-band/band-blue.png'),
+  black:require('../../../assets/gallery-band/band-black.png'),
+};
+
 type Props={
   /** Width, and width ÷ height of the shared picture (core galleryAspect). */
   width:number;aspect:number;
@@ -26,6 +33,8 @@ type Props={
   photoAspect:number|null;
   slot:GallerySlot;source:ImageSourcePropType|null;
   draft:GalleryDraft;onImageLoaded?:(loaded:boolean)=>void;
+  /** The band drawn (true) or failed (false): the picture is shared only with it. */
+  onBandLoaded?:(loaded:boolean)=>void;
   /** While the text is being typed in the editor's own field. */
   hideText?:boolean;
 };
@@ -57,10 +66,11 @@ export function galleryTextStyle(draft:Pick<GalleryDraft,'font'|'tone'|'textSize
  * ('original') nothing is cropped; 9:16 and 4:5 fill the shape.
  */
 export const GalleryCanvas=forwardRef<ComponentRef<typeof View>,Props>(function GalleryCanvas({
-  width,aspect,photoAspect,slot,source,draft,onImageLoaded,hideText=false,
+  width,aspect,photoAspect,slot,source,draft,onImageLoaded,onBandLoaded,hideText=false,
 },ref){
   const height=Math.round(width/aspect);
   const photo=galleryCoverRect(width,height,photoAspect);
+  const band=galleryBandRect(width,height);
   const scale=width/360;
   const y=galleryTextTop(draft);
   const textStyle=useMemo(()=>galleryTextStyle(draft,width),
@@ -113,8 +123,15 @@ export const GalleryCanvas=forwardRef<ComponentRef<typeof View>,Props>(function 
         adjustsFontSizeToFit minimumFontScale={.7}
         style={[textStyle,hideText?{opacity:0}:null]}>{draft.text}</Text>
     </View>
+    {/* Owner (08.12.2026, Notlar-2 §13): the camideyiz.biz band, bottom
+        centre, on every shared picture; grey unless blue or black is chosen. */}
+    <Image key={'band-'+draft.band} source={GALLERY_BAND_ART[draft.band]} resizeMode="stretch"
+      resizeMethod="scale" fadeDuration={0} pointerEvents="none"
+      accessibilityIgnoresInvertColors
+      style={{position:'absolute',left:band.left,top:band.top,width:band.width,height:band.height}}
+      onLoad={()=>onBandLoaded?.(true)} onError={()=>onBandLoaded?.(false)}/>
     {!source?<View pointerEvents="none" style={[styles.pending,{
-      bottom:height*.09,left:width*.08,right:width*.08,
+      bottom:height*.09+band.height,left:width*.08,right:width*.08,
       borderRadius:11*scale,padding:10*scale,
     }]}>
       <Text allowFontScaling={false} style={{

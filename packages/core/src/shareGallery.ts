@@ -94,16 +94,35 @@ export function galleryTextFitScale(text:string):number{
 }
 export type GalleryTextSize='small'|'normal'|'large';
 export type GalleryShade='light'|'medium'|'deep';
+/** The camideyiz.biz band at the bottom centre of every shared picture
+ * (owner, 08.12.2026, Notlar-2 §13): grey unless blue or black is chosen. */
+export type GalleryBand='gray'|'blue'|'black';
+export const GALLERY_BANDS:readonly GalleryBand[]=['gray','blue','black'];
+/** The band artwork's width ÷ height (1200 × 223 px). */
+export const GALLERY_BAND_ASPECT=1200/223;
+/**
+ * Where the band sits: centred, flush with the bottom edge, half the
+ * picture's width, and never taller than 9% of it (a wide photograph keeps
+ * its picture). Exact numbers in the canvas's own units, which the editor
+ * lays out at the export's 1080 px: rounding there (dp) would bend the
+ * band's shape.
+ */
+export function galleryBandRect(width:number,height:number):{left:number;top:number;width:number;height:number}{
+  if(!(width>0)||!(height>0))throw new RangeError('Invalid canvas');
+  const w=Math.min(width*.5,height*.09*GALLERY_BAND_ASPECT);
+  const h=w/GALLERY_BAND_ASPECT;
+  return {left:(width-w)/2,top:height-h,width:w,height:h};
+}
 export type GalleryDraft={
   text:string;font:GalleryFont;position:GalleryTextPosition;tone:GalleryTextTone;
-  format:GalleryShape;textSize:GalleryTextSize;shade:GalleryShade;
+  format:GalleryShape;textSize:GalleryTextSize;shade:GalleryShade;band:GalleryBand;
   /** Where the text was dragged to (0 top … 1 bottom of the canvas); null
    * keeps the chosen top/center/bottom. */
   textY:number|null;
 };
 export const DEFAULT_GALLERY_DRAFT:GalleryDraft={
   text:'Hayırlı Cumalar',font:'serif',position:'center',tone:'ivory',format:'original',
-  textSize:'normal',shade:'medium',textY:null,
+  textSize:'normal',shade:'medium',band:'gray',textY:null,
 };
 export function parseGalleryDraft(value:unknown):GalleryDraft|null{
   if(!value||typeof value!=='object'||Array.isArray(value))return null;
@@ -117,9 +136,12 @@ export function parseGalleryDraft(value:unknown):GalleryDraft|null{
     !(['original','story','post'] as unknown[]).includes(d.format)||
     !(['small','normal','large'] as unknown[]).includes(d.textSize)||
     !(['light','medium','deep'] as unknown[]).includes(d.shade)||
+    (d.band!==undefined&&!(GALLERY_BANDS as unknown[]).includes(d.band))||
     (d.photoFit!==undefined&&!(['contain','cover'] as unknown[]).includes(d.photoFit)))return null;
   return {text:cleanGalleryText(d.text),font:d.font!,position:d.position!,
     tone:d.tone!,format:d.photoFit==='contain'?'original':d.format!,textSize:d.textSize!,shade:d.shade!,
+    // Drafts from before the band open with the grey one.
+    band:d.band??'gray',
     // Drafts from before dragging have no textY; an odd one is dropped.
     textY:typeof d.textY==='number'&&d.textY>=GALLERY_TEXT_Y_MIN&&d.textY<=GALLERY_TEXT_Y_MAX?d.textY:null};
 }

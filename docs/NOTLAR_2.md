@@ -294,3 +294,60 @@ Ses dosyası depoya konmaz. Ezan kaydından derleme sırasında kesilir (`apps/m
 - **Dinleme:** Cihazda bir kez dinlenmesi önerilir.
 
 Denetim `scripts/verify-prayer-alerts.mjs` §6 içindedir: kaldırılan öğeler, Hayye ale's-salâh kuralı, kesim sınırlarının çekirdekle aynı olması, kesimin SHA'sı, geçmiş süzgeci.
+
+## 12. Widgetlar
+
+Ayarlar › **Widgetlar** (Bildirimler'in altında) bir ekran açar. Ekranda sırasıyla şunlar var:
+
+1. **Önizleme:** Canlı widget önizlemesi.
+2. **Nasıl eklenir?** Üç adım: ana ekranda boş bir yere basılı tut, Widget'lar'da Camideyiz Biz'i bul, widget'ı ekrana bırak.
+3. **1×1 widgetlar ve farkları:** Dört 1×1 widget yan yana karşılaştırılır. Her birinde neyi gösterdiği ve ne zaman seçileceği yazar.
+4. **Diğer widgetlar:** Her widget'ın adı, boyutu (ör. "4×1 – 6×1"), küçük bir ızgarada kapladığı hücreler, gösterdikleri ve ne zaman seçileceği.
+5. **Widget sağlık paneli.**
+
+Liste `apps/mobile/src/features/widgets/widgetCatalog.ts`'tedir. `scripts/verify-widget-native-runtime.mjs` şunları denetler:
+
+- listenin, telefonun widget seçicisindeki widget'larla birebir aynı olduğunu;
+- adların aynı olduğunu;
+- boyutların widget'ın eklendiği hücre sayısıyla aynı olduğunu.
+
+### Yeni 1×1 widgetlar
+
+Telefonların 4×5, 4×6, 5×5, 5×7 ızgaraları için üç yeni 1×1 eklendi. Hepsinin açık ve koyu görünümü var. Yeniden boyutlandırılamazlar ve hücre boyutuna göre yazıları sığdırılır.
+
+| Widget | Üzerinde | Ne zaman |
+|---|---|---|
+| **Tekli Vakit** (mevcut) | Logo, sıradaki vaktin adı ve saati, altında kalan süre | Saati ve kalan süreyi tek karede birlikte görmek için |
+| **Kalan Süre 1×1** | Logo yok; vaktin simgesi ve adı, altında iri kalan süre. Kerahette yalnızca kutunun çerçevesi turuncu olur. | Yalnızca ne kadar kaldığını büyük rakamlarla görmek için |
+| **Vakit Saati 1×1** | Vaktin simgesi, adı ve iri saati; geri sayım yok | Vaktin saatini sade görmek için |
+| **Mini Çember 1×1** | Günün vakit çemberi, ortasında sıradaki vakit ve saati; çember beş dakikada bir döner | Ana sayfadaki çemberi tek karede görmek için |
+
+Yeni widget'lar şöyle bağlandı:
+
+- **Aileler:** 13, 14 ve 15 numaralı aileler olarak eklendi. Mevcut widget'ların numaraları değişmedi, ekrandaki widget'lar olduğu gibi kalır.
+- **Dokunma:** 41032–41034 numaralı istek kodlarıyla uygulamayı açarlar.
+- **Durum ve sayım:** Durum raporunda ve widget sayımında yer alırlar. Yalnızca yeni bir 1×1 kurulu olan telefon da "widget var" sayılır.
+
+Denetim `scripts/verify-widget-designs.mjs` içindeki "Design 14" bölümündedir. Ayrıca widget Java kodu android-37'ye karşı derlendi. Cihazda görülmeleri gerekir.
+
+## 13. Galeri: alt bant
+
+Paylaşılan her görselin en altında, ortada camideyiz.biz bandı yer alır. Bant sahibin verdiği üç renktedir: **Gri** (varsayılan), **Mavi** ve **Siyah**.
+
+- **Seçim:** Düzenleyicide yeni **Alt bant** aracından yapılır. Her seçenekte bandın kendisi görünür. Seçim taslakla birlikte saklanır; eski taslaklar gri bantla açılır.
+- **Yerleşim** (`galleryBandRect`):
+  - alt kenara yaslı, ortada durur;
+  - genişliği görselin yarısı kadardır;
+  - yüksekliği görselin %9'unu geçmez, böylece yatay fotoğraflarda bant küçülür;
+  - oranı hiç bozulmaz.
+  9:16'da 1080 px genişlikte bant 540 × 100 px olur.
+- **Karartma:** Bant, fotoğraf karartmasının üstündedir; karartılmaz.
+- **Dışa aktarma:** Seçilen bant çizilmeden görsel kaydedilmez ve paylaşılmaz.
+- **Görseller:** `apps/mobile/assets/gallery-band/` içindedir (1200 × 223 px). Sahibin 4000 × 744 PNG'lerinden kenardaki saydam pay kırpılarak küçültüldü.
+
+Düzenleyicinin araç sütunu sekiz düğmeye çıktı. Küçük ekranlarda sığsın diye düğme boyutu ve aralıkları sahne yüksekliğine göre ayarlanır.
+
+Denetim:
+
+- `scripts/verify-home-visual-contracts.mjs`: tuvalde yalnızca fotoğraf ve bant var; bandın yeri ve görsellerin boyutu doğru.
+- `packages/core/src/shareGallery.test.ts`: varsayılanın gri olması, eski taslaklar, yerleşim.

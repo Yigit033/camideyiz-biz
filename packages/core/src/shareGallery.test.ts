@@ -118,3 +118,33 @@ test('the photograph is laid out with exact numbers: the whole of it in its own 
   // Unknown shape or empty canvas: exactly the canvas.
   for(const odd of [null,0,-2,Number.NaN])assert.deepEqual(galleryCoverRect(300,400,odd),{left:0,top:0,width:300,height:400});
 });
+
+// Notlar-2 §13 (owner, 08.12.2026): the camideyiz.biz band, bottom centre.
+test('the band is grey unless blue or black is chosen; older drafts get grey',async()=>{
+  const {GALLERY_BANDS}=await import('./shareGallery.ts');
+  assert.equal(DEFAULT_GALLERY_DRAFT.band,'gray');
+  assert.deepEqual(GALLERY_BANDS,['gray','blue','black']);
+  const {band:_,...older}=DEFAULT_GALLERY_DRAFT;
+  assert.equal(parseGalleryDraft(older)?.band,'gray');
+  for(const band of GALLERY_BANDS)
+    assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,band})?.band,band);
+  assert.equal(parseGalleryDraft({...DEFAULT_GALLERY_DRAFT,band:'red'}),null);
+});
+test('the band sits centred on the bottom edge, in its own shape',async()=>{
+  const {galleryBandRect,GALLERY_BAND_ASPECT}=await import('./shareGallery.ts');
+  for(const [width,height] of [[1080,1920],[1080,1350],[1080,1440],[1080,608],[392.7,698.1]]){
+    const band=galleryBandRect(width,height);
+    assert.ok(Math.abs(band.top+band.height-height)<1e-9,'flush with the bottom');
+    assert.ok(Math.abs(band.left*2+band.width-width)<1e-9,'centred');
+    assert.ok(band.width<=width*.5+1e-9,'at most half the width');
+    assert.ok(band.height<=height*.09+1e-9,'a wide photograph keeps its picture');
+    assert.ok(Math.abs(band.width/band.height-GALLERY_BAND_ASPECT)<1e-9,'never stretched');
+  }
+  // 9:16 at 1080 px: half the width, about 100 px tall.
+  const story=galleryBandRect(1080,1920);
+  assert.equal(story.width,540);
+  assert.equal(Math.round(story.height),100);
+  // A 16:9 photograph: the band gives way to keep the picture.
+  assert.ok(galleryBandRect(1080,608).width<540);
+  assert.throws(()=>galleryBandRect(0,100));
+});

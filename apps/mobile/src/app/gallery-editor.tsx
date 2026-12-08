@@ -15,10 +15,11 @@ import {
   galleryAspect,galleryExportDimensions,
   type GalleryDraft,type GalleryFont,type GalleryShape,
   type GalleryTextTone,type GalleryTextPosition,
-  type GalleryTextSize,type GalleryShade,
+  type GalleryTextSize,type GalleryShade,type GalleryBand,
 } from '@camideyiz/core';
 import {gallerySlot,galleryPhoto} from '@/features/gallery/galleryCatalog';
-import {GALLERY_FONTS,GALLERY_TONES,GalleryCanvas,galleryTextStyle} from '@/features/gallery/GalleryCanvas';
+import {GALLERY_BAND_ART,GALLERY_FONTS,GALLERY_TONES,GalleryCanvas,galleryTextStyle}
+  from '@/features/gallery/GalleryCanvas';
 import {captureDesignPng,saveDesignPng,shareDesignPng} from '@/features/gallery/designExport';
 
 /**
@@ -57,7 +58,11 @@ const SIZES:readonly {id:GalleryTextSize;name:string;glyph:number}[]=[
 const SHADES:readonly {id:GalleryShade;name:string}[]=[
   {id:'light',name:'Hafif'},{id:'medium',name:'Dengeli'},{id:'deep',name:'Güçlü'},
 ];
-type Tool='font'|'size'|'color'|'place'|'shade'|'presets';
+/** Owner (08.12.2026, Notlar-2 §13): grey by default, blue or black by choice. */
+const BANDS:readonly {id:GalleryBand;name:string}[]=[
+  {id:'gray',name:'Gri'},{id:'blue',name:'Mavi'},{id:'black',name:'Siyah'},
+];
+type Tool='font'|'size'|'color'|'place'|'shade'|'band'|'presets';
 const TOOLS:readonly {id:Tool|'text';label:string;icon:keyof typeof MaterialCommunityIcons.glyphMap}[]=[
   {id:'text',label:'Yazıyı düzenle',icon:'format-text'},
   {id:'font',label:'Yazı tipi',icon:'format-font'},
@@ -65,6 +70,7 @@ const TOOLS:readonly {id:Tool|'text';label:string;icon:keyof typeof MaterialComm
   {id:'color',label:'Yazı rengi',icon:'palette-outline'},
   {id:'place',label:'Yazının yeri',icon:'arrow-split-horizontal'},
   {id:'shade',label:'Fotoğraf karartma',icon:'brightness-6'},
+  {id:'band',label:'Alt bant',icon:'dock-bottom'},
   {id:'presets',label:'Hazır mesajlar',icon:'message-text-outline'},
 ];
 const DRAFT_PREFIX='@camideyiz/gallery-draft/v2/';
@@ -91,6 +97,8 @@ export default function GalleryEditor(){
   });
   const [draftReady,setDraftReady]=useState(false);
   const [imageLoaded,setImageLoaded]=useState(false);
+  // Which band has been drawn: a newly chosen one must load before sharing.
+  const [bandLoaded,setBandLoaded]=useState<GalleryBand|null>(null);
   const [busy,setBusy]=useState<'share'|'save'|null>(null);
   const [tool,setTool]=useState<Tool|null>(null);
   const [typing,setTyping]=useState(false);
@@ -144,9 +152,12 @@ export default function GalleryEditor(){
   const exportHeight=Math.round(exportWidth/aspect);
   const scale=area?Math.min(1,(area.width-28)/exportWidth,(area.height-16)/exportHeight):0;
   const previewWidth=exportWidth*scale,previewHeight=exportHeight*scale;
+  // The tools beside the picture always fit its height, also on small phones.
+  const railSize=area?Math.max(34,Math.min(44,(area.height-8-(TOOLS.length-1)*5)/TOOLS.length)):44;
+  const railGap=area?Math.max(4,Math.min(9,(area.height-8-TOOLS.length*railSize)/(TOOLS.length-1))):9;
 
   const canExport=canExportGalleryDesign(Boolean(photo)&&imageLoaded,draft.text)
-    &&draftReady&&!busy&&scale>0;
+    &&bandLoaded===draft.band&&draftReady&&!busy&&scale>0;
   const update=<K extends keyof GalleryDraft>(key:K,value:GalleryDraft[K])=>
     setDraft(d=>({...d,[key]:value}));
 
@@ -176,7 +187,7 @@ export default function GalleryEditor(){
   }),[]);
 
   const imageForExport=async():Promise<string>=>{
-    if(!photo||!imageLoaded||!canvasRef.current||
+    if(!photo||!imageLoaded||bandLoaded!==draft.band||!canvasRef.current||
       !canExportGalleryDesign(true,draft.text)){
       throw new Error('Onaylı fotoğraf ve mesaj hazır olmalı.');
     }
@@ -263,7 +274,8 @@ export default function GalleryEditor(){
             transform:[{scale}]}}>
             <GalleryCanvas key={asset.id} ref={canvasRef}
               source={photo} slot={asset} draft={draft} hideText={typing}
-              width={exportWidth} aspect={aspect} photoAspect={photoAspect} onImageLoaded={setImageLoaded}/>
+              width={exportWidth} aspect={aspect} photoAspect={photoAspect} onImageLoaded={setImageLoaded}
+              onBandLoaded={loaded=>setBandLoaded(loaded?draft.band:null)}/>
           </View>
           {dragging?<View pointerEvents="none" style={[styles.guide,{top:previewHeight*textY,
             backgroundColor:drag.current.snapped?INK.gold:'rgba(255,255,255,.45)'}]}/>:null}
@@ -279,7 +291,7 @@ export default function GalleryEditor(){
             Bu görsel yakında eklenecek. Görsel hazır olduğunda paylaşabilir veya telefonuna kaydedebilirsin.
           </Text>
         </View>:null}
-        <View style={styles.rail}>
+        <View style={[styles.rail,{gap:railGap}]}>
           {TOOLS.map(item=>{
             const active=item.id===tool;
             return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.label}
@@ -289,7 +301,8 @@ export default function GalleryEditor(){
                 if(item.id==='text'){setTool(null);setTyping(true);return;}
                 setTool(active?null:item.id);
               }}
-              style={({pressed})=>[styles.railButton,{borderColor:active?INK.gold:'rgba(255,255,255,.16)',
+              style={({pressed})=>[styles.railButton,{width:railSize,height:railSize,borderRadius:railSize/2,
+                borderColor:active?INK.gold:'rgba(255,255,255,.16)',
                 backgroundColor:active?'rgba(233,199,126,.24)':'rgba(3,13,22,.58)',opacity:pressed?.8:1}]}>
               <MaterialCommunityIcons name={item.icon} size={21} color={active?INK.gold:INK.text}/>
             </Pressable>;
@@ -338,6 +351,11 @@ export default function GalleryEditor(){
             label={'Fotoğraf karartma: '+x.name} onPress={()=>update('shade',x.id)}>
             <MaterialCommunityIcons name={x.id==='light'?'brightness-7':x.id==='medium'?'brightness-6':'brightness-4'}
               size={19} color={INK.text}/>
+            <Text style={styles.chipText}>{x.name}</Text>
+          </Chip>):null}
+          {tool==='band'?BANDS.map(x=><Chip key={x.id} selected={draft.band===x.id}
+            label={'Alt bant: '+x.name} onPress={()=>update('band',x.id)}>
+            <Image source={GALLERY_BAND_ART[x.id]} resizeMode="contain" style={styles.bandChip}/>
             <Text style={styles.chipText}>{x.name}</Text>
           </Chip>):null}
           {tool==='presets'?presets.map(p=><Pressable key={p.id} accessibilityRole="button"
@@ -451,6 +469,7 @@ const styles=StyleSheet.create({
   chip:{minWidth:70,height:58,borderRadius:14,borderWidth:1,alignItems:'center',justifyContent:'center',
     gap:2,paddingHorizontal:12},
   chipText:{color:INK.muted,fontSize:10.5,fontWeight:'700'},
+  bandChip:{width:64,height:12,marginBottom:3},
   swatchWrap:{alignItems:'center',gap:4,width:58},
   swatchRing:{width:40,height:40,borderRadius:20,borderWidth:2,alignItems:'center',justifyContent:'center'},
   swatch:{width:30,height:30,borderRadius:15,borderWidth:1,borderColor:'rgba(0,0,0,.25)'},
