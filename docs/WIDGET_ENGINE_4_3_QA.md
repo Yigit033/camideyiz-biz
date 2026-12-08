@@ -82,8 +82,23 @@ Cihazda bakılacaklar: 1×1, 1×2, 2×2 ve 4×2 widget'ları launcher'da en kü�
 - Amblemler `scripts/build-widget-marks.mjs` ile onaylı ikondan türetilmiş `splash-mark.png`'den piksel işlemleriyle üretilir; yeniden çizim yoktur. CI ve Windows APK betiği `--check` ile birebir eşleşmeyi doğrular. Açık layout'lar eşleme tablosu sayesinde açık amblemi otomatik kullanır.
 - `BRAND_VERSION=5`, JS tarafındaki `WIDGET_BRAND_ASSET_VERSION` ile birlikte artırıldı; kurulu widget'lar yeni APK'da temiz yeniden çizilir.
 
+## Eksi geri sayım düzeltmesi (08.12.2026)
+
+Sahibinden gelen geri bildirim: 1×1 widget Akşam 17:55'ten sonra "Kalan −13:44" gösterdi.
+
+- **Kök neden:** Geri sayımı launcher'daki Chronometer yürütür. Vakit geçişinde widget yeniden çizilmezse sayaç sıfırı geçip eksiye iner; RemoteViews'te sayacı sıfırda durdurmanın yolu yoktur. Kesin alarm izni yoksa geçiş alarmı `setAndAllowWhileIdle` ile kuruluyordu. Bu çağrı sistemin sezgisel penceresine düşer ve alarm **bir saate kadar** gecikebilir.
+- **Düzeltme 1, sınırlı pencere:** İzin yoksa geçiş artık `setWindow(RTC_WAKEUP, vakit, 60 sn)` ile kurulur. Android 12+ bu pencereyi en fazla 10 dakikaya genişletir; saatlik gecikme ortadan kalkar. Doze'da `setWindow` ekran açılınca teslim edilir. Ayrı bir istek koduyla (41047) kurulan `setAndAllowWhileIdle` ikizi, cihaz tamamen uykudayken de geçişin gelmesini sağlar. İlk gelen alarm widget'ı yeniden çizer ve sonraki geçişi kurarken iki alarmı da iptal eder.
+- **Düzeltme 2, ana sayfa kartı:** Ana sayfaya bir widget eklenmiş ve "Alarmlar ve hatırlatıcılar" izni kapalıysa, ana sayfada Günün Seçkisi'nin üstünde "Widget vakti tam dakikasında değiştirsin" kartı ve **İzin ver** düğmesi görünür. İzin verilince kart kaybolur ve widget'lar `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` ile kesin alarma geçer. "×" kartı 7 gün gizler. Kart, uygulamaya her dönüşte yeniden kontrol edilir.
+- **Kapı:** `verify-widget-engine43.mjs` iki alarmı, pencere süresini, eski sezgisel çağrının geri gelmemesini ve kartın koşullarını doğrular.
+
+Cihazda bakılacaklar:
+
+1. İzin kapalıyken 1×1 widget ekle. Uygulamayı açınca kart görünmeli.
+2. **İzin ver**'e dokun, izni aç, geri dön. Kart kaybolmalı.
+3. Bir vakit geçişinde widget tam dakikasında bir sonraki vakte geçmeli; "Kalan" hiçbir zaman eksiye inmemeli.
+
 ## Bilinen sınırlar
 
-- Kesin alarm Android 12+ cihazda kullanıcının verdiği "Alarmlar ve hatırlatıcılar" iznine bağlıdır. Bazı üreticilerin (MIUI, ColorOS) agresif pil yönetimi alarmları yine geciktirebilir.
+- Kesin alarm Android 12+ cihazda kullanıcının verdiği "Alarmlar ve hatırlatıcılar" iznine bağlıdır. İzin yoksa geçiş en fazla sistemin 10 dakikalık penceresi kadar gecikebilir. Bazı üreticilerin (MIUI, ColorOS) agresif pil yönetimi alarmları yine geciktirebilir.
 - Gece/gündüz anlık değişimi launcher'ın RemoteViews'i yeniden şişirmesine dayanır (AOSP/Pixel/One UI). Gerçek cihazda doğrulanmalıdır.
 - Android 11 ve altında sistem teması değişimi bir sonraki vakit geçişinde veya uygulama açılışında uygulanır.

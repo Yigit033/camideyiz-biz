@@ -15,6 +15,8 @@ const ring=read(p+'PrayerRingBitmapRenderer.java');
 const receiver=read(p+'WidgetBoundaryReceiver.java');
 const coordinator=read(p+'WidgetBoundaryAsyncRefresh.java');
 const plugin=read('apps/mobile/plugins/withWidgetBoundaryBridge.js');
+const precision=read('apps/mobile/src/features/widgets/WidgetPrecisionCard.tsx');
+const home=read('apps/mobile/src/app/(tabs)/index.tsx');
 const families=['widget_next_prayer','widget_prayer_day','widget_compact_prayer',
   'widget_prayer_focus','widget_prayer_strip','widget_ring_mini',
   'widget_ring_premium','widget_slim_prayer','widget_ring_square',
@@ -28,7 +30,15 @@ assert.match(sched,/if\(Build\.VERSION\.SDK_INT>=Build\.VERSION_CODES\.S\)\{\s*r
   'canScheduleExactAlarms must be SDK-guarded (lint NewApi + Android 6–11)');
 assert.match(sched,/setExactAndAllowWhileIdle\(AlarmManager\.RTC_WAKEUP,next,intent\)/);
 assert.match(sched,/catch\(SecurityException revoked\)/);
-assert.match(sched,/if\(!scheduledExact\)\{\s*manager\.setAndAllowWhileIdle\(AlarmManager\.RTC_WAKEUP,next,intent\)/);
+// Owner (08.12.2026: a 1×1 showed "Kalan −13:44" after Akşam): without
+// exact access the boundary alarm opens a bounded window AT the boundary
+// (not the heuristic one, up to an hour late), with an idle-safe twin; both
+// are cancelled on every re-arm.
+assert.match(sched,/if\(!scheduledExact\)\{\s*manager\.setWindow\(AlarmManager\.RTC_WAKEUP,next,INEXACT_WINDOW_MS,intent\);\s*manager\.setAndAllowWhileIdle\(AlarmManager\.RTC_WAKEUP,next,idle\);/);
+assert.match(sched,/static final long INEXACT_WINDOW_MS=60_000L;/);
+assert.match(sched,/manager\.cancel\(intent\);\s*manager\.cancel\(idle\);/,'both boundary alarms re-armed together');
+assert.match(sched,/PendingIntent\.getBroadcast\(context,41047,intent,/,'the idle twin has its own request code');
+assert.doesNotMatch(sched,/setAndAllowWhileIdle\(AlarmManager\.RTC_WAKEUP,next,intent\)/,'no heuristic-window boundary alarm');
 assert.doesNotMatch(sched,/next\+1200/,'alarm must fire at the published minute');
 assert.match(sched,/BOUNDARY_LEAD_MS=1500/);
 assert.match(sched,/if\(at<=now\+BOUNDARY_LEAD_MS\)selection=/);
@@ -109,4 +119,22 @@ assert.match(pipe,/DISPATCH\.execute\(new Job\(/);
 assert.doesNotMatch(pipe,/AbortPolicy/);
 assert.match(pipe,/nativeRenderQueueEvicted/);
 assert.match(coordinator,/"engineRevision","4\.3"/);
+// 6. Owner (08.12.2026, a 1×1 at "Kalan −13:44"): a pinned widget without
+//    exact-alarm access is offered it on the home screen, one tap away.
+assert.match(home,/import \{WidgetPrecisionCard\} from '@\/features\/widgets\/WidgetPrecisionCard';/);
+assert.match(home,/<WidgetPrecisionCard\/>\s*\{\/\* Owner \(04\.12\.2026\): Günün Seçkisi[\s\S]*?\*\/\}\s*<DailyWisdomSection/,
+  'the card sits above Günün Seçkisi');
+assert.match(precision,/if\(Platform\.OS!=='android'\)\{setNeeded\(false\);return;\}/);
+assert.match(precision,/setNeeded\(exact===false&&widgets>0&&!resting\)/,
+  'shown only when access is denied and a widget is pinned');
+assert.match(precision,/key\.startsWith\('installed'\)&&typeof value==='number'/);
+assert.match(precision,/AppState\.addEventListener\('change',state=>\{if\(state==='active'\)void check\(\);\}\)/,
+  're-checked on return from the settings screen');
+assert.match(precision,/await requestExactAlarmAccess\(\)\.catch\(\(\)=>null\);\s*await check\(\);/);
+assert.match(precision,/>İzin ver</);
+assert.match(precision,/LATER_MS=7\*24\*60\*60\*1000/);
+assert.match(precision,/dark\?'rgba\(16,48,71,\.94\)'/,'the dark card is midnight blue');
+assert.doesNotMatch(precision,/emerald/,'never green on the dark theme');
+assert.match(sched,/EXACT_PERMISSION|SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED/);
+
 console.log('Widget Engine 4.3: exact on-time switch with safe fallback, launcher day/night theme, real light rings, picker previews and latest-wins render queue verified');

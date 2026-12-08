@@ -1864,6 +1864,26 @@ public final class WidgetBoundaryScheduler {
     return PendingIntent.getBroadcast(context,41017,intent,
         PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   }
+  /** The idle-safe twin of the boundary alarm, armed only without exact
+   * access (scheduleNext): whichever of the two comes first repaints. */
+  private static PendingIntent idleAlarmIntent(Context context){
+    Intent intent=new Intent(context,WidgetBoundaryReceiver.class).setAction(ACTION);
+    return PendingIntent.getBroadcast(context,41047,intent,
+        PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+  }
+  /**
+   * Without "Alarms & reminders" (owner, 08.12.2026: a 1×1 showed "Kalan
+   * −13:44" after Akşam): a plain inexact alarm may come as late as three
+   * quarters of its lead, up to an hour, and all that time the launcher's
+   * countdown runs on past zero. A window opening AT the boundary bounds
+   * that to the system's least window (Android 12+: 10 minutes) whenever
+   * the phone is awake, which is whenever a widget can be seen; Doze holds
+   * it back only while the screen is off and lets it go the moment the
+   * screen comes on. The idle-safe twin still repaints under Doze. The app
+   * asks for exact access as soon as a widget is pinned (WidgetPrecisionCard),
+   * and with it the switch lands on the published second.
+   */
+  static final long INEXACT_WINDOW_MS=60_000L;
 
   /** Exact delivery is possible on Android 6–11, and on 12+ only while the
    * user-granted "Alarms & reminders" access (already requested for ezan)
@@ -1879,8 +1899,9 @@ public final class WidgetBoundaryScheduler {
    * One boundary alarm for all nine widget families (about seven per day).
    * Exact when permitted, so the widget switches to the next prayer at the
    * published minute instead of minutes later under Doze/inexact batching.
-   * The inexact path remains a safe fallback; the launcher's 30 min
-   * updatePeriodMillis still bounds the worst-case delay.
+   * Without exact access, a bounded window and an idle-safe twin (see
+   * INEXACT_WINDOW_MS); the launcher's 30 min updatePeriodMillis still
+   * bounds the worst case.
    */
   private static void scheduleNext(Context context,long next,long now,boolean force){
     SharedPreferences local=prefs(context);
@@ -1895,7 +1916,9 @@ public final class WidgetBoundaryScheduler {
           local.getLong("nextAlarmAt",-1)==next&&
           local.getBoolean("nextAlarmExact",false)==exact)return;
       PendingIntent intent=alarmIntent(context);
+      PendingIntent idle=idleAlarmIntent(context);
       manager.cancel(intent);
+      manager.cancel(idle);
       alarmRearmRequiredThisProcess=false;
       if(next<=now){
         local.edit().putLong("nextAlarmAt",0).putBoolean("nextAlarmExact",false).apply();
@@ -1912,7 +1935,8 @@ public final class WidgetBoundaryScheduler {
         }
       }
       if(!scheduledExact){
-        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,intent);
+        manager.setWindow(AlarmManager.RTC_WAKEUP,next,INEXACT_WINDOW_MS,intent);
+        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,idle);
       }
       local.edit().putLong("nextAlarmAt",next)
           .putBoolean("nextAlarmExact",scheduledExact).apply();

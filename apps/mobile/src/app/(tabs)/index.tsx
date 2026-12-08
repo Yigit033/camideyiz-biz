@@ -18,6 +18,7 @@ import {HomeBrandHeader} from '@/features/prayer/HomeBrandHeader';
 import {useKerahatSettings} from '@/features/prayer/KerahatSettingsProvider';
 import {KerahatPanel} from '@/features/prayer/KerahatPanel';
 import {DailyWisdomSection} from '@/features/wisdom/DailyWisdomSection';
+import {WidgetPrecisionCard} from '@/features/widgets/WidgetPrecisionCard';
 import {AdhanExperience} from '@/features/adhan/AdhanExperience';
 import {HomeCalendarSection} from '@/features/calendar/HomeCalendarSection';
 import {usePrayerSource} from '@/features/prayer/usePrayerSource';
@@ -378,6 +379,10 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
         </View>)}
         <View style={[styles.tickTrack,{backgroundColor:colors.gold,opacity:.32}]}/>
       </View>
+
+      {/* Owner (08.12.2026, a widget's "Kalan −13:44"): only while a widget
+          is pinned without exact-alarm access; one tap grants it. */}
+      <WidgetPrecisionCard/>
 
       {/* Owner (04.12.2026): Günün Seçkisi (verse and hadith, then zikir and
           the salah prayers) first, the kerahet times under it, then the rest. */}
