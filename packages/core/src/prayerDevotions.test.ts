@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {
-  NAMAZ_DUALARI,TESBIHAT,TESBIHAT_START,ZIKIRLER,ZIKIR_TARGETS,isTesbihatProgress,namazDuasiOfDay,
+  NAMAZ_DUALARI,TESBIHAT,TESBIHAT_START,ZIKIRLER,ZIKIR_TARGETS,isTesbihatProgress,
   tesbihatFraction,tesbihatSkip,tesbihatTap,tesbihatUndo,type TesbihatProgress,
 } from './prayerDevotions.ts';
 
@@ -28,18 +28,6 @@ test('the salah prayers are Diyanet’s, in the order they are read',()=>{
   assert.match(byId.subhaneke.note??'',/sadece cenaze namazlarında/);
   assert.ok(!byId.subhaneke.arabic.includes('جل ثناؤك'),'"ve celle senâük" stays out of the salah text');
   assert.match(byId['kunut-1'].when,/^Vitir namazının son rekâtında/);
-});
-
-test('one salah prayer a day, in turn',()=>{
-  const first=namazDuasiOfDay('2026-12-04');
-  const seen=new Set<string>();
-  for(let i=0;i<NAMAZ_DUALARI.length;i++){
-    const date=new Date(Date.parse('2026-12-04T00:00:00Z')+i*86400000).toISOString().slice(0,10);
-    seen.add(namazDuasiOfDay(date).id);
-  }
-  assert.equal(seen.size,NAMAZ_DUALARI.length,'all eight in eight days');
-  assert.equal(namazDuasiOfDay('2026-12-12').id,first.id,'then again');
-  assert.throws(()=>namazDuasiOfDay('soon'));
 });
 
 test('the tesbihat follows Din İşleri Yüksek Kurulu: 3, selam, 33 × 3, tevhid',()=>{

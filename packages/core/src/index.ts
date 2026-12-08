@@ -26,3 +26,5 @@ export * from './dialStyle';
 export * from './quranSuras';
 export * from './quranReader';
 export * from './postPrayerZikirs';
+export * from './quranDuas';
+export * from './ezanDualari';

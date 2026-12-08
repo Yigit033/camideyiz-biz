@@ -612,10 +612,11 @@ assert.match(reminders,/<Text \{\.\.\.SECTION_TITLE_FIT\}[^>]*>\s*Namaz Vakti Ha
   assert.match(favourites,/if\(!isWisdomItem\(item\)\|\|seen\.has\(item\.id\)\)return false;/);
 }
 
-// Owner (04.12.2026): Günün Seçkisi (with its zikir and prayers row) comes
-// first under the prayer cards, the kerahet panel right under it.
-assert.match(home,/<DailyWisdomSection dateISO=\{zoned\.dateISO\} dark=\{dark\}\/>\n\s*<KerahatPanel view=\{kerahat\}/);
-assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExperience/>'),'then the rest in order');
+// Owner (04.12.2026): Günün Seçkisi (with its Zikir and Ezanı Dinle row)
+// comes first under the prayer cards; (Notlar-2 §7) the Dualar menu right
+// under it, the kerahet panel under that. The old Ezan ve Dua section is gone.
+assert.match(home,/<DailyWisdomSection dateISO=\{zoned\.dateISO\} dark=\{dark\}\/>\n\s*<DualarPanel\/>\n\s*<KerahatPanel view=\{kerahat\}/);
+assert.doesNotMatch(home,/<AdhanExperience/,'the ezan player lives in the Seçki row');
 // Tasarım Atölyesi 2 (owner, 04.12.2026: "WhatsApp'ta paylaşırken olduğu
 // gibi"): the picture never scrolls away; tools beside it, choices under
 // it; text typed in place in its final look and dragged on the picture.
@@ -658,26 +659,40 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
   assert.doesNotMatch(editor,/photoFit/,'no mat to switch to');
 }
 
-// Zikir and Namaz Duaları (owner, 04.12.2026): a second Seçki row, Zikir
-// under the verse on its deep paper, Namaz Duaları under the hadith on its
-// ivory; every text quoted from Diyanet (core prayerDevotions, tested).
+// Zikir and Ezanı Dinle (owner, 04.12.2026; Notlar-2 §7, 08.12.2026): a
+// second Seçki row, Zikir under the verse on its deep paper, the ezan player
+// under the hadith on its ivory; the Dualar menu (Ezan Duaları, Namaz
+// Duaları, Kur'an'daki Dualar) under the row, with open palms for its icon.
 {
   const section=read('apps/mobile/src/features/wisdom/DailyWisdomSection.tsx');
   const cards=read('apps/mobile/src/features/devotion/DevotionCards.tsx');
+  const adhan=read('apps/mobile/src/features/adhan/AdhanExperience.tsx');
+  const panel=read('apps/mobile/src/features/devotion/DualarPanel.tsx');
+  const hands=read('apps/mobile/src/components/OpenHandsIcon.tsx');
   const store=read('apps/mobile/src/features/devotion/devotionStore.ts');
   const zikir=read('apps/mobile/src/app/zikir.tsx');
-  const dualar=read('apps/mobile/src/app/namaz-dualari.tsx');
+  const dualar=read('apps/mobile/src/app/dualar.tsx');
   const layout=read('apps/mobile/src/app/_layout.tsx');
   const more=read('apps/mobile/src/app/(tabs)/more.tsx');
   const content=read('packages/core/src/prayerDevotions.ts');
-  assert.ok(section.indexOf("{card(wisdom?.hadith,'hadith')}")<section.indexOf('<DevotionRow dateISO={dateISO} isDark={dark} compact={compact}/>'),
+  assert.ok(section.indexOf("{card(wisdom?.hadith,'hadith')}")<section.indexOf('<DevotionRow isDark={dark} compact={compact}/>'),
     'the devotion row sits under the verse and hadith');
-  assert.match(cards,/<ZikirCard isDark=\{isDark\}\/>\n\s*<DuaCard isDark=\{isDark\} dateISO=\{dateISO\}\/>/,'Zikir left, Namaz Duaları right');
+  assert.match(cards,/<ZikirCard isDark=\{isDark\}\/>\n\s*<AdhanExperience isDark=\{isDark\}\/>/,'Zikir left, Ezanı Dinle right');
   assert.match(cards,/return <CardFrame kind="verse" isDark=\{isDark\}>/,'Zikir on the verse paper');
-  assert.match(cards,/return <CardFrame kind="hadith" isDark=\{isDark\}>/,'Namaz Duaları on the hadith paper');
+  assert.match(adhan,/return <CardFrame kind="hadith" isDark=\{isDark\}>/,'Ezanı Dinle on the hadith paper');
+  assert.match(adhan,/>Ezanı Dinle<\/Text>/);
   assert.match(cards,/onPress=\{\(\)=>router\.push\('\/zikir'\)\}/);
-  assert.match(cards,/router\.push\(\{pathname:'\/namaz-dualari',params:\{dua:dua\.id\}\}\)/);
-  for(const name of ['zikir','namaz-dualari'])
+  assert.doesNotMatch(cards+adhan+panel+dualar,/hands-pray/,'never the joined praying hands');
+  assert.match(panel,/<OpenHandsIcon size=\{23\}/);
+  assert.match(hands,/transform="matrix\(-1 0 0 1 24 0\)"/,'two open palms, mirrored');
+  for(const tab of ["{tab:'ezan',label:'Ezan Duaları'","{tab:'namaz',label:'Namaz Duaları'","{tab:'kuran',label:'Kur’an’daki Dualar'"])
+    assert.ok(panel.includes(tab),'Dualar panel: '+tab);
+  assert.match(panel,/router\.push\(\{pathname:'\/dualar',params:\{tab\}\}\)/);
+  for(const part of ["{key:'ezan',title:'Ezan Duaları'","{key:'namaz',title:'Namaz Duaları'","{key:'kuran',title:'Kur’an’daki Dualar'",
+    'quranDuaVerses(dua,text.ar.slice(dua.ayahFrom-1,dua.ayahTo))','mealGroups(text.tr.slice(dua.ayahFrom-1,dua.ayahTo))',
+    "router.push({pathname:'/kuran',params:{sure:String(shown.dua!.sura)"])
+    assert.ok(dualar.includes(part),'Dualar screen: '+part);
+  for(const name of ['zikir','dualar'])
     assert.match(layout,new RegExp('<Stack\\.Screen name="'+name+'" options=\\{\\{presentation:\'card\'\\}\\}/>'));
   // Kept on the phone; a new day starts fresh; every tap is felt.
   assert.match(store,/const KEY='@camideyiz\/devotion\/v1';/);
@@ -692,8 +707,8 @@ assert.ok(home.indexOf('<KerahatPanel view={kerahat}')<home.indexOf('<AdhanExper
     'POST_PRAYER_ZIKIRS.filter(item=>item.section===section.key)','{item.arabic}','{item.reading}',
     "item.meaning.split('\\n\\n')",'{item.count}','{item.when}',"router.push({pathname:'/kuran',params:{sure:String(item.sura)}})"])
     assert.ok(zikir.includes(part),'zikirler: '+part);
-  for(const part of ['{dua.when}','{dua.arabic}','OKUNUŞU','{dua.reading}','ANLAMI','dua.meaning.split'])
-    assert.ok(dualar.includes(part),'namaz duaları screen: '+part);
+  for(const part of ['{shown.when??shown.note}','{shown.arabic}','OKUNUŞU','{shown.reading}','{shown.meaningLabel}','shown.meaning.split','{shown.hadith}'])
+    assert.ok(dualar.includes(part),'Dualar screen: '+part);
   // Sources: Diyanet's own publications; Tanzil credited, as its terms ask.
   for(const source of ['Diyanet İşleri Başkanlığı Yayınları 22 / Cep Kitapları 96',
     'Din İşleri Yüksek Kurulu, "Namazlardan sonra tesbîhât nasıl','Tanzil Quran Text (Simple Plain'])

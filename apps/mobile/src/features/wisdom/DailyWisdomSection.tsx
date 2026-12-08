@@ -150,7 +150,7 @@ export const DailyWisdomSection=memo(function DailyWisdomSection({dateISO,dark}:
     </View>
     {/* Owner (04.12.2026): under the verse the tesbihat, under the hadith
         the prayers read in the salah, each in its column's paper. */}
-    <DevotionRow dateISO={dateISO} isDark={dark} compact={compact}/>
+    <DevotionRow isDark={dark} compact={compact}/>
     <Modal visible={!!detail||savedOpen} transparent animationType="slide"
       onRequestClose={close}>
       <View style={[styles.backdrop,{backgroundColor:colors.isDark?'rgba(2,11,24,.72)':'rgba(0,15,13,.66)'}]}>

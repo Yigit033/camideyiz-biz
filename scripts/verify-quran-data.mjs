@@ -14,7 +14,8 @@ const read=p=>readFileSync(resolve(root,p),'utf8').replace(/\r\n/g,'\n');
 const dir='apps/mobile/src/features/quran/data/';
 const {QURAN_SURAS}=await import('../packages/core/src/quranSuras.ts');
 const {TESBIHAT}=await import('../packages/core/src/prayerDevotions.ts');
-const {splitBesmele,mealGroups}=await import('../packages/core/src/quranReader.ts');
+const {splitBesmele,mealGroups,arabicLetters}=await import('../packages/core/src/quranReader.ts');
+const {QURAN_DUAS,quranDuaVerses}=await import('../packages/core/src/quranDuas.ts');
 const {POST_PRAYER_ZIKIRS}=await import('../packages/core/src/postPrayerZikirs.ts');
 
 assert.equal(QURAN_SURAS.length,114);
@@ -22,7 +23,7 @@ assert.equal(QURAN_SURAS.reduce((sum,sura)=>sum+sura.ayahs,0),6236);
 const files=readdirSync(resolve(root,dir)).filter(name=>/^s\d{3}\.ts$/.test(name)).sort();
 assert.equal(files.length,114);
 const arabic=[],meal=[];
-let besmeles=0,grouped=0,suras=0;
+let besmeles=0,grouped=0,suras=0,duas=0;
 for(const sura of QURAN_SURAS){
   const name='s'+String(sura.n).padStart(3,'0')+'.ts';
   const source=read(dir+name);
@@ -48,8 +49,20 @@ for(const sura of QURAN_SURAS){
     assert.equal(zikir.meaning,mealGroups(tr).map(group=>group.text).join(' '),zikir.id+': the Diyanet meal');
     suras++;
   }
+  // Kur'an'daki Dualar (Notlar-2 §7): each cut on a word boundary of the
+  // verbatim verses, starting on the dua's own first word.
+  for(const dua of QURAN_DUAS.filter(item=>item.sura===sura.n)){
+    assert.ok(dua.ayahFrom>=1&&dua.ayahTo>=dua.ayahFrom&&dua.ayahTo<=sura.ayahs,dua.id+': verses');
+    const verses=ar.slice(dua.ayahFrom-1,dua.ayahTo);
+    const cut=quranDuaVerses(dua,verses);
+    assert.equal(arabicLetters(cut[0].split(' ')[0]),dua.starts,dua.id+': starts on its first word');
+    cut.forEach((part,i)=>{assert.ok(part.length>0&&verses[i].includes(part),dua.id+': a piece of the verse');});
+    duas++;
+  }
   if(sura.n===2)assert.equal(ar[254],TESBIHAT.find(step=>step.id==='ayetel-kursi').arabic,'Âyetü\'l-Kürsî as in the tesbihat');
 }
+assert.equal(duas,QURAN_DUAS.length,'every dua found in its sura');
+assert.equal(new Set(QURAN_DUAS.map(dua=>dua.id)).size,40,'forty duas');
 assert.equal(suras,3,'İhlâs, Felak and Nâs in the Zikirler');
 assert.equal(besmeles,112,'a besmele above all suras but el-Fâtiha and et-Tevbe');
 assert.ok(grouped>500,'the shared renderings of the meal are grouped');

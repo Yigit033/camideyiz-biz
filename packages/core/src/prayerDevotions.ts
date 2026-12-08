@@ -101,14 +101,6 @@ export const NAMAZ_DUALARI:readonly NamazDuasi[]=[
   },
 ];
 
-/** One dua a day on the home card, in the order of the salah. */
-export function namazDuasiOfDay(dateISO:string):NamazDuasi{
-  const days=Math.floor(Date.parse(dateISO+'T00:00:00Z')/86400000);
-  if(!Number.isFinite(days))throw new RangeError('Invalid date');
-  const count=NAMAZ_DUALARI.length;
-  return NAMAZ_DUALARI[((days%count)+count)%count];
-}
-
 // --------------------------------------------------------------- tesbihat
 
 export type TesbihatStep=DevotionText&{

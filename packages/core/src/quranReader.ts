@@ -39,13 +39,14 @@ export function quranRoute(place:QuranPlace):string{
  * text's own letters. The besmele is told by its letters alone (harakat,
  * şedde, sukûn, superscript elif and Qur'anic marks set aside).
  */
-const bare=(text:string)=>Array.from(text).filter(letter=>{
+/** Arabic letters alone, every mark set aside. */
+export const arabicLetters=(text:string)=>Array.from(text).filter(letter=>{
   const code=letter.charCodeAt(0);
   return !(code>=0x064B&&code<=0x065F||code===0x0670||code>=0x06D6&&code<=0x06ED);
 }).join('');
 export function splitBesmele(sura:number,firstVerse:string):{besmele:string|null;verse:string}{
   const words=firstVerse.split(' ');
-  if(sura===1||sura===9||words.length<5||bare(words.slice(0,4).join(' '))!=='بسم الله الرحمن الرحيم')
+  if(sura===1||sura===9||words.length<5||arabicLetters(words.slice(0,4).join(' '))!=='بسم الله الرحمن الرحيم')
     return {besmele:null,verse:firstVerse};
   return {besmele:words.slice(0,4).join(' '),verse:words.slice(4).join(' ')};
 }

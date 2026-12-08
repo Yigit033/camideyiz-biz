@@ -19,7 +19,7 @@ import {useKerahatSettings} from '@/features/prayer/KerahatSettingsProvider';
 import {KerahatPanel} from '@/features/prayer/KerahatPanel';
 import {DailyWisdomSection} from '@/features/wisdom/DailyWisdomSection';
 import {WidgetPrecisionCard} from '@/features/widgets/WidgetPrecisionCard';
-import {AdhanExperience} from '@/features/adhan/AdhanExperience';
+import {DualarPanel} from '@/features/devotion/DualarPanel';
 import {HomeCalendarSection} from '@/features/calendar/HomeCalendarSection';
 import {usePrayerSource} from '@/features/prayer/usePrayerSource';
 import {useSharedPrayerSource} from '@/features/prayer/PrayerSourceProvider';
@@ -385,11 +385,12 @@ function ConfiguredHome({official,now}: {official:ReturnType<typeof usePrayerSou
       <WidgetPrecisionCard/>
 
       {/* Owner (04.12.2026): Günün Seçkisi (verse and hadith, then zikir and
-          the salah prayers) first, the kerahet times under it, then the rest. */}
+          Ezanı Dinle) first; (Notlar-2 §7) the Dualar menu right under it,
+          above the kerahet times; then the rest. */}
       <DailyWisdomSection dateISO={zoned.dateISO} dark={dark}/>
+      <DualarPanel/>
       <KerahatPanel view={kerahat}
         locationName={SCHEDULE.locationName} secondsOfDay={previewSeconds}/>
-      <AdhanExperience/>
       <Pressable accessibilityRole="button"
         accessibilityLabel="Güncel zaman durumu ve kerahet açıklamasını oku"
         onPress={()=>Alert.alert(
@@ -524,7 +525,7 @@ function CalendarLoadingHome({official,now}:{
         </View>
       </View>
       <DailyWisdomSection dateISO={zonedClock(now,'Europe/Istanbul').dateISO} dark={dark}/>
-      <AdhanExperience/>
+      <DualarPanel/>
       <View style={[styles.kerahetNote,{
         backgroundColor:colors.surface,borderColor:colors.border,
         borderWidth:1,borderRadius:16,paddingVertical:14,paddingHorizontal:13,

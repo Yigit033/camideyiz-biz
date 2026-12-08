@@ -125,6 +125,48 @@ Kaynak sayfa Arapçayı verir; anlamı yalnızca Seyyidü'l-İstiğfâr'da vard�
   - "الْمَصِيرَ" yerine "الْمَصِيرُ";
   - son duada iki kez yazılan sığınma cümlesi bir kez yazıldı (hadisteki gibi).
 
+## 7. Ana sayfa: Ezanı Dinle ve Dualar
+
+### Ezanı Dinle
+
+Günün Seçkisi'nin ikinci sırasında, Zikir'in yanında artık **Ezanı Dinle** var; Namaz Duaları kartının yerini aldı. Hadis kâğıdı üzerinde duran kompakt bir oynatıcıdır:
+
+- oynat/duraklat;
+- kayıtta ilerleme çubuğu;
+- 10 saniye geri ve ileri;
+- süre.
+
+Önceden sayfanın altında duran "Ezan ve Dua" bölümü kaldırıldı. Böylece ezan tek yerde kalır. Ezan duaları da Dualar menüsünde toplandı.
+
+### Dualar menüsü
+
+Ezanı Dinle'nin hemen altında, Kerahet Vakitleri'nin üstünde, kerahet panelindeki gibi üçlü bir menü var:
+
+- **Ezan Duaları (3):** resulullah.org'daki "Ezan Duyulduğunda Okunacak Dualar" sayfasının 3., 4. ve 5. hadisleri:
+  - vesîle duası (Câbir, Buhârî, Ezân 8);
+  - şehadet duası (Sa‘d b. Ebî Vakkâs, Müslim, Salât 13);
+  - akşam ezanı duası (Ümmü Seleme, Ebû Dâvûd 530).
+
+  Her biri hadisi ve kaynağıyla birlikte verilir. Sayfadaki yazım hataları düzeltildi.
+- **Namaz Duaları (8):** Namazda okunan, Diyanet'in yayımladığı dualar (eskiden ayrı bir ekrandı).
+- **Kur’an’daki Dualar (40):** Kur'an-ı Kerim'deki dualar:
+  - **Arapça:** Uygulamadaki Kur'an'dan alınır. Dua ayetin bir bölümüyse ("Onlardan bazıları da: Rabbimiz! ..." gibi) metin kelime sınırında kesilir, böylece hiçbir harf değişmez.
+  - **Meal:** Ayetlerin Diyanet meali.
+  - **Kur’an-ı Kerim’de aç:** Ayet okuyucuda açılır ve işaretlenir.
+
+Dualar ikonu, Hristiyanlıktaki birleşik "amin" elleri değil, duada açılan iki avuçtur. Avuçlar yukarı, başparmaklar dışa dönüktür. İkon uygulamaya özel çizildi. Uygulamadaki tüm "hands-pray" ikonları kaldırıldı.
+
+Ekran: `/dualar?tab=ezan|namaz|kuran`. Üstte üç sekme, altta duaların şeridi yer alır. Her duada şunlar bulunur:
+
+- Arapça (lacivert/yeşil kâğıtta);
+- okunuş;
+- anlam ya da meal;
+- hadis ve kaynak ya da açıklama;
+- paylaşma;
+- önceki ve sonraki dua.
+
+Kur'an duaları `scripts/verify-quran-data.mjs` ile denetlenir. Her dua kendi suresinde bulunur, kendi ilk kelimesiyle başlar ve ayetin bir parçasıdır.
+
 ## 9. Ayarlar sekmesi
 
 Alt menüde "Diğer" yerine **Ayarlar** yazıyor; simgesi de dişli çark oldu.
