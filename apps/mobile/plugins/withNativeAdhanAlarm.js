@@ -3,6 +3,8 @@
 const {withAndroidManifest,withDangerousMod,withMainApplication}=require('expo/config-plugins');
 const fs=require('node:fs/promises');
 const path=require('node:path');
+const crypto=require('node:crypto');
+const {hayyaClip,HAYYA_CLIP_SHA256}=require('./ezanClip');
 
 const PACKAGE='biz.camideyiz.app.adhan';
 const FILES=[
@@ -99,6 +101,19 @@ function withAdhanResources(config){
     if(stat.size<200_000||stat.size>6_000_000)
       throw Error('Bundled ezan MP3 is missing or corrupt; run npm run prepare:adhan');
     await fs.copyFile(audio,path.join(rawDir,'camideyiz_adhan.mp3'));
+    // Notlar-2 §11: the "Hayye ale's-salâh" notification sound, cut by whole
+    // frames from the same verified recording (ezanClip.js); the channel
+    // finds it by name (notificationService.ts HAYYA_SOUND).
+    const clip=hayyaClip(await fs.readFile(audio)).clip;
+    const digest=crypto.createHash('sha256').update(clip).digest('hex');
+    if(digest!==HAYYA_CLIP_SHA256)
+      throw Error('Hayye ale\'s-salâh clip differs from the verified cut; is this the approved ezan MP3?');
+    await fs.writeFile(path.join(rawDir,'hayya_salah.mp3'),clip);
+    // Looked up by name at run time, so resource shrinking must keep it.
+    await fs.writeFile(path.join(rawDir,'keep.xml'),
+      '<?xml version="1.0" encoding="utf-8"?>\n'+
+      '<resources xmlns:tools="http://schemas.android.com/tools"'+
+      ' tools:keep="@raw/camideyiz_adhan,@raw/hayya_salah"/>\n');
     return cfg;
   }]);
 }

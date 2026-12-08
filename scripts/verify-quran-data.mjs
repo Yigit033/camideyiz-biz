@@ -17,6 +17,9 @@ const {TESBIHAT}=await import('../packages/core/src/prayerDevotions.ts');
 const {splitBesmele,mealGroups,arabicLetters}=await import('../packages/core/src/quranReader.ts');
 const {QURAN_DUAS,quranDuaVerses}=await import('../packages/core/src/quranDuas.ts');
 const {POST_PRAYER_ZIKIRS}=await import('../packages/core/src/postPrayerZikirs.ts');
+const {REMINDER_VERSES,reminderVerseFor,reminderVerseMeal}=
+  await import('../packages/core/src/quranReminderVerses.ts');
+const meals={};
 
 assert.equal(QURAN_SURAS.length,114);
 assert.equal(QURAN_SURAS.reduce((sum,sura)=>sum+sura.ayahs,0),6236);
@@ -36,6 +39,7 @@ for(const sura of QURAN_SURAS){
   assert.equal(tr.length,sura.ayahs,name+': meal');
   ar.forEach((text,i)=>{assert.ok(text.trim().length>0);arabic.push(sura.n+'|'+(i+1)+'|'+text);});
   tr.forEach((text,i)=>{assert.ok(text.trim().length>0);meal.push(sura.n+'|'+(i+1)+'|'+text);});
+  meals[sura.n]=tr;
   // The besmele that opens verse 1 (all but el-Fâtiha and et-Tevbe) stands
   // above the sura; the two parts are the verse's own letters, in order.
   const split=splitBesmele(sura.n,ar[0]);
@@ -84,4 +88,31 @@ assert.match(read('apps/mobile/src/app/_layout.tsx'),/<Stack\.Screen name="kuran
 // The source is named where the app is described.
 const more=read('apps/mobile/src/app/(tabs)/more.tsx');
 assert.match(more,/Kur’an-ı Kerim'in Arapça metni Tanzil Projesi'nden \(tanzil\.net\) değiştirilmeden alınmıştır; meali Diyanet İşleri mealidir\./);
-console.log('Quran data: 114 suras, 6236 verses and their meal, verbatim from Tanzil (digests match), notices in every file; the reader opens a verse with its meal');
+// Ayet-i Kerime reminders (Notlar-2 §11): a curated pool of verses that
+// stand on their own. Each range is real, never cuts one Diyanet rendering
+// in half, fits a notification, ends a sentence, and appears once.
+{
+  assert.ok(REMINDER_VERSES.length>=100,'a pool wide enough to vary');
+  const seen=new Set();
+  for(const verse of REMINDER_VERSES){
+    const ref=verse.sura+':'+verse.ayah+'-'+verse.ayahTo;
+    assert.ok(!seen.has(ref),ref+': once');seen.add(ref);
+    const tr=meals[verse.sura];
+    assert.ok(tr&&verse.ayah>=1&&verse.ayahTo>=verse.ayah&&verse.ayahTo<=tr.length,ref+': a real range');
+    if(verse.ayah>1)assert.notEqual(tr[verse.ayah-2],tr[verse.ayah-1],ref+': starts where its meal starts');
+    if(verse.ayahTo<tr.length)assert.notEqual(tr[verse.ayahTo],tr[verse.ayahTo-1],ref+': ends where its meal ends');
+    const text=reminderVerseMeal(verse,tr);
+    assert.ok(text.length<=300,ref+': fits a notification ('+text.length+')');
+    assert.match(text,/[.!?"”’»)]$/,ref+': ends a sentence');
+  }
+  // The same reminder always carries the same verse.
+  assert.deepEqual(reminderVerseFor('ayet:2026-12-09:ogle:before:10'),
+    reminderVerseFor('ayet:2026-12-09:ogle:before:10'));
+  const spread=new Set(Array.from({length:60},(_,i)=>{
+    const prayer=['imsak','gunes','ogle','ikindi','aksam','yatsi'][i%6];
+    const v=reminderVerseFor('ayet:2026-12-'+String(Math.floor(i/6)+1).padStart(2,'0')+':'+prayer+':before:10');
+    return v.sura+':'+v.ayah;
+  }));
+  assert.ok(spread.size>=40,'different reminders spread over the pool ('+spread.size+'/60)');
+}
+console.log('Quran data: '+REMINDER_VERSES.length+' reminder verses whole and in range; 114 suras, 6236 verses and their meal, verbatim from Tanzil (digests match), notices in every file; the reader opens a verse with its meal');

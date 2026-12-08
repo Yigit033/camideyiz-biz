@@ -19,6 +19,7 @@ function Navigation() {
     <Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.canvas}}}>
       <Stack.Screen name="(tabs)"/>
       <Stack.Screen name="companion" options={{presentation:'card'}}/>
+      <Stack.Screen name="widgets" options={{presentation:'card'}}/>
       <Stack.Screen name="kerahat-guide" options={{presentation:'card'}}/>
       <Stack.Screen name="calendar30" options={{presentation:'card'}}/>
       <Stack.Screen name="religious-days" options={{presentation:'card'}}/>

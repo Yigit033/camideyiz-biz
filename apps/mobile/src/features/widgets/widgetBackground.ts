@@ -350,7 +350,7 @@ export async function runWidgetBackgroundRefresh():Promise<boolean>{
       const raw=await AsyncStorage.getItem(PRAYER_ALERT_PREFERENCES_KEY);
       if(raw){
         const settings=validateAlertSettings(JSON.parse(raw) as unknown);
-        if(settings.enabled){
+        if(settings.enabled||settings.verses.enabled){
           // This reuses only real published times and never asks for
           // notification permission while the app is backgrounded.
           const next=await reconcilePrayerNotifications(

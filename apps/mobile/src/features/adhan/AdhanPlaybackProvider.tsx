@@ -25,6 +25,11 @@ type AdhanPlayback={
   toggle:()=>Promise<void>;
   pause:()=>void;
   seek:(seconds:number)=>Promise<void>;
+  /** Plays only [from, to) of the ezan, e.g. the Hayye ale's-salâh the
+   * notification sound is cut from, then pauses. */
+  playClip:(from:number,to:number)=>Promise<void>;
+  /** True while a playClip range is playing or loading. */
+  clipping:boolean;
 };
 const Context=createContext<AdhanPlayback|null>(null);
 
@@ -47,6 +52,10 @@ export function AdhanPlaybackProvider({children}:PropsWithChildren){
   const sourceRequested=useRef(false);
   const sourceLoadAt=useRef<number|null>(null);
   const wasPlaying=useRef(false);
+  // A clip preview: where to start once loaded, and where to stop.
+  const clipFrom=useRef<number|null>(null);
+  const clipTo=useRef<number|null>(null);
+  const [clipping,setClipping]=useState(false);
 
   const loaded=Boolean(status.isLoaded);
   useEffect(()=>{
@@ -86,12 +95,13 @@ export function AdhanPlaybackProvider({children}:PropsWithChildren){
   const pause=useCallback(()=>{
     request.current++;
     setStarting(false);
+    clipFrom.current=null;clipTo.current=null;setClipping(false);
     try{player.pause();player.setActiveForLockScreen(false);}
     catch{setError('Ezan durdurulamadı.');}
   },[player]);
 
-  const toggle=useCallback(async()=>{
-    if(playing||starting){pause();return;}
+  const begin=useCallback(async(from:number|null,to:number|null)=>{
+    clipFrom.current=from;clipTo.current=to;setClipping(from!==null);
     const version=++request.current;
     markStartup('audio-first-tap');
     setError(null);
@@ -108,13 +118,26 @@ export function AdhanPlaybackProvider({children}:PropsWithChildren){
         setError('Ses oturumu başlatılamadı. Telefonun ses ayarlarını kontrol edin.');
       }
     }
-  },[playing,starting,pause,ensureSource]);
+  },[ensureSource]);
+  const toggle=useCallback(async()=>{
+    if(playing||starting){pause();return;}
+    await begin(null,null);
+  },[playing,starting,pause,begin]);
+  const playClip=useCallback(async(from:number,to:number)=>{
+    if(playing||starting)pause();
+    await begin(from,to);
+  },[playing,starting,pause,begin]);
 
   // A pending tap is NOT discarded when native MP3 loading finishes later.
   useEffect(()=>{
     if(!starting||!modeReady||!loaded)return;
     try{
-      if(player.duration>0&&player.currentTime>=player.duration-.35)
+      const from=clipFrom.current;
+      clipFrom.current=null;
+      if(from!==null)
+        void player.seekTo(from).then(()=>player.play())
+          .catch(()=>setError('Ezan çalınamadı.'));
+      else if(player.duration>0&&player.currentTime>=player.duration-.35)
         void player.seekTo(0).then(()=>player.play())
           .catch(()=>setError('Ezan yeniden başlatılamadı.'));
       else player.play();
@@ -134,6 +157,7 @@ export function AdhanPlaybackProvider({children}:PropsWithChildren){
       if(starting){
         request.current++;
         setStarting(false);
+        clipFrom.current=null;clipTo.current=null;setClipping(false);
         setError('Ezan yüklenmesi gecikti. Tekrar dokunarak yeniden deneyebilirsiniz.');
       }
     },LOAD_TIMEOUT_MS);
@@ -152,6 +176,12 @@ export function AdhanPlaybackProvider({children}:PropsWithChildren){
     }
   },[playing,starting,player]);
 
+  // A clip stops at its end (status arrives once a second: the clip ends
+  // in a breath pause, so the overrun is silence).
+  useEffect(()=>{
+    if(clipTo.current!==null&&playing&&currentTime>=clipTo.current)pause();
+  },[currentTime,playing,pause]);
+
   const seek=useCallback(async(seconds:number)=>{
     try{
       if(!status.isLoaded){ensureSource();return;}
@@ -162,8 +192,9 @@ export function AdhanPlaybackProvider({children}:PropsWithChildren){
 
   const value=useMemo(()=>({
     playing,starting,loaded,currentTime,duration,
-    error:error??status.error??null,toggle,pause,seek,
-  }),[playing,starting,loaded,currentTime,duration,error,status.error,toggle,pause,seek]);
+    error:error??status.error??null,toggle,pause,seek,playClip,clipping,
+  }),[playing,starting,loaded,currentTime,duration,error,status.error,toggle,pause,seek,
+    playClip,clipping]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function useAdhanPlayback():AdhanPlayback{

@@ -217,3 +217,80 @@ Denetim `scripts/verify-religious-days-share.mjs` içindedir:
 ## 9. Ayarlar sekmesi
 
 Alt menüde "Diğer" yerine **Ayarlar** yazıyor; simgesi de dişli çark oldu.
+
+## 10. Bildirimler ve Widgetlar ayrı başlıklar
+
+Ayarlar'da "Widget ve Bildirimler" ikiye ayrıldı:
+
+- **Bildirimler** → `/companion`: vakit, ezan ve ayet bildirimleri, duyurular.
+- **Widgetlar** → `/widgets`: önizleme, ekleme adımları ve bütün widget'lar (bkz. §12).
+
+Widgetlar başlığı Bildirimler'in hemen altındadır. Widget önizlemesi ve widget sağlık paneli bildirim ekranından Widgetlar ekranına taşındı.
+
+## 11. Bildirimler
+
+### Namaz Vakti Hatırlatmaları
+
+Başlığın altında "Vakit girdiğinde ya da öncesindeki hatırlatmalar" yazar.
+
+**Bildirim nasıl gelsin?** İki seçenek var: **Sesli** ve **Sessiz**. Sesli seçildiğinde ses türleri açılır:
+
+- **Hayye ale's-salâh:** Uygulamanın kendi ezan kaydından kesilen yaklaşık 15 saniyelik "حي على الصلاة" bölümü.
+  - Yalnızca beş vakitten biri girdiğinde çalar: İmsak, Öğle, İkindi, Akşam ve Yatsı.
+  - Erken hatırlatmalarda ve Güneş'te çalmaz; bunlarda telefonun bildirim sesi çalar. Vakit girmeden namaza ya da iftara çağırmamak için kural ezanınkiyle aynıdır (`alertSoundFor`).
+  - "Dinle" düğmesi uygulamada aynı bölümü çalar.
+- **Salavat:** Kayıt gelene kadar gizlidir (`SALAVAT_AVAILABLE=false`). Kayıtlı bir salavat seçimi telefonun sesine döner.
+- **Telefonun bildirim sesi.**
+- **Ezan:** Tam ezan seçeneği yerinde kalır.
+
+**Her vakitte:**
+
+- Satırda yalnızca vaktin adı ve anahtarı vardır.
+- **Vakit girdiğinde hatırlat** satırı aynı kaldı. Ezan seçiliyse "Vakit girdiğinde ezan okunsun" yazar; Güneş'te "Güneş doğduğunda hatırlat" yazar.
+- **Öncesinde hatırlatma:** 0 ile 60 dakika arasında kaydırarak, dakika dakika seçilir. 0 "Yok" demektir. Parmak kalkınca kaydedilir, kaydırırken her dakikada yeniden planlanmaz. TalkBack beşer dakika ilerletir.
+- **Güneş** de öteki vakitler gibi hatırlatılır, örneğin "Güneşin doğmasına 10 dakika · Sabah namazı için son vakit". Ezan ya da Hayye ale's-salâh çalmaz.
+
+**Kaldırılanlar:**
+
+- "Beş vakitte bildir";
+- izin, planlanan uyarı, konum ve "Sıradaki" bilgi kutucukları;
+- "Vakit uyarısı" alt başlığı;
+- "Vakitleri eşitle" ve "Test bildirimi" düğmeleri.
+
+Ezan kurulamazsa ezan panelinde "Ezanı yeniden kur" satırı çıkar.
+
+### Ayet-i Kerime
+
+Ayet-i Kerime ayrı bir bölümdür ve tek anahtarla açılıp kapanır.
+
+- **Açılınca:** Hiçbir vakit seçili değilse beş vakit "önce 10 dakika" ile açılır.
+- **Seçimler:** Altı vaktin her birinde **Önce** ve **Sonra** ayrı ayrı işaretlenir. Her birinin dakikası 1 ile 60 arasında kaydırarak seçilir.
+- **Bildirim:** Başlığı "Ayet-i Kerime"dir. Gövdesinde ayetin Diyanet meali ve yeri yazar, örneğin "(Bakara, 2/45-46)". Dokununca ayet, uygulamanın Kur'an'ında Arapçasıyla açılır.
+- **Ayet havuzu:** Ayet her hatırlatmanın kendi anahtarından seçilir; yeniden planlamada değişmez. Havuz, tek başına anlaşılan 149 ayet ya da ayet grubundan oluşur (`packages/core/src/quranReminderVerses.ts`).
+- **Ayetlerin denetimi** (`scripts/verify-quran-data.mjs`):
+  - her aralık gerçektir;
+  - bir meali ortasından bölmez;
+  - 300 karakteri aşmaz;
+  - cümle sonuyla biter;
+  - bir kez geçer.
+- **Teslim:** Ayetler nazik hatırlatmadır, alarm saati simgesi göstermez (`delivery:'bestEffort'`). Android'de kendi kanalları vardır (`ayet-i-kerime-v1`). Arka plan yenilemesi, namaz bildirimleri kapalıyken ayetler açıksa da çalışır.
+
+### Cami Buluşmaları, Duyurular, Programlar
+
+Bu bölüm her zaman görünür. Alt yazısı "Camideyiz Biz’in yazdığı mesajlar"dır. Sunucu hazır olana kadar durum "Yakında" olarak görünür.
+
+### Bildirim geçmişi
+
+Geçmişte yalnızca ayetler ve duyurular kalır; namaz bildirimleri tutulmaz. Bir satıra dokununca ilgili yer açılır: ayet Kur'an'da, duyuru Bildirimler'de.
+
+### Hayye ale's-salâh sesinin üretimi
+
+Ses dosyası depoya konmaz. Ezan kaydından derleme sırasında kesilir (`apps/mobile/plugins/ezanClip.js`):
+
+- **Kesim:** ID3 etiketi atlanır, MPEG-1 Layer III çerçeveleri sayılır. 90,9–105,6 saniye arasındaki 563 tam çerçeve (14,7 s) alınır. ffmpeg kullanılmaz ve sonuç her seferinde aynıdır.
+- **Doğrulama:** SHA-256 kayıtlı değerle eşleşmezse derleme durur.
+- **Yer:** Kesilen ses `res/raw/hayya_salah.mp3` olarak yazılır ve küçültmede korunur (`keep.xml`).
+- **Ses tanıma:** Bölüm sınırları sessizlik analiziyle bulundu. Hem ezanın 7. bölümü hem kesilen ses, Whisper ile "حي على الصلاة" olarak tanındı.
+- **Dinleme:** Cihazda bir kez dinlenmesi önerilir.
+
+Denetim `scripts/verify-prayer-alerts.mjs` §6 içindedir: kaldırılan öğeler, Hayye ale's-salâh kuralı, kesim sınırlarının çekirdekle aynı olması, kesimin SHA'sı, geçmiş süzgeci.

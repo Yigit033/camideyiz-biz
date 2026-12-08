@@ -3,11 +3,11 @@
 ## Kullanıcı akışı
 
 1. Android standalone APK kur (Expo Go'da native bridge yok).
-2. **Widget ve Bildirimler → Namaz Vakti Hatırlatmaları** bölümünü aç.
+2. **Ayarlar → Bildirimler → Namaz Vakti Hatırlatmaları** bölümünü aç.
 3. Hatırlatmaları etkinleştir ve bildirim izni ver.
-4. **Vakit geldiğinde → Tam ezan** seç.
+4. **Bildirim nasıl gelsin? → Sesli → Ezan** seç.
 5. Android **Alarmlar ve hatırlatıcılar** özel iznini etkinleştir; geri dön.
-6. “Kesin alarm izni açık” durumunu gör; “Vakitleri eşitle” ile doğrula.
+6. “Kesin alarm izni açık” durumunu gör; ezan kartında “Sıradaki ezan” satırını doğrula.
 7. **Ezanı test et** ve telefonu kilitle. Yaklaşık 10 saniye sonra sistem ekranındaki durdurma kontrolleriyle birlikte paket içindeki MP3'ün baştan çalmasını bekle.
 
 ## Cihaz test matrisi (yayın öncesi zorunlu)

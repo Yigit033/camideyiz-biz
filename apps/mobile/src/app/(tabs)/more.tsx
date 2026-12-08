@@ -50,19 +50,39 @@ export default function MoreScreen(){
         <Feather name="chevron-right" size={18} color={colors.gold}/>
       </Pressable>
     </Panel>
+    {/* Owner (08.12.2026, Notlar-2 §10): Bildirimler and Widgetlar are two
+        headings, Widgetlar after Bildirimler (§12). */}
     <Panel>
       <View style={styles.heading}>
         <Feather name="bell" size={19} color={colors.gold}/>
-        <Text style={[styles.headingText,{color:colors.text}]}>Widget ve Bildirimler</Text>
+        <Text style={[styles.headingText,{color:colors.text}]}>Bildirimler</Text>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Widget ve namaz vakti bildirimlerini yönet"
+      <Pressable accessibilityRole="button" accessibilityLabel="Bildirimleri yönet"
         onPress={()=>router.push('/companion')}
+        style={[styles.share,{backgroundColor:colors.soft}]}>
+        <Feather name="bell" size={18} color={colors.emerald}/>
+        <View style={{flex:1,gap:4}}>
+          <Text style={{color:colors.text,fontSize:14,fontWeight:'800'}}>Vakit, ezan ve ayet bildirimleri</Text>
+          <Text style={{color:colors.muted,fontSize:11,lineHeight:17}}>
+            Hatırlatmalar, bildirim sesi ve duyurular
+          </Text>
+        </View>
+        <Feather name="chevron-right" size={19} color={colors.gold}/>
+      </Pressable>
+    </Panel>
+    <Panel>
+      <View style={styles.heading}>
+        <Feather name="grid" size={19} color={colors.gold}/>
+        <Text style={[styles.headingText,{color:colors.text}]}>Widgetlar</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Ana ekran widgetlarını gör"
+        onPress={()=>router.push('/widgets')}
         style={[styles.share,{backgroundColor:colors.soft}]}>
         <Feather name="smartphone" size={18} color={colors.emerald}/>
         <View style={{flex:1,gap:4}}>
-          <Text style={{color:colors.text,fontSize:14,fontWeight:'800'}}>Ana ekran widget’ları ve uyarılar</Text>
+          <Text style={{color:colors.text,fontSize:14,fontWeight:'800'}}>Ana ekran widgetları</Text>
           <Text style={{color:colors.muted,fontSize:11,lineHeight:17}}>
-            Widget’lar, vakit bildirimleri ve ezan
+            Boyutları, farkları ve nasıl eklenecekleri
           </Text>
         </View>
         <Feather name="chevron-right" size={19} color={colors.gold}/>

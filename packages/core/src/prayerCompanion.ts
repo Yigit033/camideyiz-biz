@@ -13,13 +13,45 @@ export const ALERT_MAX_DAYS=7;
 // (and ezan) on time even if the app is not opened for over a week.
 export const ANDROID_ALERT_MAX_EVENTS=120;
 export const ANDROID_ALERT_MAX_DAYS=10;
-export const ALERT_LEADS=[0,5,10,15,30,45,60] as const;
-export type AlertLead=typeof ALERT_LEADS[number];
-export type AlertSound='default'|'silent'|'adhan';
+/** The early reminder is set on a 0–60 slider, any whole minute; 0 means
+ * none (owner, Notlar-2 §11: "Sağa sola kaydırarak 0-60 arası"). */
+export const ALERT_LEAD_MAX=60;
+export type AlertLead=number;
+export function isAlertLead(value:unknown):value is AlertLead{
+  return Number.isInteger(value)&&(value as number)>=0&&(value as number)<=ALERT_LEAD_MAX;
+}
+/** How a reminder sounds (Notlar-2 §11, "Bildirim nasıl gelsin?"): Sessiz,
+ * or Sesli with one of: 'hayya', "Hayye ale's-salâh" from the app's own
+ * ezan; 'salavat', a salavat recording; 'default', the phone's notification
+ * sound; 'adhan', the full ezan (Android native playback). */
+export type AlertSound='default'|'silent'|'adhan'|'hayya'|'salavat';
+/** No salavat recording is bundled yet: the choice stays hidden and a saved
+ * 'salavat' reads as the phone's sound until one ships and this flips. */
+export const SALAVAT_AVAILABLE=false;
+/** Where "Hayye ale's-salâh" lies in the bundled ezan, in seconds: the
+ * notification sound is cut from here at build time and "Dinle" plays the
+ * same range (apps/mobile/plugins/ezanClip.js holds the same numbers). */
+export const HAYYA_CLIP_SECONDS={start:90.9,end:105.6} as const;
+const SOUNDS:readonly AlertSound[]=['default','silent','adhan','hayya','salavat'];
 export type PrayerAlertRule={
   enabled:boolean;
   atTime:boolean;
   minutesBefore:AlertLead; // 0 disables the earlier reminder.
+};
+/** Ayet-i Kerime (Notlar-2 §11): a random verse some minutes before and/or
+ * after a prayer time, each with its own box and 1–60 minute slider. */
+export const VERSE_MINUTES_MIN=1;
+export const VERSE_MINUTES_MAX=60;
+export type VerseRule={
+  enabled:boolean;
+  before:boolean;beforeMinutes:number;
+  after:boolean;afterMinutes:number;
+};
+export type VerseAlertSettings={enabled:boolean;rules:Record<PrayerKey,VerseRule>};
+const verseOff=():VerseRule=>({enabled:false,before:true,beforeMinutes:10,after:false,afterMinutes:10});
+export const DEFAULT_VERSE_SETTINGS:Readonly<VerseAlertSettings>={
+  enabled:false,
+  rules:{imsak:verseOff(),gunes:verseOff(),ogle:verseOff(),ikindi:verseOff(),aksam:verseOff(),yatsi:verseOff()},
 };
 /** The five ezan times. Güneş doğuşu is never an ezan. */
 export const ADHAN_PRAYERS=['imsak','ogle','ikindi','aksam','yatsi'] as const;
@@ -42,6 +74,8 @@ export type PrayerAlertSettings={
    * a silenced phone gets the "vakti girdi" notification instead. */
   adhanInSilent:boolean;
   rules:Record<PrayerKey,PrayerAlertRule>;
+  /** Independent of `enabled`: verses may come without prayer reminders. */
+  verses:VerseAlertSettings;
 };
 const ordinary=():PrayerAlertRule=>({enabled:true,atTime:true,minutesBefore:0});
 const DEFAULT_ADHAN_FOR:Readonly<Record<AdhanPrayer,boolean>>={
@@ -61,7 +95,28 @@ export const DEFAULT_ALERT_SETTINGS:Readonly<PrayerAlertSettings>={
     aksam:ordinary(),
     yatsi:ordinary(),
   },
+  verses:DEFAULT_VERSE_SETTINGS,
 };
+
+const verseMinutes=(value:unknown)=>Number.isInteger(value)&&
+  (value as number)>=VERSE_MINUTES_MIN&&(value as number)<=VERSE_MINUTES_MAX;
+function validateVerses(value:unknown):VerseAlertSettings{
+  if(value===undefined)return {enabled:false,rules:{...DEFAULT_VERSE_SETTINGS.rules}};
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new RangeError('Invalid verse settings');
+  const input=value as Partial<VerseAlertSettings>;
+  if(typeof input.enabled!=='boolean'||!input.rules||typeof input.rules!=='object')
+    throw new RangeError('Invalid verse settings');
+  const rules={} as Record<PrayerKey,VerseRule>;
+  for(const key of PRAYER_KEYS){
+    const rule=input.rules[key] as Partial<VerseRule>|undefined;
+    if(!rule||typeof rule.enabled!=='boolean'||typeof rule.before!=='boolean'||
+       typeof rule.after!=='boolean'||!verseMinutes(rule.beforeMinutes)||!verseMinutes(rule.afterMinutes))
+      throw new RangeError('Invalid verse preference: '+key);
+    rules[key]={enabled:rule.enabled,before:rule.before,beforeMinutes:rule.beforeMinutes as number,
+      after:rule.after,afterMinutes:rule.afterMinutes as number};
+  }
+  return {enabled:input.enabled,rules};
+}
 
 /** Settings saved by older app versions lack `precise`/`adhanFor`; they get
  * the safe defaults instead of being rejected (which would reset the user). */
@@ -69,7 +124,7 @@ export function validateAlertSettings(value:unknown):PrayerAlertSettings{
   if(!value||typeof value!=='object'||Array.isArray(value))
     throw new RangeError('Invalid notification settings');
   const input=value as Partial<PrayerAlertSettings>;
-  if(typeof input.enabled!=='boolean'||(input.sound!=='default'&&input.sound!=='silent'&&input.sound!=='adhan')||
+  if(typeof input.enabled!=='boolean'||!SOUNDS.includes(input.sound as AlertSound)||
      !input.rules||typeof input.rules!=='object')
     throw new RangeError('Invalid global notification settings');
   if(input.precise!==undefined&&typeof input.precise!=='boolean')
@@ -80,7 +135,7 @@ export function validateAlertSettings(value:unknown):PrayerAlertSettings{
   for(const key of PRAYER_KEYS){
     const rule=input.rules[key];
     if(!rule||typeof rule.enabled!=='boolean'||typeof rule.atTime!=='boolean'||
-       !ALERT_LEADS.includes(rule.minutesBefore))
+       !isAlertLead(rule.minutesBefore))
       throw new RangeError('Invalid prayer preference: '+key);
     rules[key]={enabled:rule.enabled,atTime:rule.atTime,minutesBefore:rule.minutesBefore};
   }
@@ -96,8 +151,32 @@ export function validateAlertSettings(value:unknown):PrayerAlertSettings{
     }
   }
   if(!SABAH_EZANI_AVAILABLE)adhanFor.imsak=false;
-  return {enabled:input.enabled,sound:input.sound,precise:input.precise??true,adhanFor,
-    adhanInSilent:input.adhanInSilent??false,rules};
+  const sound=input.sound==='salavat'&&!SALAVAT_AVAILABLE?'default':input.sound as AlertSound;
+  return {enabled:input.enabled,sound,precise:input.precise??true,adhanFor,
+    adhanInSilent:input.adhanInSilent??false,rules,verses:validateVerses(input.verses)};
+}
+
+/** Turning Ayet-i Kerime on with no prayer chosen chooses the five prayer
+ * times, a verse ten minutes before each (the owner's example): a switch
+ * that is on always leads to a verse. */
+export function withVersesEnabled(settings:PrayerAlertSettings,on:boolean):PrayerAlertSettings{
+  const verses={enabled:on,rules:{...settings.verses.rules}};
+  if(on&&!PRAYER_KEYS.some(key=>verses.rules[key].enabled&&(verses.rules[key].before||verses.rules[key].after)))
+    for(const key of ADHAN_PRAYERS)verses.rules[key]={...verses.rules[key],enabled:true,before:true};
+  return validateAlertSettings({...settings,verses});
+}
+
+/** The sound one notification plays. "Hayye ale's-salâh" calls to the
+ * prayer, so like the ezan it sounds only when one of the five prayer times
+ * HAS entered: never early (it would call people to pray before the time, or
+ * to break the fast before Akşam) and never at Güneş, which is no prayer
+ * time. Every other reminder keeps the phone's own sound. */
+export function alertSoundFor(event:Pick<PrayerAlertEvent,'kind'|'prayer'>,
+  settings:Pick<PrayerAlertSettings,'sound'>):'default'|'silent'|'hayya'{
+  if(settings.sound==='silent')return 'silent';
+  if(settings.sound==='hayya'&&event.kind==='atTime'&&
+     (ADHAN_PRAYERS as readonly string[]).includes(event.prayer))return 'hayya';
+  return 'default';
 }
 
 /** True when this event is voiced by the native full ezan INSTEAD of a
@@ -217,12 +296,10 @@ export type PrayerAlertEvent={
   localTime:string;fireAt:number;locationName:string;
   leadMinutes:number;kind:'before'|'atTime';
 };
-export function createPrayerAlertPlan(
-  days:readonly PrayerSchedule[], settings:PrayerAlertSettings, nowMs:number,
-  maxEvents=ALERT_MAX_EVENTS, maxDays=ALERT_MAX_DAYS,
-):PrayerAlertEvent[]{
-  const prefs=validateAlertSettings(settings);
-  if(!prefs.enabled)return [];
+/** The verified, consecutive days from today a plan may use: a missing
+ * day ends the run, so nothing is ever scheduled on a guessed date. */
+function plannableDays(days:readonly PrayerSchedule[],nowMs:number,
+  maxEvents:number,maxDays:number):PrayerSchedule[]{
   if(!Number.isFinite(nowMs)||!Number.isInteger(maxEvents)||maxEvents<1||
      maxEvents>ANDROID_ALERT_MAX_EVENTS||!Number.isInteger(maxDays)||maxDays<1||
      maxDays>ANDROID_ALERT_MAX_DAYS)
@@ -253,6 +330,16 @@ export function createPrayerAlertPlan(
     if(!day)break;
     ordered.push(day);
   }
+  return ordered;
+}
+
+export function createPrayerAlertPlan(
+  days:readonly PrayerSchedule[], settings:PrayerAlertSettings, nowMs:number,
+  maxEvents=ALERT_MAX_EVENTS, maxDays=ALERT_MAX_DAYS,
+):PrayerAlertEvent[]{
+  const prefs=validateAlertSettings(settings);
+  if(!prefs.enabled)return [];
+  const ordered=plannableDays(days,nowMs,maxEvents,maxDays);
   const events:PrayerAlertEvent[]=[];
   for(const day of ordered){
     for(const item of day.times){
@@ -269,6 +356,44 @@ export function createPrayerAlertPlan(
           prayer:item.key,label:item.label,dateISO:day.dateISO,
           localTime:item.time,fireAt:at,leadMinutes,kind,
           locationName:day.locationName,
+        });
+      }
+    }
+  }
+  return events.sort((a,b)=>a.fireAt-b.fireAt||a.key.localeCompare(b.key))
+    .slice(0,maxEvents);
+}
+
+export type VerseAlertEvent={
+  /** "ayet:2026-12-09:ikindi:after:10": stable, so the verse chosen for it is too. */
+  key:string;prayer:PrayerKey;label:string;dateISO:string;
+  localTime:string;fireAt:number;locationName:string;
+  minutes:number;kind:'before'|'after';
+};
+/** Ayet-i Kerime reminders on the same verified days as the prayer plan,
+ * independent of the prayer reminders being on. */
+export function createVerseAlertPlan(
+  days:readonly PrayerSchedule[], settings:PrayerAlertSettings, nowMs:number,
+  maxEvents=ALERT_MAX_EVENTS, maxDays=ALERT_MAX_DAYS,
+):VerseAlertEvent[]{
+  const prefs=validateAlertSettings(settings);
+  if(!prefs.verses.enabled)return [];
+  const events:VerseAlertEvent[]=[];
+  for(const day of plannableDays(days,nowMs,maxEvents,maxDays)){
+    for(const item of day.times){
+      const rule=prefs.verses.rules[item.key];
+      if(!rule.enabled)continue;
+      const base=prayerInstant(day.dateISO,item.time);
+      const offsets:[VerseAlertEvent['kind'],number][]=[
+        ...(rule.before?[['before',rule.beforeMinutes] as ['before',number]]:[]),
+        ...(rule.after?[['after',rule.afterMinutes] as ['after',number]]:[])];
+      for(const [kind,minutes] of offsets){
+        const at=base+(kind==='before'?-1:1)*minutes*60_000;
+        if(at<=nowMs+5000)continue;
+        events.push({
+          key:['ayet',day.dateISO,item.key,kind,minutes].join(':'),
+          prayer:item.key,label:item.label,dateISO:day.dateISO,
+          localTime:item.time,fireAt:at,minutes,kind,locationName:day.locationName,
         });
       }
     }

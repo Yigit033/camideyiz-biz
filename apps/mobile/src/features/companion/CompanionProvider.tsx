@@ -7,12 +7,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import {router} from 'expo-router';
 import {
-  DEFAULT_ALERT_SETTINGS,validateAlertSettings,withAdhanPrayer,withAdhanSound,
+  DEFAULT_ALERT_SETTINGS,validateAlertSettings,withAdhanPrayer,withAdhanSound,withVersesEnabled,
   type AdhanPrayer,type AlertSound,type PrayerAlertSettings,type PrayerKey,type PrayerSchedule,
+  type VerseRule,
 } from '@camideyiz/core';
 import {useSharedPrayerSource} from '@/features/prayer/PrayerSourceProvider';
 import {getPrayerPermission,requestPrayerPermission,reconcilePrayerNotifications,
-  toInboxEvent,prunePrayerNotifications,PRAYER_ALERT_PREFERENCES_KEY,
+  toInboxEvent,notificationRoute,prunePrayerNotifications,PRAYER_ALERT_PREFERENCES_KEY,
   getExactAlarmAccess,requestExactAlarmAccess,
   type NativePrayerEvent,type NotificationSyncReport} from './notificationService';
 import {clearNativeAdhan} from './nativeAdhan';
@@ -63,7 +64,8 @@ const EMPTY_WIDGET:WidgetSyncResult={
 Notifications.setNotificationHandler({
   handleNotification:async(notification)=>({
     shouldShowBanner:true,shouldShowList:true,shouldSetBadge:false,
-    shouldPlaySound:notification.request.content.sound==='default',
+    // 'default', or the name of a bundled sound (Hayye ale's-salâh).
+    shouldPlaySound:Boolean(notification.request.content.sound),
   }),
 });
 type CompanionContextValue={
@@ -85,8 +87,11 @@ type CompanionContextValue={
   /** Android 12+ "Alarms & reminders" access; null where not applicable. */
   exactAlarms:boolean|null;
   requestExactAlarms:()=>Promise<boolean|null>;
-  setEzanAtTimeForAll:(next:boolean)=>void;
   setRule:(key:PrayerKey,changes:Partial<PrayerAlertSettings['rules'][PrayerKey]>)=>void;
+  /** Ayet-i Kerime on (asking for the notification permission) or off.
+   * false = the permission was refused, nothing changed. */
+  setVersesEnabled:(next:boolean)=>Promise<boolean>;
+  setVerseRule:(key:PrayerKey,changes:Partial<VerseRule>)=>void;
   refresh:()=>void;refreshWidgets:()=>Promise<WidgetSyncResult>;
   clearInbox:()=>void;deleteInbox:(id:string)=>void;
 };
@@ -97,12 +102,16 @@ function appendUnique(history:readonly NativePrayerEvent[],
   return [event,...history.filter(x=>x.eventKey!==event.eventKey)]
     .sort((a,b)=>b.receivedAt-a.receivedAt).slice(0,120);
 }
+/** Bildirim geçmişi keeps verses and announcements only (Notlar-2 §11):
+ * prayer reminders saved by earlier versions are dropped on load. */
+const KEPT_IN_HISTORY=/^(announcement|ayet):/;
 function validInbox(value:unknown):NativePrayerEvent[]{
   if(!Array.isArray(value))return [];
   return value.filter((x):x is NativePrayerEvent=>x!==null&&typeof x==='object'&&
     typeof x.id==='string'&&typeof x.eventKey==='string'&&typeof x.title==='string'&&
     typeof x.body==='string'&&typeof x.receivedAt==='number'&&
-    Number.isFinite(x.receivedAt)).slice(0,120);
+    Number.isFinite(x.receivedAt)&&KEPT_IN_HISTORY.test(x.eventKey)&&
+    (x.route===undefined||typeof x.route==='string')).slice(0,120);
 }
 export function CompanionProvider({children}:PropsWithChildren){
   const source=useSharedPrayerSource();
@@ -182,9 +191,8 @@ export function CompanionProvider({children}:PropsWithChildren){
     const response=Notifications.addNotificationResponseReceivedListener(response=>{
       const event=toInboxEvent(response.notification);
       setInbox(prev=>appendUnique(prev,event,deletedIds.current));
-      if(event)router.replace(
-        event.eventKey.startsWith('announcement:')?'/companion':'/(tabs)',
-      );
+      const route=notificationRoute(response.notification);
+      if(route)router.replace(route as never);
     });
     // Recover any delivered items still present in the OS notification list.
     const collect=()=>{
@@ -232,11 +240,9 @@ export function CompanionProvider({children}:PropsWithChildren){
     const last=Notifications.getLastNotificationResponse();
     if(last){
       const found=toInboxEvent(last.notification);
-      if(found){
-        setInbox(prev=>appendUnique(prev,found,deletedIds.current));
-        router.replace(found.eventKey.startsWith('announcement:')
-          ?'/companion':'/(tabs)');
-      }
+      if(found)setInbox(prev=>appendUnique(prev,found,deletedIds.current));
+      const route=notificationRoute(last.notification);
+      if(route)router.replace(route as never);
       Notifications.clearLastNotificationResponse();
     }
   },[maintenanceReady]);
@@ -448,22 +454,29 @@ export function CompanionProvider({children}:PropsWithChildren){
     if(!maintenanceReady)return;
     getExactAlarmAccess().then(setExactAlarms).catch(()=>undefined);
   },[maintenanceReady]);
-  const setEzanAtTimeForAll=useCallback((next:boolean)=>{
-    setSettings(old=>{
-      const rules={...old.rules};
-      for(const key of ['imsak','ogle','ikindi','aksam','yatsi'] as const){
-        rules[key]={...rules[key],enabled:next?true:rules[key].enabled,atTime:next};
-      }
-      // Güneş doğuşu bir ezan vakti değildir. Bu kısayol ne açarken ne
-      // kapatırken kullanıcının bağımsız güneş doğuşu kuralına dokunmaz.
-      return validateAlertSettings({...old,rules});
-    });
-  },[]);
   const setRule=useCallback((key:PrayerKey,
     changes:Partial<PrayerAlertSettings['rules'][PrayerKey]>)=>{
     setSettings(old=>validateAlertSettings({...old,rules:{
       ...old.rules,[key]:{...old.rules[key],...changes},
     }}));
+  },[]);
+  const setVersesEnabled=useCallback(async(next:boolean)=>{
+    if(next){
+      try{
+        const allowed=await requestPrayerPermission();
+        setPermission(allowed?'granted':'denied');
+        if(!allowed)return false;
+      }catch{
+        setPermission('denied');return false;
+      }
+    }
+    setSettings(old=>withVersesEnabled(old,next));
+    return true;
+  },[]);
+  const setVerseRule=useCallback((key:PrayerKey,changes:Partial<VerseRule>)=>{
+    setSettings(old=>validateAlertSettings({...old,verses:{...old.verses,rules:{
+      ...old.verses.rules,[key]:{...old.verses.rules[key],...changes},
+    }}}));
   },[]);
   const refresh=useCallback(()=>{
     source.retry();
@@ -527,11 +540,11 @@ export function CompanionProvider({children}:PropsWithChildren){
     settings,ready,permission,sync,widget,syncing,inbox,backgroundRegistered,backgroundReport,
     lastWidgetTransfer,announcement,exactAlarms,
     setEnabled,setSound,chooseAdhan,setPrecise,setAdhanFor,setAdhanInSilent,requestExactAlarms,
-    setEzanAtTimeForAll,setRule,refresh,refreshWidgets,clearInbox,deleteInbox,
+    setRule,setVersesEnabled,setVerseRule,refresh,refreshWidgets,clearInbox,deleteInbox,
   }),[settings,ready,permission,sync,widget,syncing,inbox,backgroundRegistered,backgroundReport,
        lastWidgetTransfer,announcement,exactAlarms,
       setEnabled,setSound,chooseAdhan,setPrecise,setAdhanFor,setAdhanInSilent,requestExactAlarms,
-      setEzanAtTimeForAll,setRule,refresh,refreshWidgets,clearInbox,deleteInbox]);
+      setRule,setVersesEnabled,setVerseRule,refresh,refreshWidgets,clearInbox,deleteInbox]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function useCompanion():CompanionContextValue{

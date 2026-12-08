@@ -246,6 +246,20 @@ export function AdhanPanel({onAskExact}:{onAskExact:()=>void}){
       </View>;
     })}
 
+    {sync.adhanError&&!shown.length&&!companion.syncing
+      ?<View style={[styles.row,styles.divider,{borderTopColor:colors.border}]}>
+        <Feather name="refresh-cw" size={16} color={colors.gold} style={{marginTop:2}}/>
+        <View style={{flex:1,gap:2}}>
+          <Text style={[styles.title,{color:colors.text}]}>Ezanı yeniden kur</Text>
+          <Text style={[styles.body,{color:colors.muted}]}>{sync.adhanError}</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ezanı yeniden kur"
+          onPress={companion.refresh}
+          style={[styles.fix,{backgroundColor:colors.accentStrong}]}>
+          <Text style={styles.fixText}>Yeniden kur</Text>
+        </Pressable>
+      </View>:null}
+
     {last?<View style={[styles.row,styles.divider,{borderTopColor:colors.border}]}>
       <Feather name={lastVoiced?'volume-2':'bell'} size={16} style={{marginTop:2}}
         color={lastVoiced?colors.gold:colors.warning}/>

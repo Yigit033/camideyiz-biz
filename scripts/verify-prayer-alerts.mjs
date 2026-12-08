@@ -173,4 +173,53 @@ assert.match(scheduler,/catch\(SecurityException error\)\{[\s\S]*?return -1;/,
   'a revoked exact permission never crashes the boot receiver');
 // 5i. Early reminders never play the ezan (religious correctness).
 assert.match(core,/Only the at-time event ever plays the ezan/);
+// 6. Notlar-2 §11 (owner, 08.12.2026): the Bildirimler screen.
+{
+  // Removed: Beş vakitte bildir, the info pills, the Vakit uyarısı subtitle,
+  // Vakitleri eşitle and Test bildirimi.
+  assert.doesNotMatch(screen,/Beş vakitte|InfoPill|Vakit uyarısı|Vakitleri eşitle|Test bildirimi|test bildirimi|planlanan uyarı|İzin verildi/);
+  assert.doesNotMatch(screen,/WidgetPreview|Widget3Diagnostics/,'widgets have their own screen');
+  assert.match(screen,/Namaz Vakti Hatırlatmaları/);
+  assert.match(screen,/Vakit girdiğinde ya da öncesindeki hatırlatmalar/);
+  assert.match(screen,/Bildirim nasıl gelsin\?/);
+  assert.match(screen,/\['audible','Sesli','volume-2'\],\['silent','Sessiz','volume-x'\]/);
+  assert.match(screen,/'Vakit girdiğinde hatırlat'/);
+  assert.match(screen,/'Güneş doğduğunda hatırlat'/,'Güneş has its reminders too');
+  assert.match(screen,/Öncesinde hatırlatma/);
+  assert.match(screen,/<MinuteSlider /,'minutes on a slider');
+  assert.match(screen,/Ayet-i Kerime/);
+  assert.match(screen,/Cami Buluşmaları, Duyurular, Programlar/);
+  assert.match(screen,/Camideyiz Biz’in yazdığı mesajlar/);
+  assert.match(screen,/preview\.playClip\(HAYYA_CLIP_SECONDS\.start,HAYYA_CLIP_SECONDS\.end\)/);
+  // 0 = Yok, up to 60, every minute.
+  assert.match(core,/export const ALERT_LEAD_MAX=60;/);
+  assert.match(core,/export const VERSE_MINUTES_MIN=1;/);
+  assert.match(core,/export const VERSE_MINUTES_MAX=60;/);
+  // Hayye ale's-salâh only when one of the five prayers comes in: never for
+  // an early reminder, never at sunrise.
+  assert.match(core,/settings\.sound==='hayya'&&event\.kind==='atTime'&&\s*\(ADHAN_PRAYERS as readonly string\[\]\)\.includes\(event\.prayer\)\)return 'hayya';/);
+  assert.match(service,/const effectiveSound=/);
+  assert.match(service,/HAYYA_SOUND='hayya_salah\.mp3'/);
+  // The clip is cut where the core says, and only from the approved ezan.
+  const {createRequire}=await import('node:module');
+  const clipModule=createRequire(import.meta.url)('../apps/mobile/plugins/ezanClip.js');
+  const {HAYYA_CLIP_SECONDS}=await import('../packages/core/src/prayerCompanion.ts');
+  assert.equal(clipModule.HAYYA_CLIP.startSec,HAYYA_CLIP_SECONDS.start);
+  assert.equal(clipModule.HAYYA_CLIP.endSec,HAYYA_CLIP_SECONDS.end);
+  assert.match(plugin,/digest!==HAYYA_CLIP_SHA256/);
+  assert.match(plugin,/tools:keep="@raw\/camideyiz_adhan,@raw\/hayya_salah"/);
+  const {existsSync}=await import('node:fs');
+  const mp3=resolve(import.meta.dirname,'..','apps/mobile/assets/audio/camideyiz-biz-ezan.mp3');
+  if(existsSync(mp3)){
+    const {createHash}=await import('node:crypto');
+    const clip=clipModule.hayyaClip(readFileSync(mp3)).clip;
+    assert.equal(createHash('sha256').update(clip).digest('hex'),clipModule.HAYYA_CLIP_SHA256,
+      'the Hayye ale\'s-salâh cut is the verified one');
+  }
+  // Bildirim geçmişi keeps verses and announcements, never prayer alerts.
+  assert.match(provider,/\/\^\(announcement\|ayet\):\//);
+  assert.match(service,/if\(data\?\.kind===VERSE_KIND&&typeof data\.eventKey==='string'\)/);
+  assert.match(service,/delivery:'bestEffort'/,'a verse is a gentle reminder');
+}
+console.log('Notlar-2 §11: Sesli/Sessiz with Hayye ale\'s-salâh only at the five prayers, 0-60 minute sliders, Güneş reminders, Ayet-i Kerime before/after, history of verses and announcements verified');
 console.log('Prayer alerts 4.2: choosing the ezan turns reminders on, chips mean an ezan, every blocker has a one-tap fix, missed ezans are named, listen/test/stop in-app, always alarm-clock ezan, 10-day horizon and a guaranteed "vakti girdi" fallback verified');

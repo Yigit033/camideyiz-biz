@@ -3,10 +3,12 @@ import {Platform} from 'react-native';
 import {hasAndroidNativeWidgetBridge,isExpoGoRuntime} from '../native/nativeRuntime';
 import {clearNativeAdhan,nativeAdhanStatus,scheduleNativeAdhan} from './nativeAdhan';
 import {
-  createPrayerAlertPlan,playsFullAdhan,
+  alertSoundFor,createPrayerAlertPlan,createVerseAlertPlan,playsFullAdhan,quranRoute,
+  reminderVerseFor,reminderVerseMeal,QURAN_SURAS,
   ALERT_MAX_EVENTS,ALERT_MAX_DAYS,ANDROID_ALERT_MAX_EVENTS,ANDROID_ALERT_MAX_DAYS,
-  type PrayerAlertEvent,type PrayerAlertSettings,type PrayerSchedule,
+  type PrayerAlertEvent,type PrayerAlertSettings,type PrayerSchedule,type VerseAlertEvent,
 } from '@camideyiz/core';
+import {loadSura} from '../quran/data';
 
 /** Android 12+: exact alarms need the user-granted "Alarms & reminders"
  * access. Without it the OS may deliver prayer reminders minutes late.
@@ -32,12 +34,26 @@ export const PRAYER_ALERT_PREFERENCES_KEY='@camideyiz/prayer-alert-prefs/v2';
 export const ANNOUNCEMENT_KIND='camideyiz-announcement-v1';
 export const CHANNEL_AUDIBLE='namaz-hatirlatma-v2';
 export const CHANNEL_SILENT='sessiz-namaz-hatirlatma-v2';
+/** "Hayye ale's-salâh" from the app's ezan, cut at build time from the
+ * bundled recording into res/raw (plugins/withNativeAdhanAlarm.js). */
+export const CHANNEL_HAYYA='namaz-hayya-salah-v1';
+export const HAYYA_SOUND='hayya_salah.mp3';
+export const VERSE_KIND='camideyiz-verse-v1';
+export const CHANNEL_VERSE='ayet-i-kerime-v1';
+/** The clip is a native resource: Android builds only, never Expo Go. */
+export function hayyaSoundAvailable():boolean{
+  return Platform.OS==='android'&&!(isExpoGoRuntime()&&!hasAndroidNativeWidgetBridge());
+}
+type Sound='default'|'silent'|'hayya';
+const channelFor=(sound:Sound)=>sound==='silent'?CHANNEL_SILENT:sound==='hayya'?CHANNEL_HAYYA:CHANNEL_AUDIBLE;
 export type NotificationSyncReport={
   permission:'granted'|'denied'|'unknown';
   scheduled:number;nextAt:number|null;
   error:string|null;
   /** Android only: whether reminders are armed as exact alarms right now. */
   exactAlarms?:boolean|null;
+  /** Ayet-i Kerime reminders waiting. */
+  verses?:number;
   /** Count of prayers voiced by the full ezan instead of a notification. */
   adhanScheduled?:number;
   /** Why the chosen ezan could not be armed (its at-time notification is
@@ -47,6 +63,8 @@ export type NotificationSyncReport={
 export type NativePrayerEvent={
   id:string;eventKey:string;title:string;body:string;receivedAt:number;
   cityId:number|null;
+  /** Where a tap in Bildirim geçmişi leads (a verse opens in the Qur'an). */
+  route?:string;
 };
 export async function setPrayerChannels():Promise<void>{
   // Expo Go does not contain our native notification channel configuration;
@@ -59,6 +77,20 @@ export async function setPrayerChannels():Promise<void>{
     sound:'default',
     vibrationPattern:[0,180,100,180],
     lightColor:'#D8BE81',
+  });
+  await Notifications.setNotificationChannelAsync(CHANNEL_HAYYA,{
+    name:'Namaz vakti · Hayye ale\'s-salâh',
+    description:'Vakit girince ezandan "Hayye ale\'s-salâh"',
+    importance:Notifications.AndroidImportance.HIGH,
+    sound:HAYYA_SOUND,
+    vibrationPattern:[0,180,100,180],
+    lightColor:'#D8BE81',
+  });
+  await Notifications.setNotificationChannelAsync(CHANNEL_VERSE,{
+    name:'Ayet-i Kerime',
+    description:'Vakitlerden önce ya da sonra bir ayet ve meali',
+    importance:Notifications.AndroidImportance.DEFAULT,
+    sound:'default',
   });
   await Notifications.setNotificationChannelAsync(CHANNEL_SILENT,{
     name:'Sessiz namaz vakti bildirimleri',
@@ -91,21 +123,22 @@ export type AlertDelivery='bestEffort'|'alarmClock';
 export type ArmedDelivery=AlertDelivery|'inexact';
 /** `ezanMissing`: the user chose the ezan for this prayer but it could not be
  * armed on this phone, so the notification says how to fix it. */
-export function alertContent(event:PrayerAlertEvent,cityId:number,sound:'default'|'silent',
+export function alertContent(event:PrayerAlertEvent,cityId:number,sound:Sound,
   armedAs:ArmedDelivery='bestEffort',ezanMissing=false){
   const early=event.kind==='before';
+  const sunrise=event.prayer==='gunes';
   const title=early
-    ?event.label+' vaktine '+event.leadMinutes+' dakika'
-    :event.prayer==='gunes'?'Güneş doğdu':event.label+' vakti girdi';
+    ?(sunrise?'Güneşin doğmasına ':event.label+' vaktine ')+event.leadMinutes+' dakika'
+    :sunrise?'Güneş doğdu':event.label+' vakti girdi';
   const body=early
-    ?event.locationName+' · '+event.localTime+' için hatırlatma'
+    ?event.locationName+' · '+event.localTime+(sunrise?' · Sabah namazı için son vakit':' için hatırlatma')
     :event.locationName+' · '+event.localTime+
       (event.prayer==='gunes'?' · Güneş doğuşu'
         :ezanMissing?' · Ezanın okunması için uygulamayı aç'
           :' · Ezan vakti hatırlatması');
   return {
     title:title.trim(),body,
-    sound:sound==='silent'?false:'default' as const,
+    sound:sound==='silent'?false:sound==='hayya'?HAYYA_SOUND:'default' as const,
     priority:Notifications.AndroidNotificationPriority.HIGH,
     data:{
       kind:KIND,eventKey:event.key,cityId,localTime:event.localTime,
@@ -118,6 +151,31 @@ const owned=(request:Notifications.NotificationRequest):boolean=>{
   const d=request.content.data;
   return d?.kind===KIND&&typeof d.eventKey==='string';
 };
+const ownedVerse=(request:Notifications.NotificationRequest):boolean=>{
+  const d=request.content.data;
+  return d?.kind===VERSE_KIND&&typeof d.eventKey==='string';
+};
+
+/** "Ra‘d, 13/28" or "Bakara, 2/45-46", as Diyanet cites a verse. */
+export function verseReference(sura:number,ayah:number,ayahTo:number):string{
+  return QURAN_SURAS[sura-1].name+', '+sura+'/'+ayah+(ayahTo>ayah?'-'+ayahTo:'');
+}
+/** One Ayet-i Kerime reminder: its verse is drawn from the reminder's own
+ * key, so rescheduling never changes it; the meal is the app's Diyanet meal. */
+export function verseContent(event:VerseAlertEvent,cityId:number,sound:'default'|'silent'){
+  const verse=reminderVerseFor(event.key);
+  const meal=reminderVerseMeal(verse,loadSura(verse.sura).tr);
+  return {
+    title:'Ayet-i Kerime',
+    body:meal+' ('+verseReference(verse.sura,verse.ayah,verse.ayahTo)+')',
+    sound:sound==='silent'?false:'default' as const,
+    data:{
+      kind:VERSE_KIND,eventKey:event.key,cityId,localTime:event.localTime,dateISO:event.dateISO,
+      prayer:event.prayer,soundMode:sound,sura:verse.sura,ayah:verse.ayah,ayahTo:verse.ayahTo,
+    },
+    color:'#0C76B4',
+  };
+}
 export async function reconcilePrayerNotifications(
   days:readonly PrayerSchedule[],cityId:number,settings:PrayerAlertSettings,
   nowMs=Date.now(),
@@ -127,7 +185,8 @@ export async function reconcilePrayerNotifications(
     const all=await Notifications.getAllScheduledNotificationsAsync();
     const ours=all.filter(r=>owned(r));
     const enabled=settings.enabled&&permission==='granted';
-    if(enabled)await setPrayerChannels();
+    const versesOn=settings.verses.enabled&&permission==='granted';
+    if(enabled||versesOn)await setPrayerChannels();
     const android=Platform.OS==='android';
     const desired=enabled?createPrayerAlertPlan(days,settings,nowMs,
       android?ANDROID_ALERT_MAX_EVENTS:ALERT_MAX_EVENTS,
@@ -161,7 +220,7 @@ export async function reconcilePrayerNotifications(
         nativeCount=scheduled.scheduled;
       }catch(error){
         nativeError=error instanceof Error&&/^Ezan için/.test(error.message)
-          ?error.message:'Ezan kurulamadı; “Vakitleri eşitle”ye dokun.';
+          ?error.message:'Ezan kurulamadı.';
         await clearNativeAdhan().catch(()=>undefined);
       }
     }else{
@@ -173,8 +232,12 @@ export async function reconcilePrayerNotifications(
     const notifications=nativeReady
       ?desired.filter(event=>!playsFullAdhan(event,settings))
       :desired;
-    const effectiveSound=(_event:PrayerAlertEvent):'default'|'silent'=>
-      settings.sound==='silent'?'silent':'default';
+    // Hayye ale's-salâh only where its clip is bundled; the phone's sound otherwise.
+    const hayya=hayyaSoundAvailable();
+    const effectiveSound=(event:PrayerAlertEvent):Sound=>{
+      const sound=alertSoundFor(event,settings);
+      return sound==='hayya'&&!hayya?'default':sound;
+    };
     const ezanMissing=(event:PrayerAlertEvent)=>
       !nativeReady&&android&&playsFullAdhan(event,settings);
     const existingByKey=new Map(ours.map(r=>[String(r.content.data?.eventKey),r]));
@@ -207,15 +270,48 @@ export async function reconcilePrayerNotifications(
           type:Notifications.SchedulableTriggerInputTypes.DATE,
           date:new Date(event.fireAt),
           ...((isExpoGoRuntime()&&!hasAndroidNativeWidgetBridge())?{}:{
-            channelId:mode==='silent'?CHANNEL_SILENT:CHANNEL_AUDIBLE,
+            channelId:channelFor(mode),
           }),
           delivery,
+        },
+      });
+    }
+    // Ayet-i Kerime: its own requests and channel, after the prayer reminders.
+    // iOS keeps 64 pending requests in all, so verses take only what is left.
+    const verseBudget=android?ANDROID_ALERT_MAX_EVENTS/2
+      :Math.max(0,Math.min(ALERT_MAX_EVENTS,64-notifications.length-2));
+    const verses=versesOn&&verseBudget>0?createVerseAlertPlan(days,settings,nowMs,
+      verseBudget,android?ANDROID_ALERT_MAX_DAYS:ALERT_MAX_DAYS):[];
+    const verseSound:'default'|'silent'=settings.sound==='silent'?'silent':'default';
+    const pendingVerses=all.filter(r=>ownedVerse(r));
+    const keptVerses=new Set<string>();
+    for(const old of pendingVerses){
+      const key=String(old.content.data?.eventKey);
+      const next=verses.find(e=>e.key===key);
+      const expected=next?verseContent(next,cityId,verseSound):null;
+      if(next&&expected&&old.content.data?.cityId===cityId&&
+         old.content.data?.soundMode===verseSound&&old.content.body===expected.body)keptVerses.add(key);
+      else await Notifications.cancelScheduledNotificationAsync(old.identifier);
+    }
+    for(const event of verses){
+      if(keptVerses.has(event.key))continue;
+      await Notifications.scheduleNotificationAsync({
+        content:verseContent(event,cityId,verseSound),
+        trigger:{
+          type:Notifications.SchedulableTriggerInputTypes.DATE,
+          date:new Date(event.fireAt),
+          ...((isExpoGoRuntime()&&!hasAndroidNativeWidgetBridge())?{}:{
+            channelId:verseSound==='silent'?CHANNEL_SILENT:CHANNEL_VERSE,
+          }),
+          // A verse is a gentle reminder: no alarm-clock icon in the status bar.
+          delivery:'bestEffort',
         },
       });
     }
     const actual=await Notifications.getAllScheduledNotificationsAsync();
     return {
       permission,scheduled:actual.filter(r=>owned(r)).length+nativeCount,
+      verses:actual.filter(r=>ownedVerse(r)).length,
       nextAt:desired.length?desired[0].fireAt:null,error:null,
       exactAlarms,adhanScheduled:nativeReady?nativeCount:0,adhanError:nativeError,
     };
@@ -250,8 +346,30 @@ export async function prunePrayerNotifications(
   return removed;
 }
 
+/** Where tapping a notification leads: a verse opens in the app's Qur'an,
+ * an announcement in Bildirimler, a prayer reminder on the home screen. */
+export function notificationRoute(n:Notifications.Notification):string|null{
+  const data=n.request.content.data;
+  if(data?.kind===ANNOUNCEMENT_KIND)return '/companion';
+  if(data?.kind===VERSE_KIND){
+    const [sura,ayah,ayahTo]=[Number(data.sura),Number(data.ayah),Number(data.ayahTo)];
+    return Number.isInteger(sura)&&Number.isInteger(ayah)
+      ?quranRoute({sura,ayah,ayahTo:Number.isInteger(ayahTo)?ayahTo:ayah}):'/kuran';
+  }
+  return data?.kind===KIND?'/(tabs)':null;
+}
+
+/** Bildirim geçmişi keeps what is not a prayer-time reminder (owner,
+ * Notlar-2 §11): Ayet-i Kerime and the Camideyiz Biz announcements. */
 export function toInboxEvent(n:Notifications.Notification):NativePrayerEvent|null{
   const data=n.request.content.data;
+  if(data?.kind===VERSE_KIND&&typeof data.eventKey==='string'){
+    return {
+      id:data.eventKey,eventKey:data.eventKey,title:n.request.content.title??'Ayet-i Kerime',
+      body:n.request.content.body??'',receivedAt:Date.now(),cityId:null,
+      route:notificationRoute(n)??'/kuran',
+    };
+  }
   if(data?.kind===ANNOUNCEMENT_KIND){
     // Only announced messages that actually reach the native OS are kept
     // in the observed inbox. App restarts do not synthesize delivery.
@@ -261,14 +379,8 @@ export function toInboxEvent(n:Notifications.Notification):NativePrayerEvent|nul
     if(!key)return null;
     return {
       id:key,eventKey:key,title:n.request.content.title??'Camideyiz Biz duyurusu',
-      body:n.request.content.body??'',receivedAt:Date.now(),cityId:null,
+      body:n.request.content.body??'',receivedAt:Date.now(),cityId:null,route:'/companion',
     };
   }
-  if(data?.kind!==KIND||typeof data.eventKey!=='string')return null;
-  const city=Number(data.cityId);
-  return {
-    id:data.eventKey,title:n.request.content.title??'Namaz vakti',
-    eventKey:data.eventKey,body:n.request.content.body??'',
-    receivedAt:Date.now(),cityId:Number.isSafeInteger(city)?city:null,
-  };
+  return null;
 }

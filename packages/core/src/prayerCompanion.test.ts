@@ -319,3 +319,63 @@ test('widget timeline stays off the JS-thread critical path: one formatter, no r
   assert.throws(()=>prayerInstant('2026-11-14','24:00'),
     'cached instants never bypass validation of new clocks');
 });
+
+// Notlar-2 §11 (owner, 08.12.2026): reminders 0-60 minutes on a slider,
+// Güneş like the others, Sesli/Sessiz with Hayye ale's-salâh, Ayet-i Kerime.
+test('any minute 0-60 before a prayer, and Güneş reminds like the others',async()=>{
+ const {ALERT_LEAD_MAX,isAlertLead}=await import('./prayerCompanion.ts');
+ assert.equal(ALERT_LEAD_MAX,60);
+ assert.ok(isAlertLead(0)&&isAlertLead(7)&&isAlertLead(60));
+ assert.ok(!isAlertLead(61)&&!isAlertLead(-1)&&!isAlertLead(2.5));
+ const config=validateAlertSettings({...DEFAULT_ALERT_SETTINGS,enabled:true,rules:{
+   ...DEFAULT_ALERT_SETTINGS.rules,
+   gunes:{enabled:true,atTime:true,minutesBefore:7},
+   ogle:{enabled:true,atTime:false,minutesBefore:23},
+ }});
+ const events=createPrayerAlertPlan([base,next],config,prayerInstant('2026-11-14','00:00'));
+ assert.equal(events.find(e=>e.key==='2026-11-14:gunes:before:7')?.fireAt,prayerInstant('2026-11-14','07:36'));
+ assert.equal(events.find(e=>e.key==='2026-11-14:gunes:atTime:0')?.fireAt,prayerInstant('2026-11-14','07:43'));
+ assert.equal(events.find(e=>e.key==='2026-11-14:ogle:before:23')?.fireAt,prayerInstant('2026-11-14','12:30'));
+ assert.ok(!events.some(e=>e.key==='2026-11-14:ogle:atTime:0'));
+});
+test('Hayye ale\'s-salâh only when one of the five prayers comes in',async()=>{
+ const {alertSoundFor,SALAVAT_AVAILABLE}=await import('./prayerCompanion.ts');
+ const hayya={sound:'hayya' as const};
+ for(const prayer of ['imsak','ogle','ikindi','aksam','yatsi'] as const)
+   assert.equal(alertSoundFor({kind:'atTime',prayer},hayya),'hayya',prayer);
+ assert.equal(alertSoundFor({kind:'atTime',prayer:'gunes'},hayya),'default','sunrise is no prayer time');
+ assert.equal(alertSoundFor({kind:'before',prayer:'aksam'},hayya),'default','never before the time');
+ assert.equal(alertSoundFor({kind:'atTime',prayer:'ogle'},{sound:'silent'}),'silent');
+ assert.equal(alertSoundFor({kind:'atTime',prayer:'ogle'},{sound:'default'}),'default');
+ // Salavat waits for its recording: a saved choice falls back, never fails.
+ if(!SALAVAT_AVAILABLE)
+   assert.equal(validateAlertSettings({...DEFAULT_ALERT_SETTINGS,sound:'salavat'}).sound,'default');
+});
+test('Ayet-i Kerime: off by default, before and/or after each chosen time',async()=>{
+ const {createVerseAlertPlan,withVersesEnabled,DEFAULT_VERSE_SETTINGS}=await import('./prayerCompanion.ts');
+ const now=prayerInstant('2026-11-14','00:00');
+ // Settings saved before the verses existed still load, with verses off.
+ const {verses:_,...older}=DEFAULT_ALERT_SETTINGS;
+ assert.equal(validateAlertSettings(older).verses.enabled,false);
+ assert.deepEqual(createVerseAlertPlan([base,next],DEFAULT_ALERT_SETTINGS,now),[]);
+ // Turning it on with nothing chosen picks the five prayers, before.
+ const on=withVersesEnabled(DEFAULT_ALERT_SETTINGS,true);
+ assert.deepEqual(PRAYER_KEYS.filter(k=>on.verses.rules[k].enabled),['imsak','ogle','ikindi','aksam','yatsi']);
+ const plan=createVerseAlertPlan([base,next],on,now);
+ assert.equal(plan.length,10);
+ assert.equal(plan[0].key,'ayet:2026-11-14:imsak:before:10');
+ assert.equal(plan[0].fireAt,prayerInstant('2026-11-14','06:05'));
+ // Both sides of one time, own minutes each; the prayer alerts stay off.
+ const both=validateAlertSettings({...on,verses:{enabled:true,rules:{...DEFAULT_VERSE_SETTINGS.rules,
+   ogle:{enabled:true,before:true,beforeMinutes:1,after:true,afterMinutes:60}}}});
+ const ogle=createVerseAlertPlan([base],both,now);
+ assert.deepEqual(ogle.map(e=>e.fireAt),[prayerInstant('2026-11-14','12:52'),prayerInstant('2026-11-14','13:53')]);
+ assert.equal(createPrayerAlertPlan([base],both,now).length,0);
+ // Out of range minutes are refused.
+ for(const minutes of [0,61,1.5])
+   assert.throws(()=>validateAlertSettings({...both,verses:{enabled:true,rules:{...both.verses.rules,
+     ogle:{...both.verses.rules.ogle,afterMinutes:minutes}}}}));
+ // A verse already past is never scheduled; turning off clears all.
+ assert.equal(createVerseAlertPlan([base],both,prayerInstant('2026-11-14','13:00')).length,1);
+ assert.deepEqual(createVerseAlertPlan([base,next],withVersesEnabled(on,false),now),[]);
+});

@@ -54,6 +54,12 @@ assert.doesNotMatch(header,/setMode|Koyu temaya geç|name="bell"|router\.push\('
   const more=read('apps/mobile/src/app/(tabs)/more.tsx');
   assert.match(more,/setMode\(item\.value\)/,'theme stays reachable in Diğer');
   assert.match(more,/router\.push\('\/companion'\)/,'alerts stay reachable in Diğer');
+  // Notlar-2 §10: Bildirimler and Widgetlar are two headings, in that order.
+  assert.match(more,/router\.push\('\/widgets'\)/,'widgets have their own heading');
+  assert.doesNotMatch(more,/Widget ve Bildirimler/);
+  assert.ok(more.indexOf('>Bildirimler</Text>')>0&&
+    more.indexOf('>Bildirimler</Text>')<more.indexOf('>Widgetlar</Text>'),'Widgetlar after Bildirimler');
+  assert.match(read('apps/mobile/src/app/_layout.tsx'),/<Stack\.Screen name="widgets" options=\{\{presentation:'card'\}\}\/>/);
 }
 assert.doesNotMatch(header,/minHeight:6\d|actionSize|height:actionSize/,'no tile sizes itself');
 // Owner (29.11.2026): the gap after the location sits on the screen's middle
@@ -564,14 +570,17 @@ assert.match(wheel,/kerahetClock:\{fontVariant:\['tabular-nums'\]\}/);
 
 // Reminders screen: each section title shares its row with a switch or a
 // button. The title takes only the width left beside it (9pt gap) and
-// shrinks to fit on one line instead of running under the control.
+// shrinks to fit on one line instead of running under the control; the
+// long "Cami Buluşmaları, Duyurular, Programlar" wraps to two lines instead.
 assert.match(reminders,/const SECTION_TITLE_FIT=\{numberOfLines:1,adjustsFontSizeToFit:true,minimumFontScale:\.65\} as const;/);
 assert.match(reminders,/sectionHeader:\{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:9\}/);
 assert.match(reminders,/sectionLead:\{flex:1,flexDirection:'row',gap:8,alignItems:'center'\}/);
 assert.match(reminders,/sectionTitle:\{flexShrink:1,/);
 const sectionHeaders=(reminders.match(/<View style=\{styles\.sectionHeader\}>/g)??[]).length;
 const fittedTitles=(reminders.match(
-  /<View style=\{styles\.sectionHeader\}>\s*<View style=\{styles\.sectionLead\}>\s*<[A-Za-z]+ name="[\w-]+" size=\{\d+\} color=\{colors\.gold\}\/>\s*<Text \{\.\.\.SECTION_TITLE_FIT\} style=\{\[styles\.sectionTitle,/g)??[]).length;
+  /<View style=\{styles\.sectionHeader\}>\s*<View style=\{styles\.sectionLead\}>\s*<[A-Za-z]+ name="[\w-]+" size=\{\d+\} color=\{colors\.gold\}\/>\s*<Text (?:\{\.\.\.SECTION_TITLE_FIT\}|numberOfLines=\{2\}) style=\{\[styles\.sectionTitle,/g)??[]).length;
+assert.equal((reminders.match(/<Text numberOfLines=\{2\} style=\{\[styles\.sectionTitle,/g)??[]).length,1,
+  'only the announcements title wraps');
 assert.ok(sectionHeaders>=4&&fittedTitles===sectionHeaders,
   'every reminders section title fits beside its switch or button ('+fittedTitles+'/'+sectionHeaders+')');
 assert.match(reminders,/<Text \{\.\.\.SECTION_TITLE_FIT\}[^>]*>\s*Namaz Vakti Hatırlatmaları\s*<\/Text>/);

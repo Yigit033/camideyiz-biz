@@ -19,7 +19,7 @@ const nativeBridge=read('apps/mobile/src/features/widgets/widgetNativeDiagnostic
 const service=read('apps/mobile/src/features/widgets/widgetBackground.ts');
 const panel=read('apps/mobile/src/features/widgets/Widget3Diagnostics.tsx');
 const companion=read('apps/mobile/src/features/companion/CompanionProvider.tsx');
-const screen=read('apps/mobile/src/app/companion.tsx');
+const screen=read('apps/mobile/src/app/widgets.tsx');
 
 assert.match(cache,/WIDGET_CACHE_MAX_AGE_MS=16\*24\*60\*60_000/,
   '16 days of verified published coverage must remain usable offline');

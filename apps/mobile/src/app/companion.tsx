@@ -1,84 +1,80 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useRef,useState,type ReactNode} from 'react';
 import {
   Alert,Linking,Platform,Pressable,ScrollView,StyleSheet,Switch,Text,View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {router} from 'expo-router';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
-import * as Notifications from 'expo-notifications';
-import {PRAYER_KEYS,voicedAdhanPrayers,
-  type AlertSound,type PrayerKey,type PrayerSchedule} from '@camideyiz/core';
+import {
+  ALERT_LEAD_MAX,HAYYA_CLIP_SECONDS,PRAYER_KEYS,SALAVAT_AVAILABLE,VERSE_MINUTES_MAX,
+  VERSE_MINUTES_MIN,voicedAdhanPrayers,
+  type AlertSound,type PrayerKey,
+} from '@camideyiz/core';
 import {Atmosphere} from '@/components/LuxuryArtwork';
+import {MinuteSlider} from '@/components/MinuteSlider';
 import {useAppTheme} from '@/theme/ThemeProvider';
-import {useSharedPrayerSource} from '@/features/prayer/PrayerSourceProvider';
 import {useCompanion} from '@/features/companion/CompanionProvider';
-import {CHANNEL_AUDIBLE,CHANNEL_SILENT,setPrayerChannels} from '@/features/companion/notificationService';
+import {hayyaSoundAvailable} from '@/features/companion/notificationService';
 import {isExpoGoRuntime} from '@/features/native/nativeRuntime';
 import {nativeAdhanSupported,nativeAdhanStatus,openAdhanSettings}
   from '@/features/companion/nativeAdhan';
 import {AdhanPanel} from '@/features/companion/AdhanPanel';
-import {Widget3Diagnostics} from '@/features/widgets/Widget3Diagnostics';
-import {WidgetPreview} from '@/features/widgets/WidgetPreview';
+import {useAdhanPlayback} from '@/features/adhan/AdhanPlaybackProvider';
 
+/**
+ * Bildirimler (owner, Notlar-2 §10–11, 08.12.2026): its own page, apart from
+ * the widgets. Namaz vakti hatırlatmaları (how they sound, and per prayer
+ * time an at-time reminder and one before it, 0–60 minutes on a slider),
+ * Ayet-i Kerime (a verse before and/or after each prayer time), Camideyiz
+ * Biz's own messages, and the history of everything but prayer reminders.
+ */
 const NAMES:Record<PrayerKey,string>={
   imsak:'İmsak',gunes:'Güneş',ogle:'Öğle',ikindi:'İkindi',aksam:'Akşam',yatsi:'Yatsı',
 };
 const ICONS:Record<PrayerKey,keyof typeof Feather.glyphMap>={
   imsak:'moon',gunes:'sunrise',ogle:'sun',ikindi:'clock',aksam:'sunset',yatsi:'moon',
 };
-const LEADS=[0,5,10,15,30,45,60] as const;
 /** Section titles stay on one line and shrink to fit beside their control. */
 const SECTION_TITLE_FIT={numberOfLines:1,adjustsFontSizeToFit:true,minimumFontScale:.65} as const;
-const SOUND_OPTIONS:readonly {id:AlertSound;label:string;icon:keyof typeof Feather.glyphMap}[]=[
-  {id:'default',label:'Bildirim sesi',icon:'bell'},
-  {id:'adhan',label:'Ezan',icon:'volume-2'},
-  {id:'silent',label:'Sessiz',icon:'volume-x'},
-];
+type AudibleSound=Exclude<AlertSound,'silent'>;
+const LEAD_TICKS=[0,15,30,45,60] as const;
+const VERSE_TICKS=[1,15,30,45,60] as const;
+const before=(minutes:number)=>minutes===0?'Yok':minutes+' dk önce';
 
-function InfoPill({text,icon}:{
-  text:string;icon:keyof typeof Feather.glyphMap;
+function Check({checked,label,onPress,disabled=false}:{
+  checked:boolean;label:string;onPress:()=>void;disabled?:boolean;
 }){
   const {colors}=useAppTheme();
-  return <View style={[styles.infoPill,{borderColor:colors.border,backgroundColor:colors.soft}]}>
-    <Feather name={icon} size={13} color={colors.gold}/>
-    <Text style={{color:colors.text,fontSize:10,fontWeight:'700'}}>{text}</Text>
-  </View>;
+  return <Pressable accessibilityRole="checkbox" accessibilityState={{checked,disabled}}
+    onPress={onPress} disabled={disabled} hitSlop={6}
+    style={{flexDirection:'row',alignItems:'center',gap:8,opacity:disabled?.5:1}}>
+    <Feather name={checked?'check-square':'square'} size={18} color={colors.emerald}/>
+    <Text style={{color:colors.text,fontSize:12,fontWeight:'700'}}>{label}</Text>
+  </Pressable>;
 }
-function WidgetShowcase(){
+
+function SliderRow({title,value,min,max,ticks,format,onChange,disabled,label}:{
+  title:ReactNode;value:number;min:number;max:number;ticks:readonly number[];
+  format:(v:number)=>string;onChange:(v:number)=>void;disabled?:boolean;label:string;
+}){
   const {colors}=useAppTheme();
-  const source=useSharedPrayerSource();
-  const days=useMemo(():readonly PrayerSchedule[]=>{
-    const d=source.days;
-    if(!d||d.city.id!==source.place?.id)return [];
-    return d.source==='idamedya-diyanet-republished'?d.upcoming:[d.today,d.next];
-  },[source.days,source.place?.id]);
-  return <View style={{gap:11}}>
-    <View style={styles.sectionHeader}>
-      <View style={styles.sectionLead}>
-        <MaterialCommunityIcons name="widgets-outline" size={21} color={colors.gold}/>
-        <Text {...SECTION_TITLE_FIT} style={[styles.sectionTitle,{color:colors.text}]}>
-          Ana ekran widget’ları
-        </Text>
-      </View>
-      <InfoPill icon="smartphone" text="Önizleme"/>
+  return <View style={{gap:2}}>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+      {title}
+      <Text style={{color:disabled?colors.muted:colors.gold,fontSize:12,fontWeight:'800',
+        fontVariant:['tabular-nums']}}>{format(value)}</Text>
     </View>
-    <WidgetPreview days={days} dark={colors.isDark}/>
+    <MinuteSlider value={value} min={min} max={max} ticks={ticks} format={format}
+      onChange={onChange} disabled={disabled} label={label}/>
   </View>;
 }
 
-export default function CompanionScreen(){
+export default function NotificationsScreen(){
   const {colors}=useAppTheme();
   const companion=useCompanion();
-  const source=useSharedPrayerSource();
-  const {settings,permission,sync,ready,settings:alerts}=companion;
+  const preview=useAdhanPlayback();
+  const {settings,permission,sync,ready}=companion;
   const announcement=companion.announcement;
-  const allAtTime=(['imsak','ogle','ikindi','aksam','yatsi'] as const)
-    .every(key=>settings.rules[key].enabled&&settings.rules[key].atTime);
-  const nextReminder=sync.nextAt
-    ?new Date(sync.nextAt).toLocaleString('tr-TR',{
-      timeZone:'Europe/Istanbul',day:'numeric',month:'short',hour:'2-digit',
-      minute:'2-digit',
-    }):null;
   const [working,setWorking]=useState(false);
   // One source of truth: the provider tracks Android "Alarms & reminders"
   // access, refreshes it on return from Settings and re-arms reminders.
@@ -86,7 +82,25 @@ export default function CompanionScreen(){
   const exactMissing=Platform.OS==='android'&&exactAlarms===false;
   // The full ezan is native Android playback; Expo Go and iOS never offer it.
   const adhanAvailable=Platform.OS==='android'&&!isExpoGoRuntime();
+  const hayyaAvailable=hayyaSoundAvailable();
   const voicedNow=new Set<PrayerKey>(voicedAdhanPrayers(settings));
+  const audible=settings.sound!=='silent';
+  // Sesli brings back the last sound chosen this visit.
+  const lastAudible=useRef<AudibleSound>(settings.sound!=='silent'?settings.sound
+    :hayyaAvailable?'hayya':'default');
+  if(settings.sound!=='silent')lastAudible.current=settings.sound;
+  const SOUNDS:readonly {id:AudibleSound;title:string;detail:string;shown:boolean;
+    icon:keyof typeof MaterialCommunityIcons.glyphMap}[]=[
+    {id:'hayya',title:'Hayye ale’s-salâh',detail:'Vakit girince ezandan',
+      shown:hayyaAvailable,icon:'account-voice'},
+    {id:'salavat',title:'Salavat',detail:'Vakit girince salavat',
+      shown:SALAVAT_AVAILABLE,icon:'star-crescent'},
+    {id:'default',title:'Telefonun bildirim sesi',detail:'Telefonunda seçili ses',
+      shown:true,icon:'bell-ring-outline'},
+    {id:'adhan',title:'Ezan',detail:'Seçtiğin vakitlerde tam ezan okunur',
+      shown:adhanAvailable,icon:'mosque'},
+  ];
+
   const openExactAccess=()=>void companion.requestExactAlarms().catch(()=>
     openAdhanSettings('exact').catch(()=>
       Alert.alert('Ayar açılamadı','Uygulama izinlerinden “Alarmlar ve hatırlatıcılar” iznini aç.')));
@@ -97,6 +111,9 @@ export default function CompanionScreen(){
         :'Bildirimlerin tam vaktinde gelmesi için “Alarmlar ve hatırlatıcılar” iznini aç.',
       [{text:'Daha sonra',style:'cancel'},{text:'İzni aç',onPress:openExactAccess}]);
   };
+  const askPermission=()=>Alert.alert('Bildirim izni gerekli',
+    'Bildirimler için telefon ayarlarından bildirim izni ver.',
+    [{text:'Kapat'},{text:'Sistem ayarları',onPress:()=>void Linking.openSettings()}]);
   const selectSound=async(choice:AlertSound)=>{
     if(choice!=='adhan'){companion.setSound(choice);return;}
     if(!nativeAdhanSupported){
@@ -117,45 +134,25 @@ export default function CompanionScreen(){
     const native=await nativeAdhanStatus().catch(()=>null);
     if(native?.supported&&!native.exactPermission)askExactAlarms('adhan');
   };
-
   const toggleMaster=async(next:boolean)=>{
     setWorking(true);
     try{
       const ok=await companion.setEnabled(next);
-      if(!ok)Alert.alert('Bildirim izni gerekli',
-        'Namaz vakti hatırlatmaları için telefon ayarlarından bildirim izni vermen gerekir.',
-        [{text:'Kapat'}, {text:'Sistem ayarları',onPress:()=>void Linking.openSettings()}]);
+      if(!ok)askPermission();
       else if(next&&exactMissing)askExactAlarms('notifications');
     }finally{setWorking(false);}
   };
-  // The ezan has its own "Vakitteki gibi dene" in the ezan panel; this one
-  // checks the notification path (early reminders, İmsak, fallbacks).
-  const test=async()=>{
-    if(permission!=='granted'){
-      Alert.alert('İzin gerekli','Önce bildirimleri etkinleştir.');return;
-    }
-    try{
-      await setPrayerChannels();
-      await Notifications.scheduleNotificationAsync({
-        content:{
-          title:'Camideyiz Biz · test bildirimi',
-          body:'Vakit hatırlatmaları için bildirim denemesi başarılı.',
-          sound:settings.sound==='silent'?false:'default',
-          data:{kind:'companion-test'},
-        },
-        trigger:{
-          type:Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-          seconds:5,
-          ...(isExpoGoRuntime()?{}:{
-            channelId:settings.sound==='silent'?CHANNEL_SILENT:CHANNEL_AUDIBLE,
-          }),
-        },
-      });
-      Alert.alert('Test ayarlandı','Test bildirimi yaklaşık 5 saniye sonra görüntülenecek.');
-    }catch{
-      Alert.alert('Test yapılamadı','Bildirim ayarlarını ve izinlerini kontrol et.');
-    }
+  const toggleVerses=async(next:boolean)=>{
+    setWorking(true);
+    try{if(!await companion.setVersesEnabled(next))askPermission();}
+    finally{setWorking(false);}
   };
+  const hearingHayya=preview.clipping&&(preview.playing||preview.starting);
+  const listenHayya=()=>{
+    if(hearingHayya){preview.pause();return;}
+    void preview.playClip(HAYYA_CLIP_SECONDS.start,HAYYA_CLIP_SECONDS.end);
+  };
+
   return <SafeAreaView edges={['top']} style={{flex:1,backgroundColor:colors.canvas}}>
     <Atmosphere dark={colors.isDark}/>
     <ScrollView showsVerticalScrollIndicator={false}
@@ -167,17 +164,14 @@ export default function CompanionScreen(){
         </Pressable>
         <View style={{flex:1,gap:4}}>
           <Text style={{fontFamily:'serif',fontSize:28,fontWeight:'700',color:colors.text}}>
-            Widget ve Bildirimler
+            Bildirimler
           </Text>
           <Text style={{fontSize:11,color:colors.muted,lineHeight:17}}>
-            Vakitleri ana ekranında gör, hatırlatmalarını yönet.
+            Namaz vakitleri, ayetler ve duyurular
           </Text>
         </View>
       </View>
-      <View style={[styles.panel,{backgroundColor:colors.surface,borderColor:colors.border}]}>
-        <WidgetShowcase/>
-      </View>
-      <Widget3Diagnostics/>
+
       <View style={[styles.panel,{backgroundColor:colors.surface,borderColor:colors.border}]}>
         <View style={styles.sectionHeader}>
           <View style={styles.sectionLead}>
@@ -195,90 +189,71 @@ export default function CompanionScreen(){
             thumbColor={settings.enabled?'#F5D6A4':'#FFFFFF'}/>
         </View>
         <Text style={{fontSize:11,color:colors.muted,lineHeight:18}}>
-          Vakit girdiğinde ya da 5–60 dakika önce hatırlatma al.
+          Vakit girdiğinde ya da öncesindeki hatırlatmalar
         </Text>
-        <View style={{gap:8}}>
-          <Text style={{fontSize:12,color:colors.text,fontWeight:'800'}}>Vakit geldiğinde</Text>
+        <View style={{gap:9}}>
+          <Text style={{fontSize:13,color:colors.text,fontWeight:'800'}}>Bildirim nasıl gelsin?</Text>
           <View accessibilityRole="radiogroup"
             style={[styles.segment,{backgroundColor:colors.soft,borderColor:colors.border}]}>
-            {SOUND_OPTIONS.filter(option=>option.id!=='adhan'||adhanAvailable).map(option=>{
-              const selected=settings.sound===option.id;
-              return <Pressable key={option.id}
-                accessibilityRole="radio" accessibilityState={{selected}}
-                accessibilityLabel={option.label}
-                onPress={()=>void selectSound(option.id)}
+            {([['audible','Sesli','volume-2'],['silent','Sessiz','volume-x']] as const).map(([id,label,icon])=>{
+              const selected=id==='silent'?!audible:audible;
+              return <Pressable key={id} accessibilityRole="radio" accessibilityState={{selected}}
+                accessibilityLabel={label}
+                onPress={()=>void selectSound(id==='silent'?'silent':lastAudible.current)}
                 style={[styles.soundOption,{
                   backgroundColor:selected?colors.accentStrong:'transparent',
                   borderColor:selected?colors.gold:'transparent'}]}>
-                {option.id==='adhan'
-                  ?<MaterialCommunityIcons name="mosque" size={17}
-                    color={selected?'#FFFFFF':colors.gold}/>
-                  :<Feather name={option.icon} size={16}
-                    color={selected?'#FFFFFF':colors.gold}/>}
-                <Text style={{fontSize:12,fontWeight:'800',
-                  color:selected?'#FFFFFF':colors.text}}>{option.label}</Text>
+                <Feather name={icon} size={16} color={selected?'#FFFFFF':colors.gold}/>
+                <Text style={{fontSize:12.5,fontWeight:'800',
+                  color:selected?'#FFFFFF':colors.text}}>{label}</Text>
               </Pressable>;
             })}
           </View>
-          <Text style={{fontSize:10.5,color:colors.muted,lineHeight:16}}>
-            {settings.sound==='adhan'
-              ?'Seçtiğin vakitlerde bildirim yerine ezan okunur.'
-              :settings.sound==='silent'
-                ?'Bildirimler sessiz gelir.'
-                :'Bildirimler telefonun bildirim sesiyle gelir.'}
-          </Text>
+          {audible?<View accessibilityRole="radiogroup" style={{gap:7}}>
+            {SOUNDS.filter(sound=>sound.shown).map(sound=>{
+              const selected=settings.sound===sound.id;
+              return <Pressable key={sound.id} accessibilityRole="radio"
+                accessibilityState={{selected}} accessibilityLabel={sound.title+', '+sound.detail}
+                onPress={()=>void selectSound(sound.id)}
+                style={[styles.soundCard,{backgroundColor:selected?colors.soft:colors.surface,
+                  borderColor:selected?colors.gold:colors.border}]}>
+                <Feather name={selected?'check-circle':'circle'} size={18}
+                  color={selected?colors.gold:colors.muted}/>
+                <MaterialCommunityIcons name={sound.icon} size={19} color={colors.gold}/>
+                <View style={{flex:1,gap:2}}>
+                  <Text style={{fontSize:12.5,fontWeight:'800',color:colors.text}}>{sound.title}</Text>
+                  <Text style={{fontSize:10.5,color:colors.muted}}>{sound.detail}</Text>
+                </View>
+                {sound.id==='hayya'?<Pressable accessibilityRole="button"
+                  accessibilityLabel={hearingHayya?'Dinlemeyi durdur':'Hayye ale’s-salâh sesini dinle'}
+                  onPress={listenHayya} hitSlop={6}
+                  style={[styles.listen,{borderColor:colors.gold,
+                    backgroundColor:hearingHayya?colors.accentStrong:colors.surface}]}>
+                  <Feather name={hearingHayya?'square':'play'} size={13}
+                    color={hearingHayya?'#FFFFFF':colors.gold}/>
+                  <Text style={{fontSize:11,fontWeight:'800',
+                    color:hearingHayya?'#FFFFFF':colors.text}}>{hearingHayya?'Durdur':'Dinle'}</Text>
+                </Pressable>:null}
+              </Pressable>;
+            })}
+          </View>:null}
           {settings.sound==='adhan'&&nativeAdhanSupported
             ?<AdhanPanel onAskExact={openExactAccess}/>:null}
-        </View>
-        <View style={[styles.note,{backgroundColor:colors.soft,borderColor:colors.border}]}>
-          <MaterialCommunityIcons name="mosque" size={21} color={colors.gold}/>
-          <View style={{flex:1,gap:7}}>
-            <Text style={{fontSize:13,fontWeight:'800',color:colors.text}}>
-              Beş vakitte bildir
-            </Text>
-            <Pressable accessibilityRole="button"
-              accessibilityState={{selected:allAtTime}}
-              onPress={()=>companion.setEzanAtTimeForAll(!allAtTime)}
-              disabled={!settings.enabled}
-              style={[styles.miniButton,{alignSelf:'flex-start',
-                backgroundColor:allAtTime?colors.accentStrong:colors.surface,
-                borderWidth:allAtTime?0:1,borderColor:colors.border,
-                opacity:settings.enabled?1:.5}]}>
-              <Feather name={allAtTime?'check-circle':'bell'} size={14}
-                color={allAtTime?'#FFFFFF':colors.gold}/>
-              <Text style={{fontSize:11,fontWeight:'800',
-                color:allAtTime?'#FFFFFF':colors.text}}>
-                {allAtTime?'Beş vakit açık':'Beş vakti etkinleştir'}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
-          <InfoPill text={permission==='granted'?'İzin verildi':
-            permission==='denied'?'İzin kapalı':'İzin bekleniyor'}
-            icon={permission==='granted'?'check-circle':'alert-circle'}/>
-          <InfoPill text={sync.scheduled+' planlanan uyarı'} icon="calendar"/>
-          <InfoPill text={source.place?.name??'Konum seçilmedi'} icon="map-pin"/>
-          {nextReminder?<InfoPill text={'Sıradaki: '+nextReminder} icon="clock"/>:null}
         </View>
         {sync.error?<Text style={{fontSize:11,color:'#D17E70'}}>
           Uyarı: {sync.error}
         </Text>:null}
         <View style={{gap:11}}>
           {PRAYER_KEYS.map(key=>{
-            const rule=alerts.rules[key],label=NAMES[key];
+            const rule=settings.rules[key],label=NAMES[key];
+            const open=settings.enabled&&rule.enabled;
             return <View key={key} style={[styles.ruleCard,{
               borderColor:colors.border,backgroundColor:colors.soft}]}>
               <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
                 <View style={[styles.prayerIcon,{backgroundColor:colors.surface}]}>
                   <Feather name={ICONS[key]} size={17} color={colors.gold}/>
                 </View>
-                <View style={{flex:1,gap:3}}>
-                  <Text style={{color:colors.text,fontSize:14,fontWeight:'800'}}>{label}</Text>
-                  <Text style={{color:colors.muted,fontSize:10}}>
-                    {key==='gunes'?'Güneş doğuşu (ezan değil)':voicedNow.has(key)?'Vakitte ezan':'Vakit uyarısı'}
-                  </Text>
-                </View>
+                <Text style={{flex:1,color:colors.text,fontSize:14,fontWeight:'800'}}>{label}</Text>
                 <Switch
                   accessibilityLabel={label+' bildirimini aç veya kapat'}
                   value={rule.enabled} disabled={!settings.enabled}
@@ -286,28 +261,16 @@ export default function CompanionScreen(){
                   trackColor={{false:colors.border,true:colors.emerald}}
                   thumbColor={rule.enabled?'#F4D49C':'#FFFFFF'}/>
               </View>
-              {settings.enabled&&rule.enabled?<View style={{gap:9,marginTop:3}}>
-                <Pressable accessibilityRole="checkbox" accessibilityState={{checked:rule.atTime}}
-                  onPress={()=>companion.setRule(key,{atTime:!rule.atTime})}
-                  style={{flexDirection:'row',alignItems:'center',gap:8}}>
-                  <Feather name={rule.atTime?'check-square':'square'}
-                    size={18} color={colors.emerald}/>
-                  <Text style={{color:colors.text,fontSize:12,fontWeight:'700'}}>{voicedNow.has(key)?'Vakit girdiğinde ezan okunsun':'Vakit girdiğinde hatırlat'}</Text>
-                </Pressable>
-                <Text style={{color:colors.muted,fontSize:10}}>Ek erken hatırlatma</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{gap:5}}>
-                  {LEADS.map(lead=><Pressable key={lead} accessibilityRole="button"
-                    accessibilityState={{selected:rule.minutesBefore===lead}}
-                    onPress={()=>companion.setRule(key,{minutesBefore:lead})}
-                    style={[styles.lead,{borderColor:rule.minutesBefore===lead?colors.gold:colors.border,
-                      backgroundColor:rule.minutesBefore===lead?colors.accentStrong:colors.surface}]}>
-                    <Text style={{color:rule.minutesBefore===lead?'#FFFFFF':colors.text,
-                      fontSize:11,fontWeight:'700'}}>
-                      {lead===0?'Yok':lead+' dk'}
-                    </Text>
-                  </Pressable>)}
-                </ScrollView>
+              {open?<View style={{gap:10,marginTop:3}}>
+                <Check checked={rule.atTime} onPress={()=>companion.setRule(key,{atTime:!rule.atTime})}
+                  label={key==='gunes'?'Güneş doğduğunda hatırlat'
+                    :voicedNow.has(key)?'Vakit girdiğinde ezan okunsun':'Vakit girdiğinde hatırlat'}/>
+                <SliderRow value={rule.minutesBefore} min={0} max={ALERT_LEAD_MAX} ticks={LEAD_TICKS}
+                  format={before} onChange={minutesBefore=>companion.setRule(key,{minutesBefore})}
+                  label={label+' öncesinde hatırlatma'}
+                  title={<Text style={{color:colors.text,fontSize:12,fontWeight:'700'}}>
+                    Öncesinde hatırlatma
+                  </Text>}/>
                 {!rule.atTime&&rule.minutesBefore===0?<Text style={{fontSize:10,color:'#D09660'}}>
                   Bu vakit için hiçbir uyarı seçilmedi.
                 </Text>:null}
@@ -349,34 +312,78 @@ export default function CompanionScreen(){
             </View>}
           </View>
         </View>:null}
-        <View style={{flexDirection:'row',gap:8}}>
-          <Pressable disabled={!settings.enabled||companion.syncing}
-            onPress={companion.refresh} accessibilityRole="button"
-            style={[styles.action,{flex:1,backgroundColor:colors.accentStrong,
-              opacity:!settings.enabled?.5:1}]}>
-            <Feather name="refresh-cw" color="#FFFFFF" size={16}/>
-            <Text style={{color:'#FFFFFF',fontWeight:'800',fontSize:12}}>Vakitleri eşitle</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" disabled={permission!=='granted'}
-            onPress={()=>void test()} style={[styles.action,{flex:1,backgroundColor:colors.soft,
-              opacity:permission!=='granted'?.5:1,borderWidth:1,borderColor:colors.border}]}>
-            <Feather name="send" color={colors.gold} size={16}/>
-            <Text style={{fontWeight:'800',fontSize:12,color:colors.text}}>Test bildirimi</Text>
-          </Pressable>
+      </View>
+
+      <View style={[styles.panel,{backgroundColor:colors.surface,borderColor:colors.border}]}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionLead}>
+            <MaterialCommunityIcons name="book-open-page-variant-outline" size={21} color={colors.gold}/>
+            <Text {...SECTION_TITLE_FIT} style={[styles.sectionTitle,{color:colors.text}]}>
+              Ayet-i Kerime
+            </Text>
+          </View>
+          <Switch
+            value={settings.verses.enabled}
+            disabled={!ready||working}
+            onValueChange={v=>void toggleVerses(v)}
+            accessibilityLabel="Ayet-i Kerime bildirimlerini etkinleştir"
+            trackColor={{false:colors.border,true:colors.emerald}}
+            thumbColor={settings.verses.enabled?'#F5D6A4':'#FFFFFF'}/>
+        </View>
+        <Text style={{fontSize:11,color:colors.muted,lineHeight:18}}>
+          Vakitten önce ya da sonra bir ayet ve meali
+        </Text>
+        <View style={{gap:11}}>
+          {PRAYER_KEYS.map(key=>{
+            const rule=settings.verses.rules[key],label=NAMES[key];
+            const open=settings.verses.enabled&&rule.enabled;
+            const after=(minutes:number)=>minutes+' dk sonra';
+            return <View key={key} style={[styles.ruleCard,{
+              borderColor:colors.border,backgroundColor:colors.soft}]}>
+              <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
+                <View style={[styles.prayerIcon,{backgroundColor:colors.surface}]}>
+                  <Feather name={ICONS[key]} size={17} color={colors.gold}/>
+                </View>
+                <Text style={{flex:1,color:colors.text,fontSize:14,fontWeight:'800'}}>{label}</Text>
+                <Switch
+                  accessibilityLabel={label+' için ayet bildirimini aç veya kapat'}
+                  value={rule.enabled} disabled={!settings.verses.enabled}
+                  onValueChange={v=>companion.setVerseRule(key,{enabled:v})}
+                  trackColor={{false:colors.border,true:colors.emerald}}
+                  thumbColor={rule.enabled?'#F4D49C':'#FFFFFF'}/>
+              </View>
+              {open?<View style={{gap:10,marginTop:3}}>
+                <SliderRow value={rule.beforeMinutes} min={VERSE_MINUTES_MIN} max={VERSE_MINUTES_MAX}
+                  ticks={VERSE_TICKS} format={before} disabled={!rule.before}
+                  onChange={beforeMinutes=>companion.setVerseRule(key,{beforeMinutes})}
+                  label={label+' vaktinden önce ayet'}
+                  title={<Check checked={rule.before} label="Önce"
+                    onPress={()=>companion.setVerseRule(key,{before:!rule.before})}/>}/>
+                <SliderRow value={rule.afterMinutes} min={VERSE_MINUTES_MIN} max={VERSE_MINUTES_MAX}
+                  ticks={VERSE_TICKS} format={after} disabled={!rule.after}
+                  onChange={afterMinutes=>companion.setVerseRule(key,{afterMinutes})}
+                  label={label+' vaktinden sonra ayet'}
+                  title={<Check checked={rule.after} label="Sonra"
+                    onPress={()=>companion.setVerseRule(key,{after:!rule.after})}/>}/>
+                {!rule.before&&!rule.after?<Text style={{fontSize:10,color:'#D09660'}}>
+                  Önce ya da Sonra’yı seç.
+                </Text>:null}
+              </View>:null}
+            </View>;
+          })}
         </View>
       </View>
-      {(announcement.available||announcement.enabled||
-        announcement.status==='pending-disable')?
+
       <View style={[styles.panel,{backgroundColor:colors.surface,borderColor:colors.border}]}>
         <View style={styles.sectionHeader}>
           <View style={styles.sectionLead}>
             <MaterialCommunityIcons name="bullhorn-outline" size={20} color={colors.gold}/>
-            <Text {...SECTION_TITLE_FIT} style={[styles.sectionTitle,{color:colors.text}]}>
-              Özel Duyurular
+            <Text numberOfLines={2} style={[styles.sectionTitle,{color:colors.text,fontSize:16}]}>
+              Cami Buluşmaları, Duyurular, Programlar
             </Text>
           </View>
           <Switch
-            accessibilityLabel="Ürün sahibinin duyuru bildirimlerine abone ol"
+            accessibilityLabel="Cami buluşmaları, duyurular ve programlar bildirimlerini aç veya kapat"
             value={announcement.enabled}
             disabled={!announcement.ready||announcement.status==='syncing'||
               (!announcement.available&&!announcement.enabled)}
@@ -385,22 +392,20 @@ export default function CompanionScreen(){
             thumbColor={announcement.enabled?'#F4D49C':'#FFFFFF'}/>
         </View>
         <Text style={{fontSize:11,color:colors.muted,lineHeight:18}}>
-          Camideyiz Biz duyurularını al.
+          Camideyiz Biz’in yazdığı mesajlar
         </Text>
         <View style={[styles.note,{backgroundColor:colors.soft,borderColor:colors.border}]}>
           <Feather name={announcement.status==='registered'?'check-circle':
-            announcement.status==='not-configured'?'shield':'info'}
+            announcement.status==='not-configured'?'clock':'info'}
             size={18} color={colors.gold}/>
-          <View style={{flex:1,gap:6}}>
-            <Text style={{fontSize:12,fontWeight:'800',color:colors.text}}>
-              {announcement.status==='registered'?'Duyurular açık':
-                announcement.status==='pending-disable'?'Duyurular kapatılıyor':
-                announcement.status==='not-configured'?'Duyurular yakında':
-                announcement.status==='error'?'Duyurulara bağlanılamadı, tekrar dene':
-                announcement.status==='syncing'?'Güncelleniyor…':
-                'Duyurular kapalı'}
-            </Text>
-          </View>
+          <Text style={{flex:1,fontSize:12,fontWeight:'800',color:colors.text}}>
+            {announcement.status==='registered'?'Açık':
+              announcement.status==='pending-disable'?'Kapatılıyor':
+              announcement.status==='not-configured'||!announcement.available?'Yakında':
+              announcement.status==='error'?'Bağlanılamadı, tekrar dene':
+              announcement.status==='syncing'?'Güncelleniyor…':
+              'Kapalı'}
+          </Text>
         </View>
         {announcement.available&&
           (announcement.enabled||announcement.status==='pending-disable')
@@ -413,7 +418,8 @@ export default function CompanionScreen(){
               Yeniden dene
             </Text>
           </Pressable>:null}
-      </View>:null}
+      </View>
+
       <View style={[styles.panel,{backgroundColor:colors.surface,borderColor:colors.border}]}>
         <View style={styles.sectionHeader}>
           <View style={styles.sectionLead}>
@@ -427,25 +433,33 @@ export default function CompanionScreen(){
           </Pressable>:null}
         </View>
         {companion.inbox.length?
-          companion.inbox.slice(0,40).map(item=><View key={item.id} style={[styles.inboxRow,{
-            borderColor:colors.border,backgroundColor:colors.soft}]}>
-            <Feather name="bell" size={17} color={colors.gold}/>
-            <View style={{flex:1,gap:4}}>
-              <Text style={{fontSize:12,fontWeight:'800',color:colors.text}}>{item.title}</Text>
-              <Text style={{fontSize:11,color:colors.muted}}>{item.body}</Text>
-              <Text style={{fontSize:9.5,color:colors.muted}}>
-                {new Date(item.receivedAt).toLocaleString('tr-TR')}
-              </Text>
-            </View>
-            <Pressable onPress={()=>companion.deleteInbox(item.id)}
-              accessibilityRole="button" accessibilityLabel="Bu geçmiş kaydını sil">
-              <Feather name="trash-2" size={17} color="#BF7770"/>
-            </Pressable>
-          </View>):
+          companion.inbox.slice(0,40).map(item=>{
+            const verse=item.eventKey.startsWith('ayet:');
+            return <View key={item.id} style={[styles.inboxRow,{
+              borderColor:colors.border,backgroundColor:colors.soft}]}>
+              <Pressable accessibilityRole={item.route?'button':undefined}
+                disabled={!item.route} onPress={()=>item.route&&router.push(item.route as never)}
+                style={{flex:1,flexDirection:'row',gap:10,alignItems:'flex-start'}}>
+                {verse?<MaterialCommunityIcons name="book-open-page-variant-outline" size={18} color={colors.gold}/>
+                  :<MaterialCommunityIcons name="bullhorn-outline" size={18} color={colors.gold}/>}
+                <View style={{flex:1,gap:4}}>
+                  <Text style={{fontSize:12,fontWeight:'800',color:colors.text}}>{item.title}</Text>
+                  <Text style={{fontSize:11,lineHeight:16,color:colors.muted}}>{item.body}</Text>
+                  <Text style={{fontSize:9.5,color:colors.muted}}>
+                    {new Date(item.receivedAt).toLocaleString('tr-TR')}
+                  </Text>
+                </View>
+              </Pressable>
+              <Pressable onPress={()=>companion.deleteInbox(item.id)} hitSlop={6}
+                accessibilityRole="button" accessibilityLabel="Bu geçmiş kaydını sil">
+                <Feather name="trash-2" size={17} color="#BF7770"/>
+              </Pressable>
+            </View>;
+          }):
           <View style={styles.emptyInbox}>
             <Feather name="bell-off" size={25} color={colors.gold}/>
-            <Text style={{fontSize:13,fontWeight:'700',color:colors.text}}>
-              Henüz alınmış hatırlatma yok
+            <Text style={{fontSize:13,fontWeight:'700',color:colors.text,textAlign:'center'}}>
+              Ayetler ve duyurular burada kalır
             </Text>
           </View>}
       </View>
@@ -462,20 +476,18 @@ const styles=StyleSheet.create({
   // 9pt gap), so a long title can never run under it.
   sectionLead:{flex:1,flexDirection:'row',gap:8,alignItems:'center'},
   sectionTitle:{flexShrink:1,fontFamily:'serif',fontSize:18,fontWeight:'700'},
-  infoPill:{paddingHorizontal:8,minHeight:26,borderWidth:1,borderRadius:15,
-    flexDirection:'row',gap:5,alignItems:'center'},
   note:{borderWidth:1,borderRadius:13,padding:11,flexDirection:'row',alignItems:'flex-start',gap:8},
   miniButton:{height:33,paddingHorizontal:10,borderRadius:11,
     flexDirection:'row',gap:6,alignItems:'center'},
   ruleCard:{borderWidth:1,borderRadius:16,padding:12,gap:8},
   prayerIcon:{width:33,height:33,borderRadius:12,alignItems:'center',justifyContent:'center'},
-  lead:{borderWidth:1,borderRadius:13,paddingHorizontal:11,minHeight:32,
-    justifyContent:'center',alignItems:'center'},
   segment:{borderWidth:1,borderRadius:15,padding:4,flexDirection:'row',gap:4},
   soundOption:{flex:1,borderWidth:1,minHeight:44,borderRadius:12,flexDirection:'row',
     alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:6},
-  action:{minHeight:45,borderRadius:13,flexDirection:'row',gap:7,
-    alignItems:'center',justifyContent:'center'},
+  soundCard:{borderWidth:1,borderRadius:14,minHeight:54,paddingHorizontal:11,paddingVertical:9,
+    flexDirection:'row',alignItems:'center',gap:9},
+  listen:{flexDirection:'row',alignItems:'center',gap:5,borderWidth:1,borderRadius:11,
+    paddingHorizontal:9,height:31},
   inboxRow:{borderWidth:1,borderRadius:14,padding:11,
     flexDirection:'row',alignItems:'flex-start',gap:10},
   emptyInbox:{alignItems:'center',gap:9,padding:22},

@@ -105,6 +105,20 @@ assert.match(configPlugin,/'SquarePrayerRingWidgetProvider'/);
   assert.deepEqual(shipped,['CompactPrayerWidgetProvider','NextWidePrayerWidgetProvider',
     'PrayerColumnWidgetProvider','PrayerDayWidgetProvider','PrayerDialListWidgetProvider',
     'PrayerRowWidgetProvider','PrayerStripWidgetProvider','PremiumPrayerRingWidgetProvider'],'the seven shipped widgets');
+  // Notlar-2 §12: the Widgetlar screen lists exactly the shipped widgets,
+  // under the names the picker shows.
+  const {WIDGET_CATALOG}=await import('../apps/mobile/src/features/widgets/widgetCatalog.ts');
+  assert.deepEqual(WIDGET_CATALOG.map(e=>e.provider).sort(),shipped,'the catalogue is the picker');
+  for(const entry of WIDGET_CATALOG){
+    const declared=configPlugin.match(new RegExp("\{name:'"+entry.provider+"',title:'([^']*)'"));
+    assert.equal(entry.title,declared?.[1],entry.provider+': the picker name');
+    assert.ok(entry.cols>=1&&entry.rows>=1&&entry.shows.length>0&&entry.pick.length>0,entry.provider);
+    // The size shown is the size the widget is added at.
+    const info=configPlugin.match(new RegExp("\\{name:'"+entry.provider+"',title:'[^']*',\\s*info:'(\\w+)'"))[1];
+    const xml=readFileSync(resolve(import.meta.dirname,'..','apps/mobile/plugins/widget-native',info+'.xml'),'utf8');
+    assert.equal(String(entry.cols),xml.match(/android:targetCellWidth="([0-9]+)"/)[1],entry.provider+': columns');
+    assert.equal(String(entry.rows),xml.match(/android:targetCellHeight="([0-9]+)"/)[1],entry.provider+': rows');
+  }
   // A hidden family is not declared at all (a disabled receiver still showed
   // as a black picker entry on ColorOS), and an earlier declaration is removed.
   assert.match(configPlugin,/if\(item\.hidden\)\{\n\s*application\.receiver=application\.receiver\.filter\(x=>!declared\(x\)\);\n\s*continue;\n\s*\}/,
