@@ -120,11 +120,12 @@ final class WidgetRenderPipeline {
                 return;
               }
               long renderAt=SystemClock.elapsedRealtime();
+              Throwable[] failures=new Throwable[dirty.length];
               int dispatched=WidgetBoundaryScheduler.renderWidgets(
-                  app,snapshot,installed,dirty,frames,generation);
+                  app,snapshot,installed,dirty,frames,generation,failures);
               long renderMs=SystemClock.elapsedRealtime()-renderAt;
               WidgetBoundaryScheduler.renderFinished(app,generation,
-                  familyKeys,signature,dispatched,renderMs);
+                  familyKeys,signature,dispatched,renderMs,failures);
             }catch(Throwable failure){
               // Render threads are bare executor threads: any Error escaping
               // them closes the app, so every one is recorded and dropped.

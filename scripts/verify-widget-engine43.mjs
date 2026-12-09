@@ -145,4 +145,31 @@ assert.match(precision,/dark\?'rgba\(16,48,71,\.94\)'/,'the dark card is midnigh
 assert.doesNotMatch(precision,/emerald/,'never green on the dark theme');
 assert.match(sched,/EXACT_PERMISSION|SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED/);
 
+// 7. Owner (09.12.2026, a 1×1 at "Kalan 0-5:42:3" hours after İmsak): no
+//    countdown is ever left running past zero.
+//    a) Each family paints on its own: one failing family never leaves the
+//       families after it on an old frame; it stays dirty and is retried.
+const paintBlocks=[...sched.matchAll(/if\(\w+\.length>0&&dirty\[(\d+)\]&&isCurrentGeneration\(generation\)\)\{\s*try\{/g)];
+assert.equal(paintBlocks.length,16,'all sixteen families paint inside their own try');
+assert.deepEqual(paintBlocks.map(m=>Number(m[1])).sort((a,b)=>a-b),[...Array(16).keys()]);
+for(let i=0;i<16;i++)
+  assert.match(sched,new RegExp(String.raw`\}catch\(Exception failure\)\{\s*failures\[${i}\]=failure;`),
+    `family ${i} records its own failure`);
+assert.match(sched,/static int renderWidgets\(Context context,JSONObject props,int\[\]\[\] widgetIds,\s*boolean\[\] dirty,Bitmap\[\] prepared,long generation,Throwable\[\] failures\)/);
+assert.match(sched,/if\(failures\[i\]==null\)\{\s*edit\.putString\("widgetFamilySignature"\+i,familyKeys\[i\]\);/,
+  'a failed family keeps its old signature, so it stays dirty');
+assert.match(sched,/edit\.putString\("lastFamilyError",familyError\)/);
+assert.match(sched,/result\.put\("lastFamilyError",local\.getString\("lastFamilyError",""\)\)/);
+assert.match(pipe,/Throwable\[\] failures=new Throwable\[dirty\.length\];[\s\S]*?renderWidgets\(\s*app,snapshot,installed,dirty,frames,generation,failures\);[\s\S]*?renderFinished\(app,generation,\s*familyKeys,signature,dispatched,renderMs,failures\);/);
+//    b) A repaint is armed at the very end of each shown countdown (the next
+//       prayer and the kerahet line), even past the calendar's last entry.
+assert.match(sched,/nextBoundary=countdownGuard\(nextBoundary,now,counted,kerahetUntil\(selection\)\);\s*if\(padCountdown&&counted>0&&nextBoundary>0\)/,
+  'the guard runs before the 10 h / 1 h crossings are added');
+assert.match(sched,/if\(target>now\+BOUNDARY_LEAD_MS&&\(guarded<=0\|\|target<guarded\)\)guarded=target;/);
+//    c) A render that never reports back is written off after 20 s instead
+//       of holding every later boundary as "already in flight".
+assert.match(sched,/static final long RENDER_STALL_MS=20_000;/);
+assert.match(sched,/pendingSignature=inventory\.signature;\s*pendingSince=SystemClock\.elapsedRealtime\(\);/);
+assert.match(sched,/\}else if\(renderPending&&\s*SystemClock\.elapsedRealtime\(\)-pendingSince>RENDER_STALL_MS\)\{\s*(?:\/\/[^\n]*\n\s*)*latestGeneration\+\+;\s*renderPending=false;\s*pendingSignature="";\s*renderStalls\+\+;/);
+
 console.log('Widget Engine 4.3: exact on-time switch with safe fallback, launcher day/night theme, real light rings, picker previews and latest-wins render queue verified');

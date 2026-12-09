@@ -34,6 +34,7 @@ assert.equal(shouldSkipWidgetHeadlessRefresh(good,now),true);
 for(const patch of [
   {supported:false},{persisted:false},{hasTimeline:false},{lastReady:false},
   {brandAssetVersion:WIDGET_BRAND_ASSET_VERSION-1},{nativeRenderPending:true},
+  {lastFamilyError:'compact: IllegalStateException: boom'},
   {nativeCityId:9541},{activeCityId:0},{lastError:'disk'},
   {lastTransferError:'district mismatch'},
   {calendarSourceAt:now-HEADLESS_MAX_SOURCE_AGE_MS-1},

@@ -84,10 +84,18 @@ public final class WidgetBoundaryScheduler {
   private static volatile boolean renderPending=false;
   private static volatile long latestGeneration=0;
   private static volatile String pendingSignature="";
+  // When the in-flight render was queued (elapsedRealtime) and how many
+  // renders never reported back and were written off (refresh).
+  private static volatile long pendingSince=0;
+  private static volatile long renderStalls=0;
+  /** A render that has not reported back within this time is lost: a killed
+   * worker or a dropped job must never hold the widgets on an old frame. */
+  static final long RENDER_STALL_MS=20_000;
+  // 7: every family paints on its own and countdown guards (09.12.2026);
   // 6: larger brand marks, outlined 1×1 with the kerahet outline, six-prayer
   // row/column families (5: theme-specific marks; 4: day/night layouts).
   // Forces one clean repaint of every pinned widget after upgrade.
-  private static final int BRAND_VERSION=6;
+  private static final int BRAND_VERSION=7;
   // The boundary alarm fires AT the published prayer minute. A delivery
   // that lands a moment early/late must already present the new interval,
   // so the launcher Chronometer never shows a negative "−00:01" countdown.
@@ -478,6 +486,11 @@ public final class WidgetBoundaryScheduler {
       AlarmManager alarms=(AlarmManager)app.getSystemService(Context.ALARM_SERVICE);
       padCountdown=alarms!=null&&exactAlarmAllowed(alarms);
       long counted=selection.optBoolean("ready",false)?selection.optLong("nextAt",0):0;
+      // The launcher's countdown never stops at zero by itself (owner,
+      // 09.12.2026: a 1×1 read "Kalan 0-5:42:3" after İmsak). Whatever the
+      // calendar holds, a repaint is armed at the very second each shown
+      // countdown ends: the next prayer and the kerahet line's end.
+      nextBoundary=countdownGuard(nextBoundary,now,counted,kerahetUntil(selection));
       if(padCountdown&&counted>0&&nextBoundary>0){
         for(long crossing:new long[]{counted-10*HOUR_MS,counted-HOUR_MS})
           if(crossing>now+BOUNDARY_LEAD_MS&&crossing<nextBoundary)nextBoundary=crossing;
@@ -495,6 +508,14 @@ public final class WidgetBoundaryScheduler {
         latestGeneration++;
         renderPending=false;
         pendingSignature="";
+      }else if(renderPending&&
+          SystemClock.elapsedRealtime()-pendingSince>RENDER_STALL_MS){
+        // The in-flight render never reported back: write it off, so this
+        // boundary paints instead of waiting on a frame that will not come.
+        latestGeneration++;
+        renderPending=false;
+        pendingSignature="";
+        renderStalls++;
       }
       String[] keys=familyKeys(app,selection,inventory.ids);
       boolean[] dirty=new boolean[NAMES.length];
@@ -543,6 +564,7 @@ public final class WidgetBoundaryScheduler {
           long requestGeneration=latestGeneration;
           renderPending=true;
           pendingSignature=inventory.signature;
+          pendingSince=SystemClock.elapsedRealtime();
           // Snapshot and host IDs are immutable for this generation.
           WidgetRenderPipeline.enqueue(app,new JSONObject(selection.toString()),
               inventory.ids,dirty,keys,inventory.signature,requestGeneration,onRendered);
@@ -569,6 +591,21 @@ public final class WidgetBoundaryScheduler {
         Log.w(TAG,"Slow coordinator stage "+lastRefreshMs+"ms, reason="+reason);
       if(!scheduled&&onRendered!=null)onRendered.run();
     }
+  }
+
+  /** The earliest of the boundary and the shown countdowns' ends still
+   * ahead; 0 stays "no alarm" only when no countdown is running. */
+  static long countdownGuard(long nextBoundary,long now,long... targets){
+    long guarded=nextBoundary;
+    for(long target:targets)
+      if(target>now+BOUNDARY_LEAD_MS&&(guarded<=0||target<guarded))guarded=target;
+    return guarded;
+  }
+
+  /** The kerahet line's countdown end, or 0 (PrayerWidgetSnapshot.kerahetLine). */
+  private static long kerahetUntil(JSONObject props){
+    JSONObject line=props.optBoolean("ready",false)?props.optJSONObject("kerahetLine"):null;
+    return line==null||line.isNull("until")?0:line.optLong("until",0);
   }
 
   private static String launcherShortName(int index){
@@ -624,15 +661,27 @@ public final class WidgetBoundaryScheduler {
   }
 
   static synchronized void renderFinished(Context context,long generation,
-      String[] familyKeys,String signature,int dispatched,long duration){
+      String[] familyKeys,String signature,int dispatched,long duration,
+      Throwable[] failures){
     if(!isCurrentGeneration(generation))return;
     SharedPreferences local=prefs(context);
     SharedPreferences.Editor edit=local.edit()
         .putString("lastRenderSignature",signature)
         .putLong("lastHostDispatchAt",System.currentTimeMillis())
         .remove("lastError");
-    for(int i=0;i<NAMES.length;i++)
-      edit.putString("widgetFamilySignature"+i,familyKeys[i]);
+    String familyError="";
+    for(int i=0;i<NAMES.length;i++){
+      if(failures[i]==null){
+        edit.putString("widgetFamilySignature"+i,familyKeys[i]);
+      }else if(familyError.isEmpty()){
+        // Its old signature stays: the family is dirty and retried at the
+        // next boundary, ring turn or launcher update.
+        familyError=launcherShortName(i)+": "+failures[i].getClass().getSimpleName()+
+            ": "+failures[i].getMessage();
+      }
+    }
+    if(familyError.isEmpty())edit.remove("lastFamilyError");
+    else edit.putString("lastFamilyError",familyError);
     edit.apply();
     lastRenderMs=duration;
     dispatchedFamilies+=dispatched;
@@ -790,8 +839,14 @@ public final class WidgetBoundaryScheduler {
         PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   }
 
+  /**
+   * Every family paints on its own (owner, 09.12.2026): one family's failure
+   * is recorded in failures[] and never leaves the families after it on an
+   * old frame, whose countdown would run on past zero.
+   */
   static int renderWidgets(Context context,JSONObject props,int[][] widgetIds,
-      boolean[] dirty,Bitmap[] prepared,long generation)throws JSONException {
+      boolean[] dirty,Bitmap[] prepared,long generation,Throwable[] failures)
+      throws JSONException {
     AppWidgetManager manager=AppWidgetManager.getInstance(context);
     boolean ready=props.optBoolean("ready",false);
     String city=props.optString("city","Konum seçilmedi");
@@ -814,218 +869,243 @@ public final class WidgetBoundaryScheduler {
     // 2×2: published prayer clock and a native, launcher-driven countdown.
     int[] small=widgetIds[0];
     if(small.length>0&&dirty[0]&&isCurrentGeneration(generation)){
-      updateSized(manager,small,size->{
-      RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-          R.layout.widget_next_prayer_light,R.layout.widget_next_prayer,
-          R.layout.widget_next_prayer_auto));
-      card.setTextViewText(R.id.widget_city,ready?city:"Takvim bekleniyor");
-      card.setTextViewText(R.id.widget_next_label,ready&&!dates[2].isEmpty()
-          ?dates[2]:ready?"SIRADAKİ VAKİT":"TAKVİM BEKLENİYOR");
-      // One centred line, one autosize pass: "Akşam  17:45" (two half-width
-      // views sized the name and the clock differently and sat off-centre).
-      card.setTextViewText(R.id.widget_next_name,ready?next+"  "+time:"—");
-      setCountdown(card,R.id.widget_next_countdown,nextAt,now);
-      countdownStack(context,card,R.id.widget_next_countdown_row,
-          new float[]{WidgetTypeScale.NEXT_CHIP_PAD_X,WidgetTypeScale.CHIP_PAD_Y,
-              WidgetTypeScale.NEXT_CHIP_PAD_X,WidgetTypeScale.CHIP_PAD_Y},
-          WidgetTypeScale.nextChip(size),11f,48f,R.id.widget_next_kalan,"KALAN",
-          R.id.widget_next_countdown,nextAt,now);
-      card.setViewVisibility(R.id.widget_next_countdown_row,ready?View.VISIBLE:View.GONE);
-      card.setOnClickPendingIntent(R.id.widget_root,launchAction(context,41018));
-      return card;
-      });
-      count+=small.length;
+      try{
+        updateSized(manager,small,size->{
+        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+            R.layout.widget_next_prayer_light,R.layout.widget_next_prayer,
+            R.layout.widget_next_prayer_auto));
+        card.setTextViewText(R.id.widget_city,ready?city:"Takvim bekleniyor");
+        card.setTextViewText(R.id.widget_next_label,ready&&!dates[2].isEmpty()
+            ?dates[2]:ready?"SIRADAKİ VAKİT":"TAKVİM BEKLENİYOR");
+        // One centred line, one autosize pass: "Akşam  17:45" (two half-width
+        // views sized the name and the clock differently and sat off-centre).
+        card.setTextViewText(R.id.widget_next_name,ready?next+"  "+time:"—");
+        setCountdown(card,R.id.widget_next_countdown,nextAt,now);
+        countdownStack(context,card,R.id.widget_next_countdown_row,
+            new float[]{WidgetTypeScale.NEXT_CHIP_PAD_X,WidgetTypeScale.CHIP_PAD_Y,
+                WidgetTypeScale.NEXT_CHIP_PAD_X,WidgetTypeScale.CHIP_PAD_Y},
+            WidgetTypeScale.nextChip(size),11f,48f,R.id.widget_next_kalan,"KALAN",
+            R.id.widget_next_countdown,nextAt,now);
+        card.setViewVisibility(R.id.widget_next_countdown_row,ready?View.VISIBLE:View.GONE);
+        card.setOnClickPendingIntent(R.id.widget_root,launchAction(context,41018));
+        return card;
+        });
+        count+=small.length;
+      }catch(Exception failure){
+        failures[0]=failure;
+        Log.e(TAG,"Widget family 0 not painted",failure);
+      }
     }
 
     // 4×2: six PUBLISHED hours, highlight the actual upcoming prayer.
     int[] day=widgetIds[1];
     JSONArray times=ready?props.getJSONArray("times"):new JSONArray();
     if(day.length>0&&dirty[1]&&isCurrentGeneration(generation)){
-      updateSized(manager,day,size->{
-        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-            R.layout.widget_prayer_day_light,R.layout.widget_prayer_day,
-            R.layout.widget_prayer_day_auto));
-        card.setTextViewText(R.id.widget_day_city,ready?city:"Takvim bekleniyor");
-        dateHeader(card,context,size,dates,R.id.widget_day_dates,R.id.widget_day_hijri,
-            R.id.widget_day_civil,WidgetTypeScale.DAY_PAD,42f,36f);
-        int[] rows={R.id.widget_day_row_0,R.id.widget_day_row_1,
-            R.id.widget_day_row_2,R.id.widget_day_row_3,
-            R.id.widget_day_row_4,R.id.widget_day_row_5};
-        int[] icons={R.id.widget_day_icon_0,R.id.widget_day_icon_1,
-            R.id.widget_day_icon_2,R.id.widget_day_icon_3,
-            R.id.widget_day_icon_4,R.id.widget_day_icon_5};
-        int[] labels={R.id.widget_day_label_0,R.id.widget_day_label_1,
-            R.id.widget_day_label_2,R.id.widget_day_label_3,
-            R.id.widget_day_label_4,R.id.widget_day_label_5};
-        int[] clocks={R.id.widget_day_time_0,R.id.widget_day_time_1,
-            R.id.widget_day_time_2,R.id.widget_day_time_3,
-            R.id.widget_day_time_4,R.id.widget_day_time_5};
-        String[] symbols={"◒","☀","☼","☀","◓","☾"};
-        int normalLight=Color.parseColor("#123D34"),normalDark=Color.parseColor("#F8F4E9");
-        int highlightLight=Color.parseColor("#976B2F"),highlightDark=Color.parseColor("#F0CB8B");
-        int activeRow=look.pick(R.drawable.widget_active_light,
-            R.drawable.widget_active_dark,R.drawable.widget_active_auto);
-        for(int i=0;i<6;i++){
-          JSONObject value=i<times.length()?times.getJSONObject(i):null;
-          String label=value==null?"—":value.optString("label","—");
-          String clock=value==null?"--:--":value.optString("time","--:--");
-          boolean selected=ready && (nextInCurrentDay?label.equals(next):i==5);
-          card.setTextViewText(icons[i],symbols[i]);
-          ink(card,look,icons[i],tints.accentLight[i],tints.accentDark[i]);
-          card.setTextViewText(labels[i],label);
-          card.setTextViewText(clocks[i],clock);
-          ink(card,look,labels[i],selected?highlightLight:normalLight,
-              selected?highlightDark:normalDark);
-          ink(card,look,clocks[i],selected?highlightLight:normalLight,
-              selected?highlightDark:normalDark);
-          card.setInt(rows[i],"setBackgroundResource",
-              selected?activeRow:R.drawable.widget_row_clear);
-        }
-        // The six names: one size, fitted to this card.
-        float nameSize=WidgetTypeScale.dayNames(context,size,stripNames(times));
-        for(int label:labels)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,nameSize);
-        String caption=ready?next+" vaktine kalan":"Takvim bekleniyor";
-        kerahetFooter(card,look,kerahat,R.id.widget_day_remaining_row,true,
-            R.id.widget_day_footer,caption);
-        setCountdown(card,R.id.widget_day_countdown,nextAt,now);
-        countdownStack(context,card,R.id.widget_day_remaining_row,CHIP_PADS,
-            WidgetTypeScale.dayFooter(size),14f,44f,R.id.widget_day_footer,
-            kerahat?KERAHET_CAPTION:caption,R.id.widget_day_countdown,nextAt,now);
-        card.setOnClickPendingIntent(R.id.widget_day_root,launchAction(context,41019));
-        return card;
-      });
-      count+=day.length;
+      try{
+        updateSized(manager,day,size->{
+          RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+              R.layout.widget_prayer_day_light,R.layout.widget_prayer_day,
+              R.layout.widget_prayer_day_auto));
+          card.setTextViewText(R.id.widget_day_city,ready?city:"Takvim bekleniyor");
+          dateHeader(card,context,size,dates,R.id.widget_day_dates,R.id.widget_day_hijri,
+              R.id.widget_day_civil,WidgetTypeScale.DAY_PAD,42f,36f);
+          int[] rows={R.id.widget_day_row_0,R.id.widget_day_row_1,
+              R.id.widget_day_row_2,R.id.widget_day_row_3,
+              R.id.widget_day_row_4,R.id.widget_day_row_5};
+          int[] icons={R.id.widget_day_icon_0,R.id.widget_day_icon_1,
+              R.id.widget_day_icon_2,R.id.widget_day_icon_3,
+              R.id.widget_day_icon_4,R.id.widget_day_icon_5};
+          int[] labels={R.id.widget_day_label_0,R.id.widget_day_label_1,
+              R.id.widget_day_label_2,R.id.widget_day_label_3,
+              R.id.widget_day_label_4,R.id.widget_day_label_5};
+          int[] clocks={R.id.widget_day_time_0,R.id.widget_day_time_1,
+              R.id.widget_day_time_2,R.id.widget_day_time_3,
+              R.id.widget_day_time_4,R.id.widget_day_time_5};
+          String[] symbols={"◒","☀","☼","☀","◓","☾"};
+          int normalLight=Color.parseColor("#123D34"),normalDark=Color.parseColor("#F8F4E9");
+          int highlightLight=Color.parseColor("#976B2F"),highlightDark=Color.parseColor("#F0CB8B");
+          int activeRow=look.pick(R.drawable.widget_active_light,
+              R.drawable.widget_active_dark,R.drawable.widget_active_auto);
+          for(int i=0;i<6;i++){
+            JSONObject value=i<times.length()?times.getJSONObject(i):null;
+            String label=value==null?"—":value.optString("label","—");
+            String clock=value==null?"--:--":value.optString("time","--:--");
+            boolean selected=ready && (nextInCurrentDay?label.equals(next):i==5);
+            card.setTextViewText(icons[i],symbols[i]);
+            ink(card,look,icons[i],tints.accentLight[i],tints.accentDark[i]);
+            card.setTextViewText(labels[i],label);
+            card.setTextViewText(clocks[i],clock);
+            ink(card,look,labels[i],selected?highlightLight:normalLight,
+                selected?highlightDark:normalDark);
+            ink(card,look,clocks[i],selected?highlightLight:normalLight,
+                selected?highlightDark:normalDark);
+            card.setInt(rows[i],"setBackgroundResource",
+                selected?activeRow:R.drawable.widget_row_clear);
+          }
+          // The six names: one size, fitted to this card.
+          float nameSize=WidgetTypeScale.dayNames(context,size,stripNames(times));
+          for(int label:labels)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,nameSize);
+          String caption=ready?next+" vaktine kalan":"Takvim bekleniyor";
+          kerahetFooter(card,look,kerahat,R.id.widget_day_remaining_row,true,
+              R.id.widget_day_footer,caption);
+          setCountdown(card,R.id.widget_day_countdown,nextAt,now);
+          countdownStack(context,card,R.id.widget_day_remaining_row,CHIP_PADS,
+              WidgetTypeScale.dayFooter(size),14f,44f,R.id.widget_day_footer,
+              kerahat?KERAHET_CAPTION:caption,R.id.widget_day_countdown,nextAt,now);
+          card.setOnClickPendingIntent(R.id.widget_day_root,launchAction(context,41019));
+          return card;
+        });
+        count+=day.length;
+      }catch(Exception failure){
+        failures[1]=failure;
+        Log.e(TAG,"Widget family 1 not painted",failure);
+      }
     }
 
     // 1×1: compact, native system countdown without waking React.
     int[] compact=widgetIds[2];
     if(compact.length>0&&dirty[2]&&isCurrentGeneration(generation)){
-      updateSized(manager,compact,size->{
-      RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-          R.layout.widget_compact_prayer_light,R.layout.widget_compact_prayer,
-          R.layout.widget_compact_prayer_auto));
-      // One line, one fitted size: "İmsak 06:24" never splits or clips.
-      card.setTextViewText(R.id.widget_compact_name,ready?next+" "+time:"Takvim");
-      WidgetTypeScale.Box line=WidgetTypeScale.compactNext(size);
-      WidgetEvenStack.apply(context,card,R.id.widget_compact_next_row,
-          new float[]{WidgetTypeScale.COMPACT_NEXT_PAD_X,WidgetTypeScale.COMPACT_NEXT_PAD_Y,
-              WidgetTypeScale.COMPACT_NEXT_PAD_X,WidgetTypeScale.COMPACT_NEXT_PAD_Y},line.height,
-          WidgetEvenStack.Line.text(R.id.widget_compact_name,
-              WidgetTypeScale.fit(context,line.width,line.height,6f,20f,true,
-                  ready?next+" "+time:"Takvim"),true,ready?next+" "+time:"Takvim"));
-      setCountdown(card,R.id.widget_compact_countdown,nextAt,now);
-      countdownStack(context,card,R.id.widget_compact_remaining_row,
-          new float[]{WidgetTypeScale.COMPACT_REST_PAD_X,WidgetTypeScale.COMPACT_REST_PAD_Y,
-              WidgetTypeScale.COMPACT_REST_PAD_X,WidgetTypeScale.COMPACT_REST_PAD_Y},
-          WidgetTypeScale.compactRest(size),16f,30f,R.id.widget_compact_remaining_label,"Kalan",
-          R.id.widget_compact_countdown,nextAt,now);
-      card.setViewVisibility(R.id.widget_compact_remaining_row,
-          ready?View.VISIBLE:View.GONE);
-      // Kerahet: only the "Kalan" box outline turns orange; nothing else moves.
-      card.setInt(R.id.widget_compact_remaining_row,"setBackgroundResource",kerahat
-          ?look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
-              R.drawable.widget_box_kerahet_auto)
-          :look.pick(R.drawable.widget_box_light,R.drawable.widget_box_dark,
-              R.drawable.widget_box_auto));
-      card.setOnClickPendingIntent(R.id.widget_compact_root,launchAction(context,41020));
-      return card;
-      });
-      count+=compact.length;
+      try{
+        updateSized(manager,compact,size->{
+        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+            R.layout.widget_compact_prayer_light,R.layout.widget_compact_prayer,
+            R.layout.widget_compact_prayer_auto));
+        // One line, one fitted size: "İmsak 06:24" never splits or clips.
+        card.setTextViewText(R.id.widget_compact_name,ready?next+" "+time:"Takvim");
+        WidgetTypeScale.Box line=WidgetTypeScale.compactNext(size);
+        WidgetEvenStack.apply(context,card,R.id.widget_compact_next_row,
+            new float[]{WidgetTypeScale.COMPACT_NEXT_PAD_X,WidgetTypeScale.COMPACT_NEXT_PAD_Y,
+                WidgetTypeScale.COMPACT_NEXT_PAD_X,WidgetTypeScale.COMPACT_NEXT_PAD_Y},line.height,
+            WidgetEvenStack.Line.text(R.id.widget_compact_name,
+                WidgetTypeScale.fit(context,line.width,line.height,6f,20f,true,
+                    ready?next+" "+time:"Takvim"),true,ready?next+" "+time:"Takvim"));
+        setCountdown(card,R.id.widget_compact_countdown,nextAt,now);
+        countdownStack(context,card,R.id.widget_compact_remaining_row,
+            new float[]{WidgetTypeScale.COMPACT_REST_PAD_X,WidgetTypeScale.COMPACT_REST_PAD_Y,
+                WidgetTypeScale.COMPACT_REST_PAD_X,WidgetTypeScale.COMPACT_REST_PAD_Y},
+            WidgetTypeScale.compactRest(size),16f,30f,R.id.widget_compact_remaining_label,"Kalan",
+            R.id.widget_compact_countdown,nextAt,now);
+        card.setViewVisibility(R.id.widget_compact_remaining_row,
+            ready?View.VISIBLE:View.GONE);
+        // Kerahet: only the "Kalan" box outline turns orange; nothing else moves.
+        card.setInt(R.id.widget_compact_remaining_row,"setBackgroundResource",kerahat
+            ?look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
+                R.drawable.widget_box_kerahet_auto)
+            :look.pick(R.drawable.widget_box_light,R.drawable.widget_box_dark,
+                R.drawable.widget_box_auto));
+        card.setOnClickPendingIntent(R.id.widget_compact_root,launchAction(context,41020));
+        return card;
+        });
+        count+=compact.length;
+      }catch(Exception failure){
+        failures[2]=failure;
+        Log.e(TAG,"Widget family 2 not painted",failure);
+      }
     }
 
     // 4×2: focus on the current interval and the remaining time to next.
     int[] focus=widgetIds[3];
     if(focus.length>0&&dirty[3]&&isCurrentGeneration(generation)){
-      updateSized(manager,focus,size->{
-        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-            R.layout.widget_prayer_focus_light,R.layout.widget_prayer_focus,
-            R.layout.widget_prayer_focus_auto));
-        dateHeader(card,context,size,dates,R.id.widget_focus_dates,R.id.widget_focus_hijri,
-            R.id.widget_focus_civil,10f,42f,36f);
-        int nextIndex=-1;
-        for(int i=0;i<times.length();i++){
-          if(next.equals(times.getJSONObject(i).optString("label",""))){
-            nextIndex=i;break;
+      try{
+        updateSized(manager,focus,size->{
+          RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+              R.layout.widget_prayer_focus_light,R.layout.widget_prayer_focus,
+              R.layout.widget_prayer_focus_auto));
+          dateHeader(card,context,size,dates,R.id.widget_focus_dates,R.id.widget_focus_hijri,
+              R.id.widget_focus_civil,10f,42f,36f);
+          int nextIndex=-1;
+          for(int i=0;i<times.length();i++){
+            if(next.equals(times.getJSONObject(i).optString("label",""))){
+              nextIndex=i;break;
+            }
           }
-        }
-        String current=nextIndex<0?"—":
-            times.getJSONObject((nextIndex+5)%6).optString("label","—");
-        card.setTextViewText(R.id.widget_focus_city,ready?city:"Takvim bekleniyor");
-        card.setTextViewText(R.id.widget_focus_current,ready?current:"—");
-        card.setTextViewText(R.id.widget_focus_next,ready?"SIRADAKİ · "+next:"SIRADAKİ VAKİT");
-        card.setTextViewText(R.id.widget_focus_time,ready?"Saat "+time:"Takvimi açıp eşitle");
-        setCountdown(card,R.id.widget_focus_countdown,nextAt,now);
-        card.setOnClickPendingIntent(R.id.widget_focus_root,launchAction(context,41021));
-        return card;
-      });
-      count+=focus.length;
+          String current=nextIndex<0?"—":
+              times.getJSONObject((nextIndex+5)%6).optString("label","—");
+          card.setTextViewText(R.id.widget_focus_city,ready?city:"Takvim bekleniyor");
+          card.setTextViewText(R.id.widget_focus_current,ready?current:"—");
+          card.setTextViewText(R.id.widget_focus_next,ready?"SIRADAKİ · "+next:"SIRADAKİ VAKİT");
+          card.setTextViewText(R.id.widget_focus_time,ready?"Saat "+time:"Takvimi açıp eşitle");
+          setCountdown(card,R.id.widget_focus_countdown,nextAt,now);
+          card.setOnClickPendingIntent(R.id.widget_focus_root,launchAction(context,41021));
+          return card;
+        });
+        count+=focus.length;
+      }catch(Exception failure){
+        failures[3]=failure;
+        Log.e(TAG,"Widget family 3 not painted",failure);
+      }
     }
     // Responsive six-prayer strip: six published clocks and a single native
     // countdown (also usable on four-column launchers where 6×2 is impossible).
     int[] strip=widgetIds[4];
     if(strip.length>0&&dirty[4]&&isCurrentGeneration(generation)){
-      updateSized(manager,strip,size->{
-        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-            R.layout.widget_prayer_strip_light,R.layout.widget_prayer_strip,
-            R.layout.widget_prayer_strip_auto));
-        int[] cells={R.id.widget_strip_cell_0,R.id.widget_strip_cell_1,
-          R.id.widget_strip_cell_2,R.id.widget_strip_cell_3,
-          R.id.widget_strip_cell_4,R.id.widget_strip_cell_5};
-        int[] labels={R.id.widget_strip_label_0,R.id.widget_strip_label_1,
-          R.id.widget_strip_label_2,R.id.widget_strip_label_3,
-          R.id.widget_strip_label_4,R.id.widget_strip_label_5};
-        int[] clocks={R.id.widget_strip_time_0,R.id.widget_strip_time_1,
-          R.id.widget_strip_time_2,R.id.widget_strip_time_3,
-          R.id.widget_strip_time_4,R.id.widget_strip_time_5};
-        int ordinaryLight=Color.parseColor("#1B415B"),ordinaryDark=Color.parseColor("#F2F7FB");
-        int selectedLight=Color.parseColor("#152821"),selectedDark=Color.parseColor("#E5C88C");
-        int selectedCell=look.pick(R.drawable.widget_strip_selected_light,
-            R.drawable.widget_strip_selected_dark,R.drawable.widget_strip_selected_auto);
-        for(int i=0;i<6;i++){
-          JSONObject value=i<times.length()?times.getJSONObject(i):null;
-          String label=value==null?"—":value.optString("label","—");
-          String hour=value==null?"--:--":value.optString("time","--:--");
-          // The next-day İmsak should not be highlighted in today's list;
-          // visually emphasize the currently running Yatsı interval instead.
-          boolean selected=ready && (nextInCurrentDay?label.equals(next):i==5);
-          card.setTextViewText(labels[i],label);
-          card.setTextViewText(clocks[i],hour);
-          ink(card,look,labels[i],selected?selectedLight:ordinaryLight,
-              selected?selectedDark:ordinaryDark); // names white (owner, 29.11.2026)
-          ink(card,look,clocks[i],selected?selectedLight:ordinaryLight,
-              selected?selectedDark:ordinaryDark);
-          card.setInt(cells[i],"setBackgroundResource",
-              selected?selectedCell:R.drawable.widget_row_clear);
-        }
-        // The six names: one size, fitted to this card.
-        float labelSize=WidgetTypeScale.strip(context,size,stripNames(times));
-        for(int label:labels)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,labelSize);
-        // Name over clock, evenly spaced in each cell (owner, 04.12.2026).
-        String[] names=stripNames(times),hours=stripClocks(times);
-        float clockSize=WidgetTypeScale.stripClock(context,size,hours);
-        WidgetTypeScale.Box cell=WidgetTypeScale.stripCell(size);
-        float[] cellPads={WidgetTypeScale.STRIP_CELL_PAD_X,WidgetTypeScale.STRIP_CELL_PAD_Y,
-            WidgetTypeScale.STRIP_CELL_PAD_X,WidgetTypeScale.STRIP_CELL_PAD_Y};
-        for(int i=0;i<6;i++)
-          WidgetEvenStack.apply(context,card,cells[i],cellPads,cell.height,
-              WidgetEvenStack.Line.text(labels[i],labelSize,false,names),
-              WidgetEvenStack.Line.text(clocks[i],clockSize,true,hours));
-        card.setTextViewText(R.id.widget_strip_city,ready?city:"");
-        dateHeader(card,context,size,dates,R.id.widget_strip_dates,R.id.widget_strip_hijri,
-            R.id.widget_strip_civil,WidgetTypeScale.STRIP_PAD,42f,WidgetTypeScale.STRIP_HEADER);
-        String caption=ready?next+" vaktine kalan":"Takvim bekleniyor";
-        kerahetFooter(card,look,kerahat,R.id.widget_strip_remaining_row,true,
-            R.id.widget_strip_next,caption);
-        // Keep the footer visible even before the validated calendar arrives:
-        // show "Takvim bekleniyor" and a neutral dash rather than an empty area.
-        setCountdown(card,R.id.widget_strip_countdown,nextAt,now);
-        countdownStack(context,card,R.id.widget_strip_remaining_row,CHIP_PADS,
-            WidgetTypeScale.stripFooter(size),15f,44f,R.id.widget_strip_next,
-            kerahat?KERAHET_CAPTION:caption,R.id.widget_strip_countdown,nextAt,now);
-        card.setOnClickPendingIntent(R.id.widget_strip_root,launchAction(context,41022));
-        return card;
-      });
-      count+=strip.length;
+      try{
+        updateSized(manager,strip,size->{
+          RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+              R.layout.widget_prayer_strip_light,R.layout.widget_prayer_strip,
+              R.layout.widget_prayer_strip_auto));
+          int[] cells={R.id.widget_strip_cell_0,R.id.widget_strip_cell_1,
+            R.id.widget_strip_cell_2,R.id.widget_strip_cell_3,
+            R.id.widget_strip_cell_4,R.id.widget_strip_cell_5};
+          int[] labels={R.id.widget_strip_label_0,R.id.widget_strip_label_1,
+            R.id.widget_strip_label_2,R.id.widget_strip_label_3,
+            R.id.widget_strip_label_4,R.id.widget_strip_label_5};
+          int[] clocks={R.id.widget_strip_time_0,R.id.widget_strip_time_1,
+            R.id.widget_strip_time_2,R.id.widget_strip_time_3,
+            R.id.widget_strip_time_4,R.id.widget_strip_time_5};
+          int ordinaryLight=Color.parseColor("#1B415B"),ordinaryDark=Color.parseColor("#F2F7FB");
+          int selectedLight=Color.parseColor("#152821"),selectedDark=Color.parseColor("#E5C88C");
+          int selectedCell=look.pick(R.drawable.widget_strip_selected_light,
+              R.drawable.widget_strip_selected_dark,R.drawable.widget_strip_selected_auto);
+          for(int i=0;i<6;i++){
+            JSONObject value=i<times.length()?times.getJSONObject(i):null;
+            String label=value==null?"—":value.optString("label","—");
+            String hour=value==null?"--:--":value.optString("time","--:--");
+            // The next-day İmsak should not be highlighted in today's list;
+            // visually emphasize the currently running Yatsı interval instead.
+            boolean selected=ready && (nextInCurrentDay?label.equals(next):i==5);
+            card.setTextViewText(labels[i],label);
+            card.setTextViewText(clocks[i],hour);
+            ink(card,look,labels[i],selected?selectedLight:ordinaryLight,
+                selected?selectedDark:ordinaryDark); // names white (owner, 29.11.2026)
+            ink(card,look,clocks[i],selected?selectedLight:ordinaryLight,
+                selected?selectedDark:ordinaryDark);
+            card.setInt(cells[i],"setBackgroundResource",
+                selected?selectedCell:R.drawable.widget_row_clear);
+          }
+          // The six names: one size, fitted to this card.
+          float labelSize=WidgetTypeScale.strip(context,size,stripNames(times));
+          for(int label:labels)card.setTextViewTextSize(label,TypedValue.COMPLEX_UNIT_PX,labelSize);
+          // Name over clock, evenly spaced in each cell (owner, 04.12.2026).
+          String[] names=stripNames(times),hours=stripClocks(times);
+          float clockSize=WidgetTypeScale.stripClock(context,size,hours);
+          WidgetTypeScale.Box cell=WidgetTypeScale.stripCell(size);
+          float[] cellPads={WidgetTypeScale.STRIP_CELL_PAD_X,WidgetTypeScale.STRIP_CELL_PAD_Y,
+              WidgetTypeScale.STRIP_CELL_PAD_X,WidgetTypeScale.STRIP_CELL_PAD_Y};
+          for(int i=0;i<6;i++)
+            WidgetEvenStack.apply(context,card,cells[i],cellPads,cell.height,
+                WidgetEvenStack.Line.text(labels[i],labelSize,false,names),
+                WidgetEvenStack.Line.text(clocks[i],clockSize,true,hours));
+          card.setTextViewText(R.id.widget_strip_city,ready?city:"");
+          dateHeader(card,context,size,dates,R.id.widget_strip_dates,R.id.widget_strip_hijri,
+              R.id.widget_strip_civil,WidgetTypeScale.STRIP_PAD,42f,WidgetTypeScale.STRIP_HEADER);
+          String caption=ready?next+" vaktine kalan":"Takvim bekleniyor";
+          kerahetFooter(card,look,kerahat,R.id.widget_strip_remaining_row,true,
+              R.id.widget_strip_next,caption);
+          // Keep the footer visible even before the validated calendar arrives:
+          // show "Takvim bekleniyor" and a neutral dash rather than an empty area.
+          setCountdown(card,R.id.widget_strip_countdown,nextAt,now);
+          countdownStack(context,card,R.id.widget_strip_remaining_row,CHIP_PADS,
+              WidgetTypeScale.stripFooter(size),15f,44f,R.id.widget_strip_next,
+              kerahat?KERAHET_CAPTION:caption,R.id.widget_strip_countdown,nextAt,now);
+          card.setOnClickPendingIntent(R.id.widget_strip_root,launchAction(context,41022));
+          return card;
+        });
+        count+=strip.length;
+      }catch(Exception failure){
+        failures[4]=failure;
+        Log.e(TAG,"Widget family 4 not painted",failure);
+      }
     }
 
 
@@ -1037,36 +1117,51 @@ public final class WidgetBoundaryScheduler {
     int[] miniRing=widgetIds[5];
     int[] premiumRing=widgetIds[6];
     if(miniRing.length>0&&dirty[5]&&isCurrentGeneration(generation)){
-      updateSized(manager,miniRing,size->{
-        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-            R.layout.widget_ring_mini_light,R.layout.widget_ring_mini,
-            R.layout.widget_ring_mini_auto));
-        squareRingFrame(card,R.id.widget_ring_mini_frame,size,MINI_CHROME_X,MINI_CHROME_Y);
-        card.setImageViewBitmap(R.id.widget_ring_mini_art,prepared[0]);
-        card.setTextViewText(R.id.widget_ring_mini_next,ready?next:"Takvim");
-        card.setTextViewText(R.id.widget_ring_mini_time,ready?time:"--:--");
-        setCountdown(card,R.id.widget_ring_mini_countdown,nextAt,now);
-        countdownStack(context,card,R.id.widget_ring_mini_chip,CHIP_PADS,
-            WidgetTypeScale.miniChip(size),10f,34f,R.id.widget_ring_mini_kalan,"KALAN",
-            R.id.widget_ring_mini_countdown,nextAt,now);
-        card.setOnClickPendingIntent(R.id.widget_ring_mini_root,launchAction(context,41023));
-        return card;
-      });
-      count+=miniRing.length;
+      try{
+        updateSized(manager,miniRing,size->{
+          RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+              R.layout.widget_ring_mini_light,R.layout.widget_ring_mini,
+              R.layout.widget_ring_mini_auto));
+          squareRingFrame(card,R.id.widget_ring_mini_frame,size,MINI_CHROME_X,MINI_CHROME_Y);
+          card.setImageViewBitmap(R.id.widget_ring_mini_art,prepared[0]);
+          card.setTextViewText(R.id.widget_ring_mini_next,ready?next:"Takvim");
+          card.setTextViewText(R.id.widget_ring_mini_time,ready?time:"--:--");
+          setCountdown(card,R.id.widget_ring_mini_countdown,nextAt,now);
+          countdownStack(context,card,R.id.widget_ring_mini_chip,CHIP_PADS,
+              WidgetTypeScale.miniChip(size),10f,34f,R.id.widget_ring_mini_kalan,"KALAN",
+              R.id.widget_ring_mini_countdown,nextAt,now);
+          card.setOnClickPendingIntent(R.id.widget_ring_mini_root,launchAction(context,41023));
+          return card;
+        });
+        count+=miniRing.length;
+      }catch(Exception failure){
+        failures[5]=failure;
+        Log.e(TAG,"Widget family 5 not painted",failure);
+      }
     }
     if(premiumRing.length>0&&dirty[6]&&isCurrentGeneration(generation)){
-      // Clearly wider than tall: the six prayers stand as a list left of
-      // the dial (owner: "list at the bottom or on the left").
-      updateSized(manager,premiumRing,size->dialCard(context,look,props,size,
-          size!=null&&size.getWidth()>=size.getHeight()*WidgetTypeScale.PREMIUM_WIDE_RATIO,
-          prepared[1],41024));
-      count+=premiumRing.length;
+      try{
+        // Clearly wider than tall: the six prayers stand as a list left of
+        // the dial (owner: "list at the bottom or on the left").
+        updateSized(manager,premiumRing,size->dialCard(context,look,props,size,
+            size!=null&&size.getWidth()>=size.getHeight()*WidgetTypeScale.PREMIUM_WIDE_RATIO,
+            prepared[1],41024));
+        count+=premiumRing.length;
+      }catch(Exception failure){
+        failures[6]=failure;
+        Log.e(TAG,"Widget family 6 not painted",failure);
+      }
     }
     // The home dial with the six prayers listed on its left (owner, 02.12.2026).
     int[] dialList=widgetIds[12];
     if(dialList.length>0&&dirty[12]&&isCurrentGeneration(generation)){
-      updateSized(manager,dialList,size->dialCard(context,look,props,size,true,prepared[1],41031));
-      count+=dialList.length;
+      try{
+        updateSized(manager,dialList,size->dialCard(context,look,props,size,true,prepared[1],41031));
+        count+=dialList.length;
+      }catch(Exception failure){
+        failures[12]=failure;
+        Log.e(TAG,"Widget family 12 not painted",failure);
+      }
     }
 
 
@@ -1074,45 +1169,55 @@ public final class WidgetBoundaryScheduler {
     // countdown into the 1×1 minimum launcher footprint.
     int[] slim=widgetIds[7];
     if(slim.length>0&&dirty[7]&&isCurrentGeneration(generation)){
-      updateSized(manager,slim,size->{
-      RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-          R.layout.widget_slim_prayer_light,R.layout.widget_slim_prayer,
-          R.layout.widget_slim_prayer_auto));
-      card.setTextViewText(R.id.widget_slim_name,ready?next:"Takvim");
-      card.setTextViewText(R.id.widget_slim_time,ready?time:"--:--");
-      setCountdown(card,R.id.widget_slim_countdown,nextAt,now);
-      // One line in its chip: as much room above it as below.
-      String sample=countdownSample(nextAt,now);
-      WidgetTypeScale.Box chip=WidgetTypeScale.slimChip(size);
-      WidgetEvenStack.apply(context,card,R.id.widget_slim_chip,
-          new float[]{WidgetTypeScale.SLIM_CHIP_PAD_X,0f,WidgetTypeScale.SLIM_CHIP_PAD_X,0f},chip.height,
-          WidgetEvenStack.Line.text(R.id.widget_slim_countdown,
-              WidgetTypeScale.fit(context,chip.width,chip.height,9f,23f,true,sample),
-              true,sample));
-      card.setOnClickPendingIntent(R.id.widget_slim_root,launchAction(context,41025));
-      return card;
-      });
-      count+=slim.length;
+      try{
+        updateSized(manager,slim,size->{
+        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+            R.layout.widget_slim_prayer_light,R.layout.widget_slim_prayer,
+            R.layout.widget_slim_prayer_auto));
+        card.setTextViewText(R.id.widget_slim_name,ready?next:"Takvim");
+        card.setTextViewText(R.id.widget_slim_time,ready?time:"--:--");
+        setCountdown(card,R.id.widget_slim_countdown,nextAt,now);
+        // One line in its chip: as much room above it as below.
+        String sample=countdownSample(nextAt,now);
+        WidgetTypeScale.Box chip=WidgetTypeScale.slimChip(size);
+        WidgetEvenStack.apply(context,card,R.id.widget_slim_chip,
+            new float[]{WidgetTypeScale.SLIM_CHIP_PAD_X,0f,WidgetTypeScale.SLIM_CHIP_PAD_X,0f},chip.height,
+            WidgetEvenStack.Line.text(R.id.widget_slim_countdown,
+                WidgetTypeScale.fit(context,chip.width,chip.height,9f,23f,true,sample),
+                true,sample));
+        card.setOnClickPendingIntent(R.id.widget_slim_root,launchAction(context,41025));
+        return card;
+        });
+        count+=slim.length;
+      }catch(Exception failure){
+        failures[7]=failure;
+        Log.e(TAG,"Widget family 7 not painted",failure);
+      }
     }
 
     // Fixed 2×2 square ring: the countdown is its central focal point.
     // Reuses the small ring bitmap (no extra JS timer or duplicate allocation).
     int[] squareRing=widgetIds[8];
     if(squareRing.length>0&&dirty[8]&&isCurrentGeneration(generation)){
-      updateSized(manager,squareRing,size->{
-        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-            R.layout.widget_ring_square_light,R.layout.widget_ring_square,
-            R.layout.widget_ring_square_auto));
-        squareRingFrame(card,R.id.widget_ring_square_frame,size,
-            SQUARE_CHROME_X,SQUARE_CHROME_Y);
-        card.setImageViewBitmap(R.id.widget_ring_square_art,prepared[0]);
-        card.setTextViewText(R.id.widget_ring_square_next,ready?next:"Takvim");
-        card.setTextViewText(R.id.widget_ring_square_time,ready?"Saat "+time:"--:--");
-        setCountdown(card,R.id.widget_ring_square_countdown,nextAt,now);
-        card.setOnClickPendingIntent(R.id.widget_ring_square_root,launchAction(context,41026));
-        return card;
-      });
-      count+=squareRing.length;
+      try{
+        updateSized(manager,squareRing,size->{
+          RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+              R.layout.widget_ring_square_light,R.layout.widget_ring_square,
+              R.layout.widget_ring_square_auto));
+          squareRingFrame(card,R.id.widget_ring_square_frame,size,
+              SQUARE_CHROME_X,SQUARE_CHROME_Y);
+          card.setImageViewBitmap(R.id.widget_ring_square_art,prepared[0]);
+          card.setTextViewText(R.id.widget_ring_square_next,ready?next:"Takvim");
+          card.setTextViewText(R.id.widget_ring_square_time,ready?"Saat "+time:"--:--");
+          setCountdown(card,R.id.widget_ring_square_countdown,nextAt,now);
+          card.setOnClickPendingIntent(R.id.widget_ring_square_root,launchAction(context,41026));
+          return card;
+        });
+        count+=squareRing.length;
+      }catch(Exception failure){
+        failures[8]=failure;
+        Log.e(TAG,"Widget family 8 not painted",failure);
+      }
     }
 
     // Six-prayer row (4×1 → 6×1) and column (1×4 → 1×6): one layout per
@@ -1122,109 +1227,124 @@ public final class WidgetBoundaryScheduler {
     // bucket map (12+) or the options size (older) is used.
     int[] row=widgetIds[9];
     if(row.length>0&&dirty[9]&&isCurrentGeneration(generation)){
-      Strip data=new Strip(props,times,ready,next,nextInCurrentDay,nextAt,now,tints);
-      for(int id:row){
-        List<SizeF> reported=Build.VERSION.SDK_INT>=Build.VERSION_CODES.S
-            ?reportedSizes(manager,id):new ArrayList<>();
-        if(!reported.isEmpty()){
-          Map<SizeF,RemoteViews> views=new HashMap<>();
-          for(SizeF size:reported)views.put(size,rowCard(context,look,data,size));
-          manager.updateAppWidget(id,new RemoteViews(views));
-        }else if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
-          Map<SizeF,RemoteViews> views=new HashMap<>();
-          for(int bucket=0;bucket<3;bucket++)
-            views.put(new SizeF(ROW_WIDTHS[bucket],40f),rowCard(context,look,data,
-                new SizeF(ROW_WIDTHS[bucket],WidgetTypeScale.NOMINAL_ROW_HEIGHT)));
-          manager.updateAppWidget(id,new RemoteViews(views));
-        }else{
-          Bundle options=manager.getAppWidgetOptions(id);
-          int width=options==null?0:options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0);
-          int height=options==null?0:options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,0);
-          int bucket=bucketFor(width,ROW_WIDTHS);
-          manager.updateAppWidget(id,rowCard(context,look,data,new SizeF(
-              width>0?width:ROW_WIDTHS[bucket],
-              height>0?height:WidgetTypeScale.NOMINAL_ROW_HEIGHT)));
+      try{
+        Strip data=new Strip(props,times,ready,next,nextInCurrentDay,nextAt,now,tints);
+        for(int id:row){
+          List<SizeF> reported=Build.VERSION.SDK_INT>=Build.VERSION_CODES.S
+              ?reportedSizes(manager,id):new ArrayList<>();
+          if(!reported.isEmpty()){
+            Map<SizeF,RemoteViews> views=new HashMap<>();
+            for(SizeF size:reported)views.put(size,rowCard(context,look,data,size));
+            manager.updateAppWidget(id,new RemoteViews(views));
+          }else if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
+            Map<SizeF,RemoteViews> views=new HashMap<>();
+            for(int bucket=0;bucket<3;bucket++)
+              views.put(new SizeF(ROW_WIDTHS[bucket],40f),rowCard(context,look,data,
+                  new SizeF(ROW_WIDTHS[bucket],WidgetTypeScale.NOMINAL_ROW_HEIGHT)));
+            manager.updateAppWidget(id,new RemoteViews(views));
+          }else{
+            Bundle options=manager.getAppWidgetOptions(id);
+            int width=options==null?0:options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0);
+            int height=options==null?0:options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,0);
+            int bucket=bucketFor(width,ROW_WIDTHS);
+            manager.updateAppWidget(id,rowCard(context,look,data,new SizeF(
+                width>0?width:ROW_WIDTHS[bucket],
+                height>0?height:WidgetTypeScale.NOMINAL_ROW_HEIGHT)));
+          }
         }
+        count+=row.length;
+      }catch(Exception failure){
+        failures[9]=failure;
+        Log.e(TAG,"Widget family 9 not painted",failure);
       }
-      count+=row.length;
     }
     int[] column=widgetIds[10];
     if(column.length>0&&dirty[10]&&isCurrentGeneration(generation)){
-      Strip data=new Strip(props,times,ready,next,nextInCurrentDay,nextAt,now,tints);
-      for(int id:column){
-        List<SizeF> reported=Build.VERSION.SDK_INT>=Build.VERSION_CODES.S
-            ?reportedSizes(manager,id):new ArrayList<>();
-        if(!reported.isEmpty()){
-          Map<SizeF,RemoteViews> views=new HashMap<>();
-          for(SizeF size:reported)views.put(size,columnCard(context,look,data,
-              bucketFor((int)size.getHeight(),COLUMN_HEIGHTS),size));
-          manager.updateAppWidget(id,new RemoteViews(views));
-        }else if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
-          Map<SizeF,RemoteViews> views=new HashMap<>();
-          for(int bucket=0;bucket<3;bucket++)
-            views.put(new SizeF(40f,COLUMN_HEIGHTS[bucket]),columnCard(context,look,data,bucket,
-                new SizeF(WidgetTypeScale.NOMINAL_COLUMN_WIDTH,COLUMN_HEIGHTS[bucket])));
-          manager.updateAppWidget(id,new RemoteViews(views));
-        }else{
-          Bundle options=manager.getAppWidgetOptions(id);
-          int width=options==null?0:options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0);
-          int height=options==null?0:options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,0);
-          int bucket=bucketFor(height,COLUMN_HEIGHTS);
-          manager.updateAppWidget(id,columnCard(context,look,data,bucket,new SizeF(
-              width>0?width:WidgetTypeScale.NOMINAL_COLUMN_WIDTH,
-              height>0?height:COLUMN_HEIGHTS[bucket])));
+      try{
+        Strip data=new Strip(props,times,ready,next,nextInCurrentDay,nextAt,now,tints);
+        for(int id:column){
+          List<SizeF> reported=Build.VERSION.SDK_INT>=Build.VERSION_CODES.S
+              ?reportedSizes(manager,id):new ArrayList<>();
+          if(!reported.isEmpty()){
+            Map<SizeF,RemoteViews> views=new HashMap<>();
+            for(SizeF size:reported)views.put(size,columnCard(context,look,data,
+                bucketFor((int)size.getHeight(),COLUMN_HEIGHTS),size));
+            manager.updateAppWidget(id,new RemoteViews(views));
+          }else if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
+            Map<SizeF,RemoteViews> views=new HashMap<>();
+            for(int bucket=0;bucket<3;bucket++)
+              views.put(new SizeF(40f,COLUMN_HEIGHTS[bucket]),columnCard(context,look,data,bucket,
+                  new SizeF(WidgetTypeScale.NOMINAL_COLUMN_WIDTH,COLUMN_HEIGHTS[bucket])));
+            manager.updateAppWidget(id,new RemoteViews(views));
+          }else{
+            Bundle options=manager.getAppWidgetOptions(id);
+            int width=options==null?0:options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0);
+            int height=options==null?0:options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,0);
+            int bucket=bucketFor(height,COLUMN_HEIGHTS);
+            manager.updateAppWidget(id,columnCard(context,look,data,bucket,new SizeF(
+                width>0?width:WidgetTypeScale.NOMINAL_COLUMN_WIDTH,
+                height>0?height:COLUMN_HEIGHTS[bucket])));
+          }
         }
+        count+=column.length;
+      }catch(Exception failure){
+        failures[10]=failure;
+        Log.e(TAG,"Widget family 10 not painted",failure);
       }
-      count+=column.length;
     }
 
     // 2×1 (owner's sketch, 29.11.2026): the mark over the next prayer, the
     // district over "Kalan" and its countdown, both dates across the bottom.
     int[] wide=widgetIds[11];
     if(wide.length>0&&dirty[11]&&isCurrentGeneration(generation)){
-      updateSized(manager,wide,size->{
-        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-            R.layout.widget_next_wide_light,R.layout.widget_next_wide,
-            R.layout.widget_next_wide_auto));
-        String name=ready?next:"Takvim",clock=ready?time:"--:--";
-        String place=ready?city:"Takvim bekleniyor";
-        String sample=countdownSample(nextAt,now);
-        WidgetTypeScale.WideType type=WidgetTypeScale.wide(context,size,name,clock,place,
-            dates[0],dates[1],sample);
-        card.setTextViewText(R.id.widget_wide_name,name);
-        card.setTextViewText(R.id.widget_wide_time,clock);
-        for(int text:WIDE_PRAYER_TEXTS)
-          card.setTextViewTextSize(text,TypedValue.COMPLEX_UNIT_PX,type.prayer);
-        card.setTextViewText(R.id.widget_wide_city,place);
-        card.setTextViewTextSize(R.id.widget_wide_city,TypedValue.COMPLEX_UNIT_PX,type.city);
-        card.setTextViewTextSize(R.id.widget_wide_kalan,TypedValue.COMPLEX_UNIT_PX,type.kalan);
-        // Both boxes: two lines, evenly spaced (owner, 04.12.2026).
-        float y=WidgetTypeScale.WIDE_BOX_PAD_Y;
-        WidgetEvenStack.apply(context,card,R.id.widget_wide_prayer,
-            new float[]{WidgetTypeScale.WIDE_PRAYER_PAD,y,WidgetTypeScale.WIDE_PRAYER_PAD,y},type.box,
-            WidgetEvenStack.Line.text(R.id.widget_wide_name,type.prayer,true,name,clock),
-            WidgetEvenStack.Line.text(R.id.widget_wide_time,type.prayer,true,name,clock));
-        WidgetEvenStack.apply(context,card,R.id.widget_wide_remaining,
-            new float[]{WidgetTypeScale.WIDE_KALAN_PAD,y,WidgetTypeScale.WIDE_KALAN_PAD,y},type.box,
-            WidgetEvenStack.Line.text(R.id.widget_wide_kalan,type.kalan,true,"Kalan"),
-            WidgetEvenStack.Line.text(R.id.widget_wide_countdown,type.countdown,true,sample));
-        boolean dated=!(dates[0].isEmpty()&&dates[1].isEmpty());
-        card.setViewVisibility(R.id.widget_wide_dates,dated?View.VISIBLE:View.GONE);
-        card.setTextViewText(R.id.widget_wide_hijri,dates[0]);
-        card.setTextViewText(R.id.widget_wide_civil,dates[1]);
-        for(int line:WIDE_DATE_LINES)
-          card.setTextViewTextSize(line,TypedValue.COMPLEX_UNIT_PX,type.date);
-        // Kerahet: only the "Kalan" outline turns orange, as on the 1×1.
-        card.setInt(R.id.widget_wide_remaining,"setBackgroundResource",kerahat
-            ?look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
-                R.drawable.widget_box_kerahet_auto)
-            :look.pick(R.drawable.widget_box_light,R.drawable.widget_box_dark,
-                R.drawable.widget_box_auto));
-        setCountdown(card,R.id.widget_wide_countdown,nextAt,now);
-        card.setOnClickPendingIntent(R.id.widget_wide_root,launchAction(context,41030));
-        return card;
-      });
-      count+=wide.length;
+      try{
+        updateSized(manager,wide,size->{
+          RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+              R.layout.widget_next_wide_light,R.layout.widget_next_wide,
+              R.layout.widget_next_wide_auto));
+          String name=ready?next:"Takvim",clock=ready?time:"--:--";
+          String place=ready?city:"Takvim bekleniyor";
+          String sample=countdownSample(nextAt,now);
+          WidgetTypeScale.WideType type=WidgetTypeScale.wide(context,size,name,clock,place,
+              dates[0],dates[1],sample);
+          card.setTextViewText(R.id.widget_wide_name,name);
+          card.setTextViewText(R.id.widget_wide_time,clock);
+          for(int text:WIDE_PRAYER_TEXTS)
+            card.setTextViewTextSize(text,TypedValue.COMPLEX_UNIT_PX,type.prayer);
+          card.setTextViewText(R.id.widget_wide_city,place);
+          card.setTextViewTextSize(R.id.widget_wide_city,TypedValue.COMPLEX_UNIT_PX,type.city);
+          card.setTextViewTextSize(R.id.widget_wide_kalan,TypedValue.COMPLEX_UNIT_PX,type.kalan);
+          // Both boxes: two lines, evenly spaced (owner, 04.12.2026).
+          float y=WidgetTypeScale.WIDE_BOX_PAD_Y;
+          WidgetEvenStack.apply(context,card,R.id.widget_wide_prayer,
+              new float[]{WidgetTypeScale.WIDE_PRAYER_PAD,y,WidgetTypeScale.WIDE_PRAYER_PAD,y},type.box,
+              WidgetEvenStack.Line.text(R.id.widget_wide_name,type.prayer,true,name,clock),
+              WidgetEvenStack.Line.text(R.id.widget_wide_time,type.prayer,true,name,clock));
+          WidgetEvenStack.apply(context,card,R.id.widget_wide_remaining,
+              new float[]{WidgetTypeScale.WIDE_KALAN_PAD,y,WidgetTypeScale.WIDE_KALAN_PAD,y},type.box,
+              WidgetEvenStack.Line.text(R.id.widget_wide_kalan,type.kalan,true,"Kalan"),
+              WidgetEvenStack.Line.text(R.id.widget_wide_countdown,type.countdown,true,sample));
+          boolean dated=!(dates[0].isEmpty()&&dates[1].isEmpty());
+          card.setViewVisibility(R.id.widget_wide_dates,dated?View.VISIBLE:View.GONE);
+          card.setTextViewText(R.id.widget_wide_hijri,dates[0]);
+          card.setTextViewText(R.id.widget_wide_civil,dates[1]);
+          for(int line:WIDE_DATE_LINES)
+            card.setTextViewTextSize(line,TypedValue.COMPLEX_UNIT_PX,type.date);
+          // Kerahet: only the "Kalan" outline turns orange, as on the 1×1.
+          card.setInt(R.id.widget_wide_remaining,"setBackgroundResource",kerahat
+              ?look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
+                  R.drawable.widget_box_kerahet_auto)
+              :look.pick(R.drawable.widget_box_light,R.drawable.widget_box_dark,
+                  R.drawable.widget_box_auto));
+          setCountdown(card,R.id.widget_wide_countdown,nextAt,now);
+          card.setOnClickPendingIntent(R.id.widget_wide_root,launchAction(context,41030));
+          return card;
+        });
+        count+=wide.length;
+      }catch(Exception failure){
+        failures[11]=failure;
+        Log.e(TAG,"Widget family 11 not painted",failure);
+      }
     }
 
     // Notlar-2 §12 (owner, 08.12.2026): three more 1×1s, each plainly unlike
@@ -1238,87 +1358,102 @@ public final class WidgetBoundaryScheduler {
     // Tekli Vakit; no kerahet text.
     int[] countdownTile=widgetIds[13];
     if(countdownTile.length>0&&dirty[13]&&isCurrentGeneration(generation)){
-      updateSized(manager,countdownTile,size->{
-        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-            R.layout.widget_tile_countdown_light,R.layout.widget_tile_countdown,
-            R.layout.widget_tile_countdown_auto));
-        card.setTextViewText(R.id.widget_tile_countdown_name,tileName);
-        prayerIcon(card,look,tints,R.id.widget_tile_countdown_icon,prayer,tileName);
-        // The icon as tall as the name, the two one centred row (WidgetEvenStack).
-        WidgetTypeScale.Box head=WidgetTypeScale.tileHead(size);
-        float namePx=WidgetTypeScale.tileName(context,head,prayer>=0,tileName);
-        float iconPx=prayer<0?0f:sized?namePx:TILE_ICON_DP*density;
-        float fit=WidgetEvenStack.apply(context,card,R.id.widget_tile_countdown_head,0f,head.height,
-            WidgetEvenStack.Line.row(R.id.widget_tile_countdown_name,namePx,true,iconPx,sized,tileName));
-        if(prayer>=0&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
-          card.setViewLayoutWidth(R.id.widget_tile_countdown_icon,namePx*fit,TypedValue.COMPLEX_UNIT_PX);
-          card.setViewLayoutHeight(R.id.widget_tile_countdown_icon,namePx*fit,TypedValue.COMPLEX_UNIT_PX);
-        }
-        setCountdown(card,R.id.widget_tile_countdown_timer,nextAt,now);
-        String sample=countdownSample(nextAt,now);
-        WidgetTypeScale.Box box=WidgetTypeScale.tileBox(size);
-        WidgetEvenStack.apply(context,card,R.id.widget_tile_countdown_box,
-            new float[]{WidgetTypeScale.TILE_BOX_PAD_X,WidgetTypeScale.TILE_BOX_PAD_Y,
-                WidgetTypeScale.TILE_BOX_PAD_X,WidgetTypeScale.TILE_BOX_PAD_Y},box.height,
-            WidgetEvenStack.Line.text(R.id.widget_tile_countdown_timer,
-                WidgetTypeScale.fit(context,box.width,box.height,10f,WidgetTypeScale.TILE_COUNTDOWN_MAX,
-                    true,sample),true,sample));
-        card.setInt(R.id.widget_tile_countdown_box,"setBackgroundResource",kerahat
-            ?look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
-                R.drawable.widget_box_kerahet_auto)
-            :look.pick(R.drawable.widget_box_light,R.drawable.widget_box_dark,
-                R.drawable.widget_box_auto));
-        card.setOnClickPendingIntent(R.id.widget_tile_countdown_root,launchAction(context,41032));
-        return card;
-      });
-      count+=countdownTile.length;
+      try{
+        updateSized(manager,countdownTile,size->{
+          RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+              R.layout.widget_tile_countdown_light,R.layout.widget_tile_countdown,
+              R.layout.widget_tile_countdown_auto));
+          card.setTextViewText(R.id.widget_tile_countdown_name,tileName);
+          prayerIcon(card,look,tints,R.id.widget_tile_countdown_icon,prayer,tileName);
+          // The icon as tall as the name, the two one centred row (WidgetEvenStack).
+          WidgetTypeScale.Box head=WidgetTypeScale.tileHead(size);
+          float namePx=WidgetTypeScale.tileName(context,head,prayer>=0,tileName);
+          float iconPx=prayer<0?0f:sized?namePx:TILE_ICON_DP*density;
+          float fit=WidgetEvenStack.apply(context,card,R.id.widget_tile_countdown_head,0f,head.height,
+              WidgetEvenStack.Line.row(R.id.widget_tile_countdown_name,namePx,true,iconPx,sized,tileName));
+          if(prayer>=0&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S){
+            card.setViewLayoutWidth(R.id.widget_tile_countdown_icon,namePx*fit,TypedValue.COMPLEX_UNIT_PX);
+            card.setViewLayoutHeight(R.id.widget_tile_countdown_icon,namePx*fit,TypedValue.COMPLEX_UNIT_PX);
+          }
+          setCountdown(card,R.id.widget_tile_countdown_timer,nextAt,now);
+          String sample=countdownSample(nextAt,now);
+          WidgetTypeScale.Box box=WidgetTypeScale.tileBox(size);
+          WidgetEvenStack.apply(context,card,R.id.widget_tile_countdown_box,
+              new float[]{WidgetTypeScale.TILE_BOX_PAD_X,WidgetTypeScale.TILE_BOX_PAD_Y,
+                  WidgetTypeScale.TILE_BOX_PAD_X,WidgetTypeScale.TILE_BOX_PAD_Y},box.height,
+              WidgetEvenStack.Line.text(R.id.widget_tile_countdown_timer,
+                  WidgetTypeScale.fit(context,box.width,box.height,10f,WidgetTypeScale.TILE_COUNTDOWN_MAX,
+                      true,sample),true,sample));
+          card.setInt(R.id.widget_tile_countdown_box,"setBackgroundResource",kerahat
+              ?look.pick(R.drawable.widget_box_kerahet_light,R.drawable.widget_box_kerahet_dark,
+                  R.drawable.widget_box_kerahet_auto)
+              :look.pick(R.drawable.widget_box_light,R.drawable.widget_box_dark,
+                  R.drawable.widget_box_auto));
+          card.setOnClickPendingIntent(R.id.widget_tile_countdown_root,launchAction(context,41032));
+          return card;
+        });
+        count+=countdownTile.length;
+      }catch(Exception failure){
+        failures[13]=failure;
+        Log.e(TAG,"Widget family 13 not painted",failure);
+      }
     }
     // Vakit Saati: calm, no countdown; the icon, the name and the clock as
     // one even stack. Its key holds only the prayer, so it repaints at the
     // prayer boundaries alone.
     int[] timeTile=widgetIds[14];
     if(timeTile.length>0&&dirty[14]&&isCurrentGeneration(generation)){
-      String tileClock=ready?time:"--:--";
-      updateSized(manager,timeTile,size->{
-        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-            R.layout.widget_tile_time_light,R.layout.widget_tile_time,
-            R.layout.widget_tile_time_auto));
-        card.setTextViewText(R.id.widget_tile_time_name,tileName);
-        card.setTextViewText(R.id.widget_tile_time_clock,tileClock);
-        prayerIcon(card,look,tints,R.id.widget_tile_time_icon,prayer,tileName);
-        // Without an icon its spacer goes too: the gaps stay equal.
-        card.setViewVisibility(R.id.widget_tile_time_gap_icon,prayer>=0?View.VISIBLE:View.GONE);
-        WidgetTypeScale.TimeTile type=WidgetTypeScale.tileTime(context,size,tileName,tileClock);
-        float iconPx=sized?type.icon:TILE_TIME_ICON_DP*density;
-        List<WidgetEvenStack.Line> lines=new ArrayList<>();
-        if(prayer>=0)lines.add(WidgetEvenStack.Line.icon(R.id.widget_tile_time_icon,iconPx,sized));
-        lines.add(WidgetEvenStack.Line.text(R.id.widget_tile_time_name,type.name,true,tileName));
-        lines.add(WidgetEvenStack.Line.text(R.id.widget_tile_time_clock,type.clock,true,tileClock));
-        float fit=WidgetEvenStack.apply(context,card,R.id.widget_tile_time_root,WidgetTypeScale.TILE_PAD,
-            type.height,lines.toArray(new WidgetEvenStack.Line[0]));
-        if(prayer>=0&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S)
-          card.setViewLayoutHeight(R.id.widget_tile_time_icon,iconPx*fit,TypedValue.COMPLEX_UNIT_PX);
-        card.setOnClickPendingIntent(R.id.widget_tile_time_root,launchAction(context,41033));
-        return card;
-      });
-      count+=timeTile.length;
+      try{
+        String tileClock=ready?time:"--:--";
+        updateSized(manager,timeTile,size->{
+          RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+              R.layout.widget_tile_time_light,R.layout.widget_tile_time,
+              R.layout.widget_tile_time_auto));
+          card.setTextViewText(R.id.widget_tile_time_name,tileName);
+          card.setTextViewText(R.id.widget_tile_time_clock,tileClock);
+          prayerIcon(card,look,tints,R.id.widget_tile_time_icon,prayer,tileName);
+          // Without an icon its spacer goes too: the gaps stay equal.
+          card.setViewVisibility(R.id.widget_tile_time_gap_icon,prayer>=0?View.VISIBLE:View.GONE);
+          WidgetTypeScale.TimeTile type=WidgetTypeScale.tileTime(context,size,tileName,tileClock);
+          float iconPx=sized?type.icon:TILE_TIME_ICON_DP*density;
+          List<WidgetEvenStack.Line> lines=new ArrayList<>();
+          if(prayer>=0)lines.add(WidgetEvenStack.Line.icon(R.id.widget_tile_time_icon,iconPx,sized));
+          lines.add(WidgetEvenStack.Line.text(R.id.widget_tile_time_name,type.name,true,tileName));
+          lines.add(WidgetEvenStack.Line.text(R.id.widget_tile_time_clock,type.clock,true,tileClock));
+          float fit=WidgetEvenStack.apply(context,card,R.id.widget_tile_time_root,WidgetTypeScale.TILE_PAD,
+              type.height,lines.toArray(new WidgetEvenStack.Line[0]));
+          if(prayer>=0&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S)
+            card.setViewLayoutHeight(R.id.widget_tile_time_icon,iconPx*fit,TypedValue.COMPLEX_UNIT_PX);
+          card.setOnClickPendingIntent(R.id.widget_tile_time_root,launchAction(context,41033));
+          return card;
+        });
+        count+=timeTile.length;
+      }catch(Exception failure){
+        failures[14]=failure;
+        Log.e(TAG,"Widget family 14 not painted",failure);
+      }
     }
     // Mini Çember: the 2×2 rings' small bitmap in an exact square, turned
     // with the ring tick, and only the next prayer and its clock inside.
     int[] ringTile=widgetIds[15];
     if(ringTile.length>0&&dirty[15]&&isCurrentGeneration(generation)){
-      updateSized(manager,ringTile,size->{
-        RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
-            R.layout.widget_ring_tile_light,R.layout.widget_ring_tile,
-            R.layout.widget_ring_tile_auto));
-        squareRingFrame(card,R.id.widget_ring_tile_frame,size,TILE_CHROME_X,TILE_CHROME_Y);
-        card.setImageViewBitmap(R.id.widget_ring_tile_art,prepared[0]);
-        card.setTextViewText(R.id.widget_ring_tile_next,tileName);
-        card.setTextViewText(R.id.widget_ring_tile_time,ready?time:"--:--");
-        card.setOnClickPendingIntent(R.id.widget_ring_tile_root,launchAction(context,41034));
-        return card;
-      });
-      count+=ringTile.length;
+      try{
+        updateSized(manager,ringTile,size->{
+          RemoteViews card=new RemoteViews(context.getPackageName(),look.pick(
+              R.layout.widget_ring_tile_light,R.layout.widget_ring_tile,
+              R.layout.widget_ring_tile_auto));
+          squareRingFrame(card,R.id.widget_ring_tile_frame,size,TILE_CHROME_X,TILE_CHROME_Y);
+          card.setImageViewBitmap(R.id.widget_ring_tile_art,prepared[0]);
+          card.setTextViewText(R.id.widget_ring_tile_next,tileName);
+          card.setTextViewText(R.id.widget_ring_tile_time,ready?time:"--:--");
+          card.setOnClickPendingIntent(R.id.widget_ring_tile_root,launchAction(context,41034));
+          return card;
+        });
+        count+=ringTile.length;
+      }catch(Exception failure){
+        failures[15]=failure;
+        Log.e(TAG,"Widget family 15 not painted",failure);
+      }
     }
     return count;
   }
@@ -2179,6 +2314,8 @@ public final class WidgetBoundaryScheduler {
     result.put("nativeDispatchedFamilies",dispatchedFamilies);
     result.put("nativeSkippedFamilies",skippedFamilies);
     result.put("nativeRenderPending",renderPending);
+    result.put("nativeRenderStalls",renderStalls);
+    result.put("lastFamilyError",local.getString("lastFamilyError",""));
     result.put("nativeGeneration",latestGeneration);
     result.put("brandAssetVersion",BRAND_VERSION);
     WidgetRenderPipeline.appendMetrics(result);

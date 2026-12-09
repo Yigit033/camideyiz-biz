@@ -43,6 +43,7 @@ type NativeWidgetHealth={
   nativeRenderQueueWaitMs?:number;nativeDispatchQueueWaitMs?:number;
   nativeStaleRenderDrops?:number;nativeRenderQueueRejected?:number;
   nativeRenderPending?:boolean;nativeDispatchedFamilies?:number;
+  nativeRenderStalls?:number;lastFamilyError?:string;
   nativeSkippedFamilies?:number;brandAssetVersion?:number;
   nativeRingCacheHits?:number;nativeRingCacheMisses?:number;
 };
@@ -279,6 +280,8 @@ export function Widget3Diagnostics(){
           health?.nativeDispatchedFamilies??'—',
           health?.nativeSkippedFamilies??'—'].join(' / ')],
         ['Çizim işi devam ediyor',health?.nativeRenderPending?'Evet':'Hayır'],
+        ['Yanıtsız kalıp yenilenen çizim',String(health?.nativeRenderStalls??'—')],
+        ['Son widget türü hatası',health?.lastFamilyError||'Yok'],
         ['Marka görsel sürümü',String(health?.brandAssetVersion??'—')],
         ['Aktarım aşaması',health?.lastTransferStage||'Başlamadı'],
         ['Son aktarım denemesi',clock(health?.lastTransferAttemptAt??0)],

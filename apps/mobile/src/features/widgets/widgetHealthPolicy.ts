@@ -6,7 +6,7 @@
  */
 export const HEADLESS_RECHECK_MS=2*60*60_000;
 // MUST equal WidgetBoundaryScheduler.BRAND_VERSION (CI enforces lockstep).
-export const WIDGET_BRAND_ASSET_VERSION=6;
+export const WIDGET_BRAND_ASSET_VERSION=7;
 export const HEADLESS_COVERAGE_MS=24*60*60_000;
 export const HEADLESS_MAX_SOURCE_AGE_MS=16*24*60*60_000;
 
@@ -22,7 +22,7 @@ export type HeadlessNativeHealth={
   installedSquareRing?:number;installedRow?:number;installedColumn?:number;
   installedWide?:number;installedDialList?:number;
   installedCountdownTile?:number;installedNextTimeTile?:number;installedRingTile?:number;
-  brandAssetVersion?:number;nativeRenderPending?:boolean;
+  brandAssetVersion?:number;nativeRenderPending?:boolean;lastFamilyError?:string;
 };
 
 export function shouldSkipWidgetHeadlessRefresh(
@@ -31,8 +31,9 @@ export function shouldSkipWidgetHeadlessRefresh(
   if(!input||typeof input!=='object'||Array.isArray(input)||
      !Number.isFinite(now))return false;
   const v=input as HeadlessNativeHealth;
+  // A widget type left unpainted (lastFamilyError) is retried, never skipped.
   if(v.brandAssetVersion!==WIDGET_BRAND_ASSET_VERSION||
-     v.nativeRenderPending===true)return false;
+     v.nativeRenderPending===true||(v.lastFamilyError??'')!=='')return false;
   if(v.supported!==true||v.persisted!==true||v.hasTimeline!==true||
      v.lastReady!==true||v.lastError!==''||v.lastTransferError!=='')return false;
   if(!Number.isSafeInteger(v.activeCityId)||!v.activeCityId||

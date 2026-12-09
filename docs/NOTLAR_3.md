@@ -78,3 +78,12 @@ Jiroskobu olmayan telefonlarda eski yol aynen çalışır.
   - Tanzil kaynağı, Kur'an sure listesinin en altında.
 - **Tesbihat:** Açıklama yok. Ayetel Kürsi meali, uygulamadaki Kur'an'ın Bakara 255 için gösterdiği Diyanet İşleri mealinin aynısıdır; ikisinin aynı kaldığını bir kontrol doğrular.
 - **Widget logoları:** Tüm widgetlarda ve paylaşım kartlarında, ana sayfadaki orijinal logo kendi renkleriyle görünür. Parlama ya da renk dönüşümü yoktur.
+
+## 10. Widget geri sayımı sıfırda durur
+
+Ekran görüntüsü: 1×1 widget, İmsak'tan saatler sonra hâlâ "İmsak 06:37 · Kalan 0-5:42:3" gösteriyordu. Android'in geri sayımı sıfırda kendiliğinden durmaz; widget yeniden çizilmezse eksiye geçer.
+
+- **Her widget türü kendi başına çizilir.** Bir tür çizilirken hata verirse, ondan sonra gelen türler (1×1'ler en sonda) artık eski görüntüde kalmaz. Hata veren tür bir sonraki vakit geçişinde, çember turunda ya da başlatıcı güncellemesinde yeniden denenir.
+- **Her geri sayımın bittiği saniyeye bir yenileme kurulur.** Bu hem sıradaki vakit hem de kerahet satırı için geçerlidir; kayıtlı takvim bitmiş olsa bile kurulur.
+- **20 saniyede yanıt vermeyen çizim işi silinir.** Sonraki her geçiş, gelmeyecek bir çizimi beklemek yerine widget'ı yeniden çizer.
+- **Güncellemeden sonra tüm widgetlar bir kez baştan çizilir** (marka sürümü 7).

@@ -193,7 +193,7 @@ for(const token of ['widget_ring_square_root','widget_ring_square_art',
 assert.match(scheduler,/updateSized\(manager,squareRing,/);
 assert.match(scheduler,/nextInCurrentDay\?label\.equals\(next\):i==5/,
   'After Yatsı do not highlight today’s expired İmsak');
-assert.match(scheduler,/BRAND_VERSION=6;/);
+assert.match(scheduler,/BRAND_VERSION=7;/);
 assert.match(pipe,/dirty\[8\]&&installed\[8\]\.length>0/);
 // Notlar-3 §1: both bitmaps read "now" on the place's own zone.
 assert.match(pipe,/PrayerRingBitmapRenderer\.render\(times,now,\s*WidgetBoundaryScheduler\.placeZone\(snapshot\),PrayerRingBitmapRenderer\.SMALL,\s*WidgetBoundaryScheduler\.palette\(app\)\)/);
