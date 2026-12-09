@@ -1,0 +1,28 @@
+{
+  "version": 3,
+  "encoding": "webp-lossless",
+  "width": 2448,
+  "height": 3930,
+  "posters": {
+    "heavy": {
+      "file": "agir-kerahat.webp",
+      "sourceFilename": "agir-kerahat.png",
+      "sourceFormat": "png",
+      "sourceSha256": "9519ba3f1573b1538eae2ef365c170a52f41b9c527e45a2caa11d27139d0bd65",
+      "sourceBytes": 5023387,
+      "webpSha256": "7d76c45e4f000d844ca5b4d251e86f9d5f2ef675f45a6e646c1481e5de4b164a",
+      "webpBytes": 3666654,
+      "pixelSha256": "b2f2ed96dc49592dfd0e4cc4ae0c821d0311f72ac26c2db2a770a684292263e3"
+    },
+    "light": {
+      "file": "hafif-kerahat.webp",
+      "sourceFilename": "hafif-kerahat.png",
+      "sourceFormat": "png",
+      "sourceSha256": "27c3ad7996e8156f69c72aa9109b102be0f4a47e32405fed49be04baa7b2bfb2",
+      "sourceBytes": 4200885,
+      "webpSha256": "8caa2df3381522a4efce187667965169b4d10b831a157765c0017a8e148354c5",
+      "webpBytes": 2922952,
+      "pixelSha256": "614d3542d7e7a36378de489d728e8ac3000c1574316c76366891656c29786ce6"
+    }
+  }
+}

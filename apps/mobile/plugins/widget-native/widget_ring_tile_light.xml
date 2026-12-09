@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERATED from widget_ring_tile.xml by scripts/sync-widget-light-layouts.mjs. Do not edit. 1×1 "Mini Çember" (Notlar-2 §12, 08.12.2026): the 2×2 rings' small ring, turned with the clock, with only the next prayer and its clock in its centre (no countdown chip). Ring stage: centres an exact-square frame (sized per launcher cell on Android 12+) so the centre text box IS the ring on tall ColorOS cells; the box (.54 × .42 of the frame) stays inside the band. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/widget_ring_tile_root" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:background="@drawable/widget_bg_light" android:padding="4dp" android:orientation="vertical" android:gravity="center">
+ <LinearLayout android:id="@+id/widget_ring_tile_stage" android:layout_width="match_parent"
+  android:layout_height="0dp" android:layout_weight="1" android:gravity="center"
+  android:orientation="vertical">
+ <FrameLayout android:id="@+id/widget_ring_tile_frame" android:layout_width="match_parent"
+  android:layout_height="match_parent">
+  <ImageView android:id="@+id/widget_ring_tile_art" android:src="@drawable/widget_ring_track" android:layout_width="match_parent"
+   android:layout_height="match_parent" android:scaleType="fitCenter"
+   android:contentDescription="Günün vakit çemberi"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+   android:orientation="horizontal" android:baselineAligned="false">
+  <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.23" android:text=""/>
+  <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.54"
+   android:orientation="vertical">
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.29" android:text=""/>
+  <TextView android:id="@+id/widget_ring_tile_next" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="0.19" android:text="Sıradaki" android:textSize="10sp" android:textColor="#91652D" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="6sp" android:autoSizeMaxTextSize="20sp" android:autoSizeStepGranularity="1sp"/>
+  <TextView android:id="@+id/widget_ring_tile_time" android:layout_width="match_parent" android:layout_height="0dp"
+   android:layout_weight="0.23" android:text="--:--" android:textSize="12sp" android:textColor="#163045" android:textStyle="bold"
+   android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="7sp" android:autoSizeMaxTextSize="24sp" android:autoSizeStepGranularity="1sp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.29" android:text=""/>
+  </LinearLayout>
+  <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.23" android:text=""/>
+  </LinearLayout>
+ </FrameLayout>
+ </LinearLayout>
+</LinearLayout>

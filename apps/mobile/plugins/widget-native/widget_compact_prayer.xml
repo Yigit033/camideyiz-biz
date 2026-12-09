@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1×1. Large brand mark, "İmsak 06:24" as ONE fitted line (owner,
+     29.11.2026: one space, slim insets, so name and clock fill the box;
+     two views split the ~70dp cell and clipped the clock), and an outlined
+     "Kalan" box whose outline alone turns orange during kerahet: no kerahet
+     text. "Kalan" is blue like the countdown. Each box is an even stack
+     (owner, 04.12.2026): as much room above the letters as between and below
+     them, measured in the system font (WidgetEvenStack). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/widget_compact_root" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:background="@drawable/widget_bg" android:padding="5dp" android:gravity="center" android:orientation="vertical">
+ <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.32"
+  android:src="@drawable/widget_brand_mark_dark" android:scaleType="fitCenter" android:contentDescription="Camideyiz.biz"/>
+ <LinearLayout android:id="@+id/widget_compact_next_row" android:layout_width="match_parent"
+  android:layout_height="0dp" android:layout_weight="0.26" android:layout_marginTop="3dp"
+  android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingTop="1dp" android:paddingBottom="1dp"
+  android:orientation="vertical" android:gravity="center" android:background="@drawable/widget_box_dark">
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_compact_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:text="Sıradaki" android:textSize="12sp" android:textColor="#F1F7F8" android:textStyle="bold"
+  android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/widget_compact_remaining_row" android:layout_width="match_parent"
+  android:layout_height="0dp" android:layout_weight="0.42" android:layout_marginTop="3dp"
+  android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+  android:orientation="vertical" android:gravity="center" android:background="@drawable/widget_box_dark">
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <TextView android:id="@+id/widget_compact_remaining_label" android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:text="Kalan" android:textSize="10sp" android:textColor="#3CC8F5" android:textStyle="bold"
+  android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+  <Chronometer android:id="@+id/widget_compact_countdown" android:layout_width="match_parent"
+  android:layout_height="wrap_content" android:text="--:--" android:textColor="#3CC8F5"
+  android:textSize="18sp" android:textStyle="bold"
+  android:includeFontPadding="false" android:gravity="center" android:maxLines="1"/>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text=""/>
+ </LinearLayout>
+</LinearLayout>

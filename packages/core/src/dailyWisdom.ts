@@ -1,114 +1,144 @@
 import {assertISODate} from './diyanet.ts';
 
 /**
- * Locally shipped, manually source-checked EXCERPTS; NOT full Qur'an verses or
- * full hadith texts. The full context is available at the original publisher.
- * This avoids user-generated or unaudited theological content.
+ * Günün Ayeti and Günün Hadisi from Diyanet İşleri Başkanlığı (owner,
+ * 03.12.2026: "artık diyanetten çekelim"): the very verse and hadith
+ * diyanet.gov.tr shows in its "Günlük Manevi Rehber" each day, read from
+ * the JSON its home page loads. Every item carries a link to read more at
+ * the source: the verse in Diyanet's Kur'an portal (with its meal), the
+ * hadith in Diyanet's "Hadislerle İslâm" collection (Diyanet publishes no
+ * page per daily hadith).
  */
+export const DIYANET_DAILY_CONTENT_URL='https://www.diyanet.gov.tr/proxy/home/daily-content?lang=tr-TR';
+/** Diyanet's Kur'an portal; /kuran?sure=&ayet=&mode= is its verse address
+ * (its own redirect for older verse links leads there). */
+export const KURAN_PORTAL_URL='https://kuran.diyanet.gov.tr/kuran';
+export const HADISLERLE_ISLAM_URL='https://hadislerleislam.diyanet.gov.tr/';
+
 export type WisdomKind='verse'|'hadith';
 export type WisdomItem={
+  /** Stable for the same text and reference, so a saved item stays saved. */
   id:string;
   kind:WisdomKind;
-  category:string;
-  excerpt:string;
+  text:string;
+  /** As Diyanet cites it, e.g. "Tahrim, 66/6" or "Müslim, “Zühd”, 64". */
   reference:string;
-  sourceEdition:string;
+  /** Where to read more: always an https page on diyanet.gov.tr. */
   sourceUrl:string;
-  note:string; // Editorial explanation, NEVER presented as scripture.
 };
-export const QURAN_SELECTIONS:readonly WisdomItem[]=[
- {id:'quran-nisa-103',kind:'verse',category:'Namaz',excerpt:'Şüphe yok ki namaz, müminler üzerine vakitleri belli olarak yazılmış bir ödevdir.',
-  reference:'Nisâ 4:103',sourceEdition:'Diyanet · Kur’an Yolu meali',sourceUrl:'https://kuran.diyanet.gov.tr/tefsir/Nis%C3%A2-suresi/596/103-ayet-tefsiri',
-  note:'Namazın vakitleriyle ilgili ayetin kısa bir bölümüdür. Tam anlam ve bağlam için meale bakınız.'},
- {id:'quran-bakara-153',kind:'verse',category:'Sabır',excerpt:'Sabrederek ve namaz kılarak Allah’tan yardım dileyin.',
-  reference:'Bakara 2:153',sourceEdition:'Diyanet · İşleri Başkanlığı meali',
-  sourceUrl:'https://kuran.diyanet.gov.tr/mushaf/kuran-tefsir-1/bakara-suresi-2/ayet-153/diyanet-isleri-baskanligi-meali-1',
-  note:'Ayetin sabır ve namazla yardım istemeyi hatırlatan kısa bölümüdür.'},
- {id:'quran-insirah-5',kind:'verse',category:'Ümit',excerpt:'Demek ki zorlukla beraber bir kolaylık vardır.',
-  reference:'İnşirâh 94:5',sourceEdition:'Diyanet · Kur’an Yolu meali',sourceUrl:'https://kuran.diyanet.gov.tr/tefsir/%C4%B0n%C5%9Fir%C3%A2h-suresi/6095/5-8-ayet-tefsiri',
-  note:'Zorluk ve kolaylığa dair ayetin tam çevirisi ve tefsirine kaynakta ulaşılabilir.'},
- {id:'quran-zumer-53',kind:'verse',category:'Rahmet',excerpt:'Allah’ın rahmetinden ümit kesmeyin.',
-  reference:'Zümer 39:53',sourceEdition:'Diyanet · Kur’an Yolu meali',sourceUrl:'https://kuran.diyanet.gov.tr/tefsir/Z%C3%BCmer-suresi/4111/53-ayet-tefsiri',
-  note:'Ayetin rahmet ve bağışlanma çağrısından kısa bir bölümdür; tamamını bağlamıyla okuyunuz.'},
- {id:'quran-hucurat-13',kind:'verse',category:'Ahlak',excerpt:'Allah katında en değerli olanınız O’na itaatsizlikten en fazla sakınanınızdır.',
-  reference:'Hucurât 49:13',sourceEdition:'Diyanet · Kur’an Yolu meali',
-  sourceUrl:'https://kuran.diyanet.gov.tr/tefsir/Hucur%C3%A2t-suresi/4625/13-ayet-tefsiri',
-  note:'Ayetin insanın değer ölçüsünü bildiren kısa kısmıdır.'},
- {id:'quran-nahl-90',kind:'verse',category:'Adalet',excerpt:'Muhakkak ki Allah, adaleti, iyiliği, akrabaya yardım etmeyi emreder.',
-  reference:'Nahl 16:90',sourceEdition:'Diyanet · DİB meali',
-  sourceUrl:'https://kuran.diyanet.gov.tr/kuran?ayet=91&mode=tefsir&sure=16',
-  note:'Ayetin adalet ve iyilikle ilgili ilk bölümüdür; ayetteki yasaklara da tam metinden bakınız.'},
- {id:'quran-rad-28',kind:'verse',category:'Huzur',excerpt:'Biliniz ki, kalpler ancak Allah’ı anmakla huzur bulur.',
-  reference:'Ra’d 13:28',sourceEdition:'Diyanet · İşleri Başkanlığı meali',
-  sourceUrl:'https://kuran.diyanet.gov.tr/mushaf/tefsir-2/rad-suresi-13/ayet-14/diyanet-isleri-baskanligi-meali-1',
-  note:'Ayetin zikrin kalbe huzur verdiğini anlatan kısa bölümüdür.'},
- {id:'quran-taha-114',kind:'verse',category:'İlim',excerpt:'Rabbim, benim ilmimi artır.',
-  reference:'Tâhâ 20:114',sourceEdition:'Diyanet · DİB meali',
-  sourceUrl:'https://kuran.diyanet.gov.tr/kuran?ayet=114&mode=tefsir&sure=20',
-  note:'Ayetin sonundaki ilim duasının kısa alıntısıdır.'},
- {id:'quran-ibrahim-7',kind:'verse',category:'Şükür',excerpt:'Andolsun, eğer şükrederseniz elbette size nimetimi artırırım.',
-  reference:'İbrâhîm 14:7',sourceEdition:'Diyanet · DİB meali',
-  sourceUrl:'https://kuran.diyanet.gov.tr/mushaf/tefsir-2/ibrahim-suresi-14/ayet-1/diyanet-isleri-baskanligi-meali-1',
-  note:'Ayetin şükürle ilgili kısa kısmıdır.'},
- {id:'quran-fussilet-34',kind:'verse',category:'İyilik',excerpt:'İyilikle kötülük bir olmaz.',
-  reference:'Fussilet 41:34',sourceEdition:'Diyanet · DİB meali',
-  sourceUrl:'https://kuran.diyanet.gov.tr/kuran?ayet=33&mode=kuran-meal&sure=41',
-  note:'Ayetin kötülüğe karşı güzel davranışı anlatan bağlamına kaynakta ulaşabilirsiniz.'},
- {id:'quran-maide-2',kind:'verse',category:'Yardımlaşma',excerpt:'İyilik ve takvâ hususunda yardımlaşın, günah ve haksızlık yolunda yardımlaşmayın.',
-  reference:'Mâide 5:2',sourceEdition:'Diyanet · Kur’an Yolu meali',
-  sourceUrl:'https://kuran.diyanet.gov.tr/tefsir/M%C3%A2ide-suresi/671/2-ayet-tefsiri',
-  note:'Ayetin yardımlaşmayla ilgili bir bölümüdür; tamamı daha kapsamlı hükümler içerir.'},
- {id:'quran-insirah-8',kind:'verse',category:'Yöneliş',excerpt:'Ve yalnız rabbine yönel.',
-  reference:'İnşirâh 94:8',sourceEdition:'Diyanet · Kur’an Yolu meali',
-  sourceUrl:'https://kuran.diyanet.gov.tr/tefsir/%C4%B0n%C5%9Fir%C3%A2h-suresi/6095/5-8-ayet-tefsiri',
-  note:'Surenin son ayetinden kısa bir alıntıdır.'},
-];
-export const HADITH_SELECTIONS:readonly WisdomItem[]=[
- {id:'hadith-intent',kind:'hadith',category:'Niyet',excerpt:'Ameller niyete göredir.',
-  reference:'Buhârî, Bed’ü’l-vahy, 1',sourceEdition:'Diyanet · Hadislerle İslâm, Cilt 3, s.21',
-  sourceUrl:'https://hadislerleislam.diyanet.gov.tr/pdf/hadislerle_islam_cilt3.pdf',
-  note:'Hadisin başlangıcından kısa bir alıntıdır. Tam metin, niyeti ve hicreti daha geniş açıklar.'},
- {id:'hadith-harm',kind:'hadith',category:'Ahlak',excerpt:'Müslüman, elinden ve dilinden Müslümanların selâmette olduğu (zarar görmediği) kimsedir.',
-  reference:'Buhârî, Îmân, 4',sourceEdition:'Diyanet · Hadislerle İslâm, Cilt 7, s.25',
-  sourceUrl:'https://hadislerleislam.diyanet.gov.tr/sayfa.php?CILT=7&SAYFA=25',
-  note:'Hadisin Müslümanların güven içinde yaşamasıyla ilgili kısmıdır.'},
- {id:'hadith-hearts',kind:'hadith',category:'Samimiyet',excerpt:'Allah sizin suretlerinize ve mallarınıza bakmaz, ancak kalplerinize ve amellerinize bakar.',
-  reference:'Müslim, Birr, 34',sourceEdition:'Diyanet · Hadislerle İslâm, Cilt 3, s.128',
-  sourceUrl:'https://hadislerleislam.diyanet.gov.tr/sayfa.php?CILT=3&SAYFA=128',
-  note:'İbadet ve davranışta samimiyeti vurgulayan bir rivayettir.'},
- {id:'hadith-ease',kind:'hadith',category:'Ölçülülük',excerpt:'Din kolaylıktır.',
-  reference:'Buhârî, Îmân, 29',sourceEdition:'Diyanet · Hadislerle İslâm, Cilt 1, s.357',
-  sourceUrl:'https://hadislerleislam.diyanet.gov.tr/sayfa.php?CILT=1&SAYFA=357',
-  note:'Aşırılıktan sakındıran daha uzun bir hadisin başlangıcından alıntıdır.'},
- {id:'hadith-kindness',kind:'hadith',category:'İyilik',excerpt:'Güzel söz ve namaza giderken atılan her adım sadakadır. Yol göstermek sadakadır.',
-  reference:'Buhârî, Cihâd, 72',sourceEdition:'Diyanet · Hadislerle İslâm, Cilt 2, s.23',
-  sourceUrl:'https://hadislerleislam.diyanet.gov.tr/sayfa.php?CILT=2&SAYFA=23',
-  note:'Hadisin günlük iyiliklere örnek veren kısa bölümüdür.'},
- {id:'hadith-hope',kind:'hadith',category:'Ümit',excerpt:'Müminin durumu ne hoştur! Allah’ın takdir ettiği her şey mutlaka onun hayrına olur.',
-  reference:'İbn Hanbel, V, 25',sourceEdition:'Diyanet · Hadislerle İslâm, Cilt 3, s.169',
-  sourceUrl:'https://hadislerleislam.diyanet.gov.tr/sayfa.php?CILT=3&SAYFA=169',
-  note:'Müminin sıkıntı ve sevinç karşısındaki tutumunu anlatan rivayetden alıntıdır.'},
- {id:'hadith-speech',kind:'hadith',category:'Söz',excerpt:'Her kim Allah’a ve âhiret gününe inanıyorsa, ya hayır söylesin ya da sussun…',
-  reference:'Buhârî, Rikâk, 23',sourceEdition:'Diyanet · Hadislerle İslâm, Cilt 3, s.371',
-  sourceUrl:'https://hadislerleislam.diyanet.gov.tr/sayfa.php?CILT=3&SAYFA=371',
-  note:'Güzel ve sorumlu konuşmayı öğütleyen rivayetten kısa bir bölümdür.'},
-];
-export const WISDOM_LIBRARY:readonly WisdomItem[]=[
-  ...QURAN_SELECTIONS,...HADITH_SELECTIONS,
-];
-
 export type DailyWisdom={dateISO:string;verse:WisdomItem;hadith:WisdomItem};
-/** Stable local-calendar daily selection, no API, account, database or randomness. */
-export function dailyWisdom(dateISO:string):DailyWisdom{
+/** Diyanet's answer: the day's pair and the day of the year it is for. */
+export type DiyanetDailyWisdom=DailyWisdom&{dayOfYear:number|null};
+
+/** 1 January = 1 (diyanet.gov.tr answered 337 on 3 December 2026). */
+export function dayOfYearISO(dateISO:string):number{
   assertISODate(dateISO);
-  const day=Math.floor(Date.parse(dateISO+'T00:00:00.000Z')/86400000);
-  if(!Number.isSafeInteger(day))throw new RangeError('Invalid date');
-  return {
-    dateISO,
-    verse:QURAN_SELECTIONS[((day+3)%QURAN_SELECTIONS.length+QURAN_SELECTIONS.length)%QURAN_SELECTIONS.length],
-    hadith:HADITH_SELECTIONS[((day+1)%HADITH_SELECTIONS.length+HADITH_SELECTIONS.length)%HADITH_SELECTIONS.length],
-  };
+  const date=Date.parse(dateISO+'T00:00:00Z');
+  return Math.round((date-Date.parse(dateISO.slice(0,4)+'-01-01T00:00:00Z'))/86400000)+1;
 }
-export function wisdomById(id:string):WisdomItem|null{
-  return WISDOM_LIBRARY.find(item=>item.id===id)??null;
+/** True unless Diyanet says the content is for another day (around
+ * midnight it may still serve yesterday's): then the app shows it but asks
+ * again later instead of keeping it as today's. */
+export function isDiyanetContentForDate(content:DiyanetDailyWisdom,dateISO:string):boolean{
+  return content.dayOfYear===null||content.dayOfYear===dayOfYearISO(dateISO);
+}
+
+const SURAS=114,LONGEST_SURA=286;
+const MAX_TEXT=4000,MAX_REFERENCE=200;
+
+/** The Kur'an portal page of one verse, shown with its meal. */
+export function kuranVerseUrl(sura:number,verse:number):string{
+  if(!Number.isInteger(sura)||sura<1||sura>SURAS||
+     !Number.isInteger(verse)||verse<1||verse>LONGEST_SURA)
+    throw new RangeError('Invalid sura or verse number');
+  return KURAN_PORTAL_URL+'?sure='+sura+'&ayet='+verse+'&mode=kuran-meal';
+}
+/** "Tahrim, 66/6" or "Bakara, 2/45-46": the first verse's page, or null. */
+export function verseUrlFromReference(reference:string):string|null{
+  const match=/(\d{1,3})\s*\/\s*(\d{1,3})/.exec(reference);
+  if(!match)return null;
+  try{return kuranVerseUrl(Number(match[1]),Number(match[2]));}
+  catch{return null;}
+}
+/** True only for an https page on diyanet.gov.tr or one of its sites. */
+export function isDiyanetUrl(value:unknown):value is string{
+  if(typeof value!=='string'||value.length>500)return false;
+  try{
+    const url=new URL(value);
+    return url.protocol==='https:'&&
+      (url.hostname==='diyanet.gov.tr'||url.hostname.endsWith('.diyanet.gov.tr'));
+  }catch{return false;}
+}
+
+/** Diyanet's text as it reads: trimmed, its line breaks kept, a stray
+ * opening quote with no closing one dropped. */
+function cleanText(value:string):string{
+  let text=value.replace(/\r\n?/g,'\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  const open=text[0];
+  if(open==='"'&&text.indexOf('"',1)<0||open==='“'&&text.indexOf('”')<0)text=text.slice(1).trim();
+  return text;
+}
+/** "(Tahrim, 66/6)" → "Tahrim, 66/6". */
+function cleanReference(value:string):string{
+  return value.trim().replace(/^\((.*)\)$/s,'$1').trim();
+}
+/** FNV-1a: a short stable id for the same text and reference. */
+function stableId(kind:WisdomKind,text:string,reference:string):string{
+  let hash=0x811c9dc5;
+  for(const char of text+'\u0000'+reference){
+    hash^=char.codePointAt(0)!;
+    hash=Math.imul(hash,0x01000193)>>>0;
+  }
+  return kind+'-'+hash.toString(36);
+}
+
+function item(kind:WisdomKind,raw:Record<string,unknown>):WisdomItem{
+  if(typeof raw.title!=='string'||typeof raw.source!=='string')
+    throw new TypeError('Diyanet '+kind+' without text or source');
+  const text=cleanText(raw.title),reference=cleanReference(raw.source);
+  if(text.length<5||text.length>MAX_TEXT||reference.length<3||reference.length>MAX_REFERENCE)
+    throw new TypeError('Diyanet '+kind+' text or source out of range');
+  const sourceUrl=isDiyanetUrl(raw.sourceUrl)?raw.sourceUrl
+    :kind==='verse'?verseUrlFromReference(reference)??KURAN_PORTAL_URL
+    :HADISLERLE_ISLAM_URL;
+  return {id:stableId(kind,text,reference),kind,text,reference,sourceUrl};
+}
+
+/**
+ * Reads diyanet.gov.tr's daily content (`items` with contentTypeCode
+ * "ayet", "hadis" and "dua") into the day's verse and hadith. Anything
+ * else, or a malformed answer, throws: the app then keeps what it had.
+ */
+export function parseDiyanetDailyContent(payload:unknown,dateISO:string):DiyanetDailyWisdom{
+  assertISODate(dateISO);
+  const items=payload&&typeof payload==='object'&&!Array.isArray(payload)
+    ?(payload as {items?:unknown}).items:undefined;
+  if(!Array.isArray(items))throw new TypeError('Diyanet daily content without items');
+  const find=(code:string)=>{
+    const found=items.find(entry=>entry&&typeof entry==='object'&&
+      (entry as {contentTypeCode?:unknown}).contentTypeCode===code);
+    if(!found)throw new TypeError('Diyanet daily content without '+code);
+    return found as Record<string,unknown>;
+  };
+  const day=(payload as {dayOfYear?:unknown}).dayOfYear;
+  return {dateISO,verse:item('verse',find('ayet')),hadith:item('hadith',find('hadis')),
+    dayOfYear:Number.isInteger(day)&&(day as number)>=1&&(day as number)<=366?day as number:null};
+}
+
+/** A stored item (cache or favourites) is used only if it is still whole. */
+export function isWisdomItem(value:unknown):value is WisdomItem{
+  if(!value||typeof value!=='object')return false;
+  const v=value as Record<string,unknown>;
+  return typeof v.id==='string'&&(v.kind==='verse'||v.kind==='hadith')&&
+    typeof v.text==='string'&&v.text.length>=5&&v.text.length<=MAX_TEXT&&
+    typeof v.reference==='string'&&v.reference.length>=3&&v.reference.length<=MAX_REFERENCE&&
+    isDiyanetUrl(v.sourceUrl);
+}
+export function isDailyWisdom(value:unknown):value is DailyWisdom{
+  if(!value||typeof value!=='object')return false;
+  const v=value as Record<string,unknown>;
+  if(typeof v.dateISO!=='string')return false;
+  try{assertISODate(v.dateISO);}catch{return false;}
+  return isWisdomItem(v.verse)&&(v.verse as WisdomItem).kind==='verse'&&
+    isWisdomItem(v.hadith)&&(v.hadith as WisdomItem).kind==='hadith';
 }
