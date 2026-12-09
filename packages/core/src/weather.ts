@@ -1,4 +1,5 @@
 import {TURKEY_DISTRICT_POINTS,TURKEY_PROVINCE_POINTS} from './turkeyPlacePoints.ts';
+import {TURKIYE_COUNTRY_ID,fixedOffsetMinutes} from './worldPlaces.ts';
 
 /**
  * Hava durumu (owner, 04.12.2026: "en premium, en iyi ve en ücretsiz
@@ -34,8 +35,11 @@ export type WeatherPoint={latitude:number;longitude:number};
  * else its province's capital. Auto-located places use the same seat, so
  * the phone's own position never leaves it for the weather.
  */
-export function weatherPointForPlace(place:{id:number;stateId:number}|null):WeatherPoint|null{
-  if(!place)return null;
+export function weatherPointForPlace(
+  place:{id:number;stateId:number;countryId?:number}|null,
+):WeatherPoint|null{
+  // Abroad (Notlar-3 §1) the IDs belong to another country's directory.
+  if(!place||(place.countryId!==undefined&&place.countryId!==TURKIYE_COUNTRY_ID))return null;
   const found=TURKEY_DISTRICT_POINTS[place.id]??TURKEY_PROVINCE_POINTS[place.stateId];
   return found?{latitude:found[0],longitude:found[1]}:null;
 }
@@ -262,6 +266,12 @@ const HOUR=3600*1000;
 const dayFormats=new Map<string,Intl.DateTimeFormat>();
 /** The local calendar date and hour of an instant in a time zone. */
 export function zonedDateHour(t:number,timeZone:string):{dateISO:string;hour:number}{
+  // A place abroad keeps its published fixed offset ("UTC+01:00").
+  const offset=fixedOffsetMinutes(timeZone);
+  if(offset!==null){
+    const shifted=new Date(t+offset*60_000);
+    return {dateISO:shifted.toISOString().slice(0,10),hour:shifted.getUTCHours()};
+  }
   let format=dayFormats.get(timeZone);
   if(!format){
     format=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',

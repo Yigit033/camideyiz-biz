@@ -4,8 +4,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import {
   ADHAN_PRAYERS,SABAH_EZANI_AVAILABLE,adhanBlockers,adhanPrayerOn,voicedAdhanPrayers,
-  type AdhanBlocker,type AdhanPrayer,
+  wallClockFormat,type AdhanBlocker,type AdhanPrayer,
 } from '@camideyiz/core';
+import {useSharedPrayerSource} from '@/features/prayer/PrayerSourceProvider';
+import {placeTimezone} from '@/features/prayer/prayerApi';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import {useAdhanPlayback} from '@/features/adhan/AdhanPlaybackProvider';
 import {useCompanion} from './CompanionProvider';
@@ -32,12 +34,20 @@ const VOICED:ReadonlySet<AdhanOutcome>=new Set(['STARTED','COMPLETED','STOPPED']
 /** Outcomes that prove the phone's background limits got in the way. */
 const BACKGROUND_EVIDENCE:ReadonlySet<AdhanOutcome>=new Set(['MISSED','LATE','FAILED']);
 const BACKGROUND_VISITED='@camideyiz/adhan-background-visited/v1';
-const clock=(at:number)=>new Date(at).toLocaleString('tr-TR',{
-  timeZone:'Europe/Istanbul',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',
-});
-const hourMinute=(at:number)=>new Date(at).toLocaleTimeString('tr-TR',{
-  timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',
-});
+/** On the selected place's clock: İstanbul's, or a place abroad's own
+ * published offset (Notlar-3 §1). */
+const clockIn=(zone:string)=>(at:number)=>{
+  const wall=wallClockFormat(new Date(at),zone);
+  return wall.date.toLocaleString('tr-TR',{
+    timeZone:wall.timeZone,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',
+  });
+};
+const hourMinuteIn=(zone:string)=>(at:number)=>{
+  const wall=wallClockFormat(new Date(at),zone);
+  return wall.date.toLocaleTimeString('tr-TR',{
+    timeZone:wall.timeZone,hour:'2-digit',minute:'2-digit',
+  });
+};
 
 type Row={
   icon:keyof typeof Feather.glyphMap;title:string;detail?:string;
@@ -55,6 +65,9 @@ type Row={
 export function AdhanPanel({onAskExact}:{onAskExact:()=>void}){
   const {colors}=useAppTheme();
   const companion=useCompanion();
+  const prayerSource=useSharedPrayerSource();
+  const zone=placeTimezone(prayerSource.place,prayerSource.days);
+  const clock=clockIn(zone),hourMinute=hourMinuteIn(zone);
   const {settings,sync,permission}=companion;
   const preview=useAdhanPlayback();
   const [status,setStatus]=useState<NativeAdhanStatus|null>(null);

@@ -5,7 +5,7 @@ import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import Svg,{Circle,Defs,LinearGradient,Path,RadialGradient,Rect,Stop} from 'react-native-svg';
 import {
-  METNO_LICENSE_URL,formatPrecipitation,formatTemperature,uvLevel,weatherCondition,weatherPointForPlace,
+  METNO_LICENSE_URL,formatPrecipitation,formatTemperature,uvLevel,weatherCondition,
   weatherPrayerMarks,weatherView,windFromPhrase,zonedInstant,
   type PrayerKey,type WeatherCondition,type WeatherDay,type WeatherHour,type WeatherPrayerMark,
 } from '@camideyiz/core';
@@ -14,6 +14,7 @@ import {PRAYER_ICONS} from '@/features/prayer/PrayerWheel';
 import {usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
 import {WeatherGlyph} from '@/features/weather/WeatherGlyph';
 import {useWeather} from '@/features/weather/weatherStore';
+import {usePlaceWeatherPoint} from '@/features/weather/usePlaceWeatherPoint';
 import {useAppTheme} from '@/theme/ThemeProvider';
 
 /**
@@ -205,7 +206,7 @@ export default function WeatherScreen(){
   const dark=colors.isDark;
   const source=useSharedPrayerSource();
   const place=source.place;
-  const point=useMemo(()=>weatherPointForPlace(place),[place?.id,place?.stateId]);
+  const point=usePlaceWeatherPoint(place);
   const {series,status,refreshing,fetching,refresh}=useWeather(point);
   const [now,setNow]=useState(()=>Date.now());
   useEffect(()=>{

@@ -30,3 +30,4 @@ export * from './quranDuas';
 export * from './ezanDualari';
 export * from './threeMonths';
 export * from './quranReminderVerses';
+export * from './worldPlaces';

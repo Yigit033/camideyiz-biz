@@ -19,9 +19,11 @@ export type PrayerWidgetProps={
   times:{key:string;label:string;time:string}[];
   kerahat:boolean;kerahatWindows:[number,number][];hijriDate:string;
   kerahetLine:{label:string;until:number|null}|null;
+  /** The place's zone (Notlar-3 §1): native widgets read "now" on it. */
+  zone:string;
 };
 export function toWidgetProps(source:PrayerWidgetSnapshot):PrayerWidgetProps{
-  const seconds=zonedClock(new Date(source.updatedAt),'Europe/Istanbul').secondsOfDay;
+  const seconds=zonedClock(new Date(source.updatedAt),source.zone).secondsOfDay;
   const updatedClock=[Math.floor(seconds/3600),Math.floor((seconds%3600)/60)]
     .map(value=>String(value).padStart(2,'0')).join(':');
   return {
@@ -34,5 +36,6 @@ export function toWidgetProps(source:PrayerWidgetSnapshot):PrayerWidgetProps{
     kerahatWindows:source.kerahatWindows.map(([start,end])=>[start,end] as [number,number]),
     hijriDate:source.hijriDate,
     kerahetLine:source.kerahetLine?{...source.kerahetLine}:null,
+    zone:source.zone,
   };
 }

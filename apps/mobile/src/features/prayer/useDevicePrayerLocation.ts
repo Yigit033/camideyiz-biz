@@ -1,11 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
 import {AppState,Platform} from 'react-native';
 import * as Location from 'expo-location';
-import {AUTO_LOCATION,autoLocationRetryDelay,findExactTurkishPlace,
-  needsDistrictCheck,prettyTurkishPlace,usableLocationFix,withCentralDistricts,
+import {AUTO_LOCATION,autoLocationRetryDelay,findExactTurkishPlace,findWorldPlace,
+  needsDistrictCheck,prettyTurkishPlace,prettyWorldPlace,usableLocationFix,withCentralDistricts,
   type GeoPoint} from '@camideyiz/core';
-import {getCities,getStates,type PrayerPlaceSelection,
-  type CityOption,type StateOption} from './prayerApi';
+import {getCities,getCountries,getStates,type PrayerPlaceSelection,
+  type CityOption,type CountryOption,type StateOption} from './prayerApi';
 
 /** `unlisted`: the phone knows the district, but Diyanet publishes no
  * calendar under that name; the person picks the right one from the list.
@@ -17,7 +17,8 @@ export type DevicePlaceStatus=
 const UNLISTED='district_unlisted';
 
 /**
- * Foreground-only, consent-aware Turkish province/district lookup that keeps
+ * Foreground-only, consent-aware province/district lookup (Türkiye, and
+ * since Notlar-3 §1 every country Diyanet publishes) that keeps
  * up with the person: while the app is open every fix after a short walk is
  * looked up (see AUTO_LOCATION), a fix that arrives during a lookup is kept
  * and handled next, and returning to the app checks at once. Never guesses
@@ -58,6 +59,40 @@ export function useDevicePrayerLocation({
     let retryTimer:ReturnType<typeof setTimeout>|null=null;
     let provinces:StateOption[]|null=null;
     const districts=new Map<number,CityOption[]>();
+    let countries:CountryOption[]|null=null;
+    const regions=new Map<number,StateOption[]>();
+
+    /** Notlar-3 §1: outside Türkiye, the country, its region and the city,
+     * each matched exactly on Diyanet's Turkish or English spelling. A name
+     * that does not match is never guessed: the person picks from the list. */
+    const resolveAbroad=async(address:Location.LocationGeocodedAddress)=>{
+      if(!countries)countries=await getCountries();
+      if(!alive)return null;
+      const country=findWorldPlace([address.country],countries);
+      if(!country)throw new Error(UNLISTED);
+      let states=regions.get(country.id);
+      if(!states){
+        states=await getStates(country.id);
+        regions.set(country.id,states);
+      }
+      if(!alive)return null;
+      const state=states.length===1?states[0]!
+        :findWorldPlace([address.region,address.subregion,address.city],states);
+      if(!state)throw new Error(UNLISTED);
+      let cities=districts.get(state.id);
+      if(!cities){
+        cities=await getCities(state.id,country.id);
+        districts.set(state.id,cities);
+      }
+      if(!alive)return null;
+      const city=findWorldPlace([address.city,address.subregion,address.district],cities);
+      if(!city||city.state_id!==state.id)throw new Error(UNLISTED);
+      return {
+        id:city.id,name:prettyWorldPlace(city.name),
+        stateId:state.id,stateName:prettyWorldPlace(state.name),
+        countryId:country.id,countryName:prettyWorldPlace(country.name),
+      } satisfies PrayerPlaceSelection;
+    };
     const settle=(next:DevicePlaceStatus)=>{if(alive)setStatus(next);};
     setStatus('locating');
 
@@ -94,7 +129,15 @@ export function useDevicePrayerLocation({
         if(!alive)return;
         if(!address)throw new Error('No district address');
         const country=String(address.isoCountryCode??'').toUpperCase();
-        if(country&&country!=='TR')throw new Error('Outside Turkish district directory');
+        if(country&&country!=='TR'){
+          const place=await resolveAbroad(address);
+          if(!alive||!place)return;
+          await callback.current(place);
+          if(!alive)return;
+          confirmedAt=coords;resolved='active';precise=false;failures=0;
+          settle('active');
+          return;
+        }
         if(!provinces)provinces=await getStates();
         if(!alive)return;
         const province=findExactTurkishPlace(

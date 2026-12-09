@@ -10,6 +10,7 @@ import {shiftCalendarDate,splitHijriDate,timeToMinutes,zonedClock,
 import {useAppTheme} from '@/theme/ThemeProvider';
 import type {ColorTokens} from '@/theme/tokens';
 import {useCalendar30} from '@/features/calendar/useCalendar30';
+import {placeTimezone} from '@/features/prayer/prayerApi';
 import {PRAYER_ICONS} from '@/features/prayer/PrayerWheel';
 import {usePrayerInks,usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
 
@@ -186,14 +187,18 @@ export default function Calendar30Screen(){
   const scroll=useRef<ComponentRef<typeof ScrollView>>(null);
   const scrollY=useRef(0);
   const reveal=useRef(false);
+  // Today and now on the place's own clock (Notlar-3 §1: abroad too).
+  const zone=placeTimezone(place,null);
   useEffect(()=>{
-    const timer=setInterval(()=>{
-      const clock=zonedClock(new Date(),'Europe/Istanbul');
+    const tick=()=>{
+      const clock=zonedClock(new Date(),zone);
       setDateISO(old=>old===clock.dateISO?old:clock.dateISO);
       setNowMinutes(Math.floor(clock.secondsOfDay/60));
-    },30_000);
+    };
+    tick();
+    const timer=setInterval(tick,30_000);
     return ()=>clearInterval(timer);
-  },[]);
+  },[zone]);
   useEffect(()=>setOpen(null),[dateISO,place?.id]);
   const dates=useMemo(()=>Array.from({length:DAYS},(_,i)=>shiftCalendarDate(dateISO,i)),[dateISO]);
   const data=useMemo(()=>dates.map((iso,index)=>({

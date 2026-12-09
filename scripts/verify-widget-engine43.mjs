@@ -93,7 +93,13 @@ for(const name of ['widget_ring_mini','widget_ring_premium','widget_ring_square'
 }
 assert.doesNotMatch(sched,/R\.drawable\.widget_strip_selected_dark:R\.drawable\.widget_row_clear/,
   'premium ring must not hard-code the dark highlight');
-assert.match(ring,/render\(JSONArray times,long nowMs,int size,WidgetPalette palette\)/);
+assert.match(ring,/render\(JSONArray times,long nowMs,TimeZone zone,int size,WidgetPalette palette\)/);
+// Notlar-3 §1: no Istanbul clock is baked into the native widgets any more;
+// "now" is read on the zone JS publishes with each entry ("zone").
+assert.doesNotMatch(ring,/getTimeZone\("Europe\/Istanbul"\)/);
+assert.match(sched,/static TimeZone placeZone\(JSONObject props\)\{/);
+assert.match(sched,/TimeZone\.getTimeZone\("GMT"\+fixed\.group\(1\)\+fixed\.group\(2\)\+":"\+fixed\.group\(3\)\)/);
+assert.match(sched,/isoDate\(nextAt,placeZone\(props\)\)/);
 assert.doesNotMatch(ring,/light\?/,'ring bitmap must be theme-neutral');
 
 // 4. Picker previews show prayer NAMES only, never fabricated clocks.

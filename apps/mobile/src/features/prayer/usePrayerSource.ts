@@ -6,7 +6,7 @@ import {
   type OfficialTriplet,type MirrorTriplet,
 } from '@camideyiz/core';
 import {
-  configuredPrayerApi,getPrayerTriplet,getMirrorPrayerTriplet,
+  abroad,configuredPrayerApi,getPrayerTriplet,getMirrorPrayerTriplet,placeTimezone,
   type PrayerPlaceSelection,
 } from './prayerApi';
 import {useDevicePrayerLocation} from './useDevicePrayerLocation';
@@ -52,8 +52,13 @@ function validPlace(value:unknown):value is PrayerPlaceSelection{
   return Number.isSafeInteger(p.id)&&p.id>0&&p.id<=1_000_000&&
     Number.isSafeInteger(p.stateId)&&p.stateId>0&&p.stateId<=1_000_000&&
     typeof p.name==='string'&&p.name.trim().length>1&&p.name.length<100&&
-    typeof p.stateName==='string'&&p.stateName.trim().length>1&&p.stateName.length<100;
+    typeof p.stateName==='string'&&p.stateName.trim().length>1&&p.stateName.length<100&&
+    // Notlar-3 §1: a place abroad names its country; Türkiye's never needs to.
+    (p.countryId===undefined||(Number.isSafeInteger(p.countryId)&&p.countryId>0&&p.countryId<=100_000))&&
+    (p.countryName===undefined||(typeof p.countryName==='string'&&
+      p.countryName.trim().length>1&&p.countryName.length<100));
 }
+
 
 export function usePrayerSource(now:Date){
   const officialConfigured=configuredPrayerApi();
@@ -67,7 +72,10 @@ export function usePrayerSource(now:Date){
   const [status,setStatus]=useState<DataStatus>('loading');
   const [failureReason,setFailureReason]=useState<string|null>(null);
   const [refresh,setRefresh]=useState(0);
-  const dateISO=zonedClock(now,'Europe/Istanbul').dateISO;
+  const dateISO=zonedClock(now,placeTimezone(place,data)).dateISO;
+  // Abroad, only the published calendar that carries each day's offset is
+  // read; Türkiye keeps the configured official API when there is one.
+  const official=officialConfigured&&!abroad(place);
   currentPlaceRef.current=place;
 
   useEffect(()=>{
@@ -150,31 +158,31 @@ export function usePrayerSource(now:Date){
   const retry=useCallback(()=>setRefresh(n=>n+1),[]);
   // Re-check the time-limited third-party cache while the app remains foregrounded.
   useEffect(()=>{
-    if(officialConfigured)return;
+    if(official)return;
     const timer=setInterval(()=>setRefresh(value=>value+1),10*60*1000);
     return ()=>clearInterval(timer);
-  },[officialConfigured]);
+  },[official]);
   useEffect(()=>{
     if(!booted)return;
     if(!place){setData(null);setStatus('choose-location');return;}
     let live=true;
-    const key=(officialConfigured?OFFICIAL_CACHE_PREFIX:MIRROR_CACHE_PREFIX)+place.id+'/'+dateISO;
+    const key=(official?OFFICIAL_CACHE_PREFIX:MIRROR_CACHE_PREFIX)+place.id+'/'+dateISO;
     // Stale-while-revalidate: previously PUBLISHED hours for this exact
     // district/day stay visible while network requests proceed. Never invent
     // or recalculate times from a phone clock. Up to 24h of validated offline
     // coverage is already enforced by the core mirror cache validator.
     let carried:PrayerSourceTriplet|null=null;
     if(data&&data.city.id===place.id&&data.dateISO===dateISO&&
-       data.source===(officialConfigured?'diyanet-awqat-salah':'idamedya-diyanet-republished')){
+       data.source===(official?'diyanet-awqat-salah':'idamedya-diyanet-republished')){
       try{
-        carried=officialConfigured
+        carried=official
           ?validateTriplet(data,place.id,dateISO)
           :validateCachedMirrorTriplet(data,place.id,dateISO,
             Date.now(),MIRROR_OFFLINE_CACHE_MS);
       }catch{/* A different date, district or expired data is never reused. */}
     }
     setData(carried);
-    setStatus(carried?(officialConfigured?'offline':'mirror-cached'):'loading');
+    setStatus(carried?(official?'offline':'mirror-cached'):'loading');
     setFailureReason(null);
     (async()=>{
       let cached:PrayerSourceTriplet|null=null;
@@ -183,7 +191,7 @@ export function usePrayerSource(now:Date){
         const raw=await AsyncStorage.getItem(key);
         if(raw){
           const value:unknown=JSON.parse(raw);
-          if(officialConfigured){
+          if(official){
             cached=validateTriplet(value,place.id,dateISO);
           }else{
             try{cached=validateCachedMirrorTriplet(value,place.id,dateISO);}
@@ -200,10 +208,10 @@ export function usePrayerSource(now:Date){
       if(cached){
         markStartup('published-cache-ready');
         setData(cached);
-        setStatus(officialConfigured?'offline':'mirror-cached');
+        setStatus(official?'offline':'mirror-cached');
         // A public cached mirror response can be reused for ~45 minutes.
         // Refresh before 55m expiry, without hitting the upstream on every view.
-        if(!officialConfigured&&Date.now()-Date.parse(cached.today.fetchedAt)<45*60*1000)return;
+        if(!official&&Date.now()-Date.parse(cached.today.fetchedAt)<45*60*1000)return;
       }else if(olderVerified){
         markStartup('published-cache-ready');
         // Critical cold-start fix: show already verified, same-date published
@@ -214,13 +222,13 @@ export function usePrayerSource(now:Date){
       }
       const networkStartedAt=Date.now();
       try{
-        const next=officialConfigured
+        const next=official
           ?await getPrayerTriplet(place.id,dateISO)
           :await getMirrorPrayerTriplet(place,dateISO);
         if(!live)return;
         markStartup('published-network-ready');
         setData(next);
-        setStatus(officialConfigured?'verified':'mirror');
+        setStatus(official?'verified':'mirror');
         setFailureReason(null);
         AsyncStorage.setItem(key,JSON.stringify(next)).catch(()=>undefined);
       }catch(error){
@@ -238,9 +246,9 @@ export function usePrayerSource(now:Date){
       }
     })();
     return ()=>{live=false;};
-  },[place?.id,dateISO,booted,refresh,officialConfigured]);
+  },[place?.id,dateISO,booted,refresh,official]);
 
-  const sourceLabel=officialConfigured
+  const sourceLabel=official
     ?'Diyanet Awqat Salah · resmî API'
     :data?.source==='idamedya-diyanet-republished'
       ?data.provider==='mtopal'

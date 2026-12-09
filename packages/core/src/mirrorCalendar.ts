@@ -2,6 +2,8 @@ import {PRAYER_KEYS,timeToMinutes,type PrayerSchedule,type PrayerTime} from './p
 import {assertISODate} from './diyanet.ts';
 import {type PrayerPhase,calculatePrayerPhase,type Urgency} from './timeline.ts';
 import {calculateVerifiedPhase} from './verifiedSchedule.ts';
+import {TURKIYE_COUNTRY_ID,directoryId,isPrayerTimezone,publishedOffsetZone,
+  readablePlaceName} from './worldPlaces.ts';
 
 export const MIRROR_SOURCE='idamedya-diyanet-republished' as const;
 export const MIRROR_CACHE_MS=55*60*1000;
@@ -29,8 +31,8 @@ function envelope(raw:unknown):unknown{
   if(payload.ok!==true||payload.data===undefined)throw new Error('Mirror returned an unsuccessful response');
   return payload.data;
 }
-export type MirrorState={id:number;name:string;country_id:2;centerDistrictId:number};
-export type MirrorCity={id:number;name:string;state_id:number};
+export type MirrorState={id:number;name:string;country_id:number;centerDistrictId:number;nameEn?:string};
+export type MirrorCity={id:number;name:string;state_id:number;nameEn?:string};
 export function parseMirrorStates(raw:unknown):MirrorState[]{
   const items=envelope(raw);
   if(!Array.isArray(items)||items.length<1||items.length>100)throw new Error('Invalid state list');
@@ -45,21 +47,23 @@ export function parseMirrorStates(raw:unknown):MirrorState[]{
   }
   return out.sort((a,b)=>a.name.localeCompare(b.name,'tr'));
 }
-/** Read the independent /sehirler/2 directory only when the primary
- * province endpoint is unavailable. ID is always the Diyanet city code. */
-export function parseBackupDiyanetStates(raw:unknown):MirrorState[]{
-  if(!Array.isArray(raw)||raw.length<1||raw.length>100)
+/** Read the independent /sehirler/{country} directory: Türkiye's provinces
+ * when the primary province endpoint is unavailable, and (Notlar-3 §1) the
+ * states/cities of every other country. ID is always the Diyanet city code. */
+export function parseBackupDiyanetStates(raw:unknown,
+  countryId:number=TURKIYE_COUNTRY_ID):MirrorState[]{
+  if(!validId(countryId)||!Array.isArray(raw)||raw.length<1||raw.length>400)
     throw new Error('Invalid backup state directory');
   const seen=new Set<number>();
   return raw.map(item=>{
     const record=object(item);
-    const value=record.SehirID;
-    if(typeof value!=='string'||!/^[1-9]\d{0,5}$/.test(value))
-      throw new Error('Invalid backup province code');
-    const id=Number(value);
+    let id:number;
+    try{id=directoryId(record.SehirID);}
+    catch{throw new Error('Invalid backup province code');}
     if(!validId(id)||seen.has(id))throw new Error('Duplicate backup province code');
     seen.add(id);
-    return {id,name:name(record.SehirAdi),country_id:2 as const,centerDistrictId:0};
+    return {id,name:readablePlaceName(record.SehirAdi,record.SehirAdiEn),
+      country_id:countryId,centerDistrictId:0,...english(record.SehirAdiEn)};
   }).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
 }
 export function parseMirrorCities(raw:unknown,stateId:number):MirrorCity[]{
@@ -82,7 +86,7 @@ export function parseMirrorCities(raw:unknown,stateId:number):MirrorCity[]{
  */
 export function parseBackupDiyanetCities(raw:unknown,stateId:number):MirrorCity[]{
   if(!validId(stateId)||!Array.isArray(raw)||
-    raw.length<1||raw.length>300)throw new Error('Invalid backup district list');
+    raw.length<1||raw.length>1000)throw new Error('Invalid backup district list');
   const seen=new Set<number>();
   return raw.map(row=>{
     const entry=object(row);
@@ -92,10 +96,16 @@ export function parseBackupDiyanetCities(raw:unknown,stateId:number):MirrorCity[
     const id=Number(value);
     if(!validId(id)||seen.has(id))throw new Error('Duplicate backup district ID');
     seen.add(id);
-    return {id,name:name(entry.IlceAdi),state_id:stateId};
+    return {id,name:readablePlaceName(entry.IlceAdi,entry.IlceAdiEn),state_id:stateId,
+      ...english(entry.IlceAdiEn)};
   }).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
 }
 
+/** The English spelling, kept for GPS matching (Notlar-3 §1). */
+function english(value:unknown):{nameEn?:string}{
+  return typeof value==='string'&&value.trim().length>=2&&value.length<=100&&
+    !/[\uFFFD\uD800-\uDFFF]/.test(value)?{nameEn:value.trim()}:{};
+}
 function shiftedDate(date:string,delta:number):string{
   return new Date(Date.parse(assertISODate(date)+'T12:00:00Z')+delta*86400000).toISOString().slice(0,10);
 }
@@ -135,7 +145,9 @@ function parseDay(raw:unknown,cityId:number,locationName:string,fetchTime:string
   const h=row.hicri;
   if(h!==null&&h!==undefined&&(typeof h!=='string'||h.length>90))
     throw new Error('Invalid Hijri text');
-  return {dateISO,timezone:'Europe/Istanbul',locationName,isDemo:false,
+  const timezone=row.timezone??'Europe/Istanbul';
+  if(!isPrayerTimezone(timezone))throw new Error('Invalid published timezone');
+  return {dateISO,timezone,locationName,isDemo:false,
     source:MIRROR_SOURCE,provider,cityId,hijriDate:typeof h==='string'?h:null,
     fetchedAt:fetchTime,times};
 }
@@ -182,10 +194,12 @@ export function parseMirrorTriplet(raw:unknown,cityId:number,dateISO:string,
 }
 /** Independently published Diyanet-coded backup calendar; no estimated times.
  * emushaf.net/vakitler/{district-id} responds with Diyanet field names.
- * Date is parsed directly from Turkish DD.MM.YYYY without timezone shifting. */
+ * Date is parsed directly from Turkish DD.MM.YYYY without timezone shifting.
+ * `publishedZone` (Notlar-3 §1, places outside Türkiye): every day keeps the
+ * UTC offset its own row publishes (eMushaf's MiladiTarihUzunIso8601). */
 export function parseEmushafTriplet(raw:unknown,cityId:number,dateISO:string,
   locationName:string,fetchTime:string,
-  provider:'mtopal'|'emushaf'='emushaf'):MirrorTriplet{
+  provider:'mtopal'|'emushaf'='emushaf',publishedZone=false):MirrorTriplet{
   if(!validId(cityId))throw new Error('Invalid published district ID');
   assertISODate(dateISO);
   const maximum=provider==='mtopal'?370:45;
@@ -203,7 +217,8 @@ export function parseEmushafTriplet(raw:unknown,cityId:number,dateISO:string,
       throw new Error('Impossible backup publication date');
     return {tarih:iso,hicri:r.HicriTarihUzun??null,
       imsak:r.Imsak,gunes:r.Gunes,ogle:r.Ogle,
-      ikindi:r.Ikindi,aksam:r.Aksam,yatsi:r.Yatsi};
+      ikindi:r.Ikindi,aksam:r.Aksam,yatsi:r.Yatsi,
+      ...(publishedZone?{timezone:publishedOffsetZone(r.MiladiTarihUzunIso8601)}:{})};
   });
   // The backup format does NOT contain a per-row source ID. Do not forge
   // one to pass primary-provider validation. The selection is constrained by
@@ -225,7 +240,7 @@ export function validateCachedMirrorTriplet(value:unknown,cityId:number,dateISO:
     if(key==='previous' && day===null)continue;
     const d=object(day);
     if(d.source!==MIRROR_SOURCE||d.provider!==t.provider||d.cityId!==cityId||d.isDemo!==false||
-       d.dateISO!==shiftedDate(dateISO,offset)||d.timezone!=='Europe/Istanbul'||
+       d.dateISO!==shiftedDate(dateISO,offset)||!isPrayerTimezone(d.timezone)||
        typeof d.fetchedAt!=='string')throw new Error('Cached day mismatch');
     const age=now-Date.parse(d.fetchedAt);
     if(!Number.isFinite(age)||age<0||age>maxAgeMs)
@@ -247,7 +262,7 @@ export function validateCachedMirrorTriplet(value:unknown,cityId:number,dateISO:
     const entry=object(future[i]);
     if(entry.dateISO!==shiftedDate(dateISO,i)||entry.cityId!==cityId||
        entry.source!==MIRROR_SOURCE||entry.provider!==t.provider||entry.isDemo!==false||
-       entry.timezone!=='Europe/Istanbul'||!Array.isArray(entry.times)||
+       !isPrayerTimezone(entry.timezone)||!Array.isArray(entry.times)||
        entry.times.length!==6||typeof entry.fetchedAt!=='string')
       throw new Error('Cached future date invalid');
     const age=now-Date.parse(entry.fetchedAt);
@@ -277,8 +292,8 @@ export function calculateMirrorPhase(
   secondsOfDay:number,
 ):PrayerPhase{
   if(today.source!==MIRROR_SOURCE||tomorrow.source!==MIRROR_SOURCE||
-    today.isDemo||tomorrow.isDemo||today.timezone!=='Europe/Istanbul'||
-    tomorrow.timezone!==today.timezone||
+    today.isDemo||tomorrow.isDemo||!isPrayerTimezone(today.timezone)||
+    !isPrayerTimezone(tomorrow.timezone)||
     tomorrow.dateISO!==shiftedDate(today.dateISO,1)) {
     throw new Error('Invalid consecutive mirror days');
   }

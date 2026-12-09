@@ -64,9 +64,11 @@ public final class PrayerRingBitmapRenderer {
     return Integer.parseInt(clock.substring(0,2))*60+
         Integer.parseInt(clock.substring(3,5));
   }
-  private static int localMinute(long millis){
+  /** Now on the place's own clock (Notlar-3 §1: Europe/Istanbul, or the
+   * offset a place abroad publishes), the clock its HH:mm boundaries use. */
+  private static int localMinute(long millis,TimeZone zone){
     SimpleDateFormat f=new SimpleDateFormat("HH:mm",Locale.US);
-    f.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));
+    f.setTimeZone(zone);
     String t=f.format(new Date(millis));
     return Integer.parseInt(t.substring(0,2))*60+Integer.parseInt(t.substring(3,5));
   }
@@ -120,7 +122,7 @@ public final class PrayerRingBitmapRenderer {
 
   /** A single theme-neutral SMALL / LARGE bitmap per installed ring host,
    * turned to the current minute. */
-  public static synchronized Bitmap render(JSONArray times,long nowMs,int size,WidgetPalette palette)
+  public static synchronized Bitmap render(JSONArray times,long nowMs,TimeZone zone,int size,WidgetPalette palette)
       throws JSONException{
     if(size!=SMALL&&size!=LARGE)throw new IllegalArgumentException("Invalid ring size");
     int[] boundaries=new int[6];
@@ -135,7 +137,7 @@ public final class PrayerRingBitmapRenderer {
         previous=minute;
       }
     }
-    int minuteNow=localMinute(nowMs),current=5;
+    int minuteNow=localMinute(nowMs,zone),current=5;
     if(ready){
       for(int i=0;i<6;i++)if(minuteNow>=boundaries[i])current=i;
     }
@@ -347,8 +349,8 @@ public final class PrayerRingBitmapRenderer {
   private static float dialAngle(int seconds,int imsakSeconds){
     return ((seconds-imsakSeconds)%86400+86400)%86400/240f;
   }
-  private static int istanbulSeconds(long millis){
-    java.util.Calendar clock=java.util.Calendar.getInstance(TimeZone.getTimeZone("Europe/Istanbul"));
+  private static int placeSeconds(long millis,TimeZone zone){
+    java.util.Calendar clock=java.util.Calendar.getInstance(zone);
     clock.setTimeInMillis(millis);
     return clock.get(java.util.Calendar.HOUR_OF_DAY)*3600+clock.get(java.util.Calendar.MINUTE)*60+
         clock.get(java.util.Calendar.SECOND);
@@ -396,7 +398,7 @@ public final class PrayerRingBitmapRenderer {
   }
 
   public static synchronized Bitmap renderDial(Context context,JSONArray times,JSONArray kerahat,
-      long nowMs,int size,boolean dark,WidgetPalette palette,String dateLine)throws JSONException{
+      long nowMs,TimeZone zone,int size,boolean dark,WidgetPalette palette,String dateLine)throws JSONException{
     if(size!=SMALL&&size!=LARGE)throw new IllegalArgumentException("Invalid ring size");
     int[] boundaries=new int[6];
     boolean ready=times!=null&&times.length()==6;
@@ -409,7 +411,7 @@ public final class PrayerRingBitmapRenderer {
       }
     }
     // The dial turns once a minute: the second hand would only churn bitmaps.
-    int nowSeconds=istanbulSeconds(nowMs)/60*60;
+    int nowSeconds=placeSeconds(nowMs,zone)/60*60;
     int current=5,next=0;
     if(ready){
       for(int i=0;i<6;i++)if(nowSeconds>=boundaries[i]*60)current=i;

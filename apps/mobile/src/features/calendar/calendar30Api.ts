@@ -1,6 +1,6 @@
 import {parseCalendar30Source,mergeCalendar30,
   type Calendar30Snapshot,type Calendar30Provider} from '@camideyiz/core';
-import {configuredPrayerApi,type PrayerPlaceSelection} from '@/features/prayer/prayerApi';
+import {abroad,configuredPrayerApi,type PrayerPlaceSelection} from '@/features/prayer/prayerApi';
 
 const SOURCES:readonly {root:string;provider:Calendar30Provider;path:(id:number)=>string;timeout:number}[]=[
   {root:'https://namazvakti.mtopal.dev',provider:'mtopal',
@@ -27,7 +27,8 @@ export async function fetchCalendar30(place:PrayerPlaceSelection,dateISO:string,
   const cityId=place.id;
   if(!Number.isSafeInteger(cityId)||cityId<=0||cityId>1_000_000)
     throw new Error('Invalid selected district');
-  if(configuredPrayerApi()){
+  // Abroad (Notlar-3 §1) the published mirrors are the only calendar.
+  if(configuredPrayerApi()&&!abroad(place)){
     const root=process.env.EXPO_PUBLIC_PRAYER_API_URL?.trim().replace(/\/+$/,'');
     if(!root||!/^https:\/\//.test(root))throw new Error('Secure official calendar API required');
     const raw=await request(root+'/api/v1/calendar30?cityId='+cityId+

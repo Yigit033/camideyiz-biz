@@ -96,11 +96,13 @@ final class WidgetRenderPipeline {
           // The 1×1 Mini Çember (15) shares the 2×2 rings' SMALL bitmap.
           if((dirty[5]&&installed[5].length>0)||
               (dirty[8]&&installed[8].length>0)||(dirty[15]&&installed[15].length>0))
-            frames[0]=PrayerRingBitmapRenderer.render(times,now,PrayerRingBitmapRenderer.SMALL,
+            frames[0]=PrayerRingBitmapRenderer.render(times,now,
+                WidgetBoundaryScheduler.placeZone(snapshot),PrayerRingBitmapRenderer.SMALL,
                 WidgetBoundaryScheduler.palette(app));
           if((dirty[6]&&installed[6].length>0)||(dirty[12]&&installed[12].length>0))
             frames[1]=PrayerRingBitmapRenderer.renderDial(app,times,
-                snapshot.optJSONArray("kerahatWindows"),now,PrayerRingBitmapRenderer.LARGE,
+                snapshot.optJSONArray("kerahatWindows"),now,
+                WidgetBoundaryScheduler.placeZone(snapshot),PrayerRingBitmapRenderer.LARGE,
                 WidgetBoundaryScheduler.darkDial(app),WidgetBoundaryScheduler.palette(app),
                 WidgetBoundaryScheduler.dialDateLine(snapshot));
         }catch(Throwable failure){

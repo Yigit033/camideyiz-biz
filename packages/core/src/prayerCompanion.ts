@@ -5,6 +5,7 @@ import {
 import {assertISODate} from './diyanet.ts';
 import {DEFAULT_KERAHAT_COUNTDOWN,getKerahatView,type KerahatSettings} from './kerahat.ts';
 import {kerahatCountdown} from './prayerWheelPresentation.ts';
+import {fixedOffsetMinutes,isPrayerTimezone} from './worldPlaces.ts';
 
 export const PRAYER_TIMEZONE='Europe/Istanbul' as const;
 export const ALERT_MAX_EVENTS=60; // iOS only retains up to 64 pending local notifications.
@@ -276,12 +277,24 @@ const VERIFIED_INSTANT_LIMIT=2048;
  * Every result is cross-validated against the IANA timezone so a future
  * regulatory timezone change FAILS CLOSED instead of silently misfiring.
  */
-export function prayerInstant(dateISO:string,hhmm:string):number{
-  const key=dateISO+' '+hhmm;
+export function prayerInstant(dateISO:string,hhmm:string,
+  timezone:string=PRAYER_TIMEZONE):number{
+  const key=timezone+' '+dateISO+' '+hhmm;
   const known=VERIFIED_INSTANTS.get(key);
   if(known!==undefined)return known;
   assertISODate(dateISO);
   const minutes=timeToMinutes(hhmm);
+  // Notlar-3 §1: outside Türkiye a day carries the UTC offset Diyanet
+  // published for it ("UTC+01:00"); the instant follows from it exactly.
+  const offset=timezone===PRAYER_TIMEZONE?null:fixedOffsetMinutes(timezone);
+  if(timezone!==PRAYER_TIMEZONE){
+    if(offset===null)throw new RangeError('Unknown prayer timezone');
+    const [y,m,d]=dateISO.split('-').map(Number);
+    const at=Date.UTC(y!,m!-1,d!,Math.floor(minutes/60),minutes%60)-offset*60_000;
+    if(VERIFIED_INSTANTS.size>=VERIFIED_INSTANT_LIMIT)VERIFIED_INSTANTS.clear();
+    VERIFIED_INSTANTS.set(key,at);
+    return at;
+  }
   const at=Date.parse(dateISO+'T'+hhmm+':00+03:00');
   if(!Number.isFinite(at))throw new RangeError('Invalid instant');
   const local=zonedClock(new Date(at),PRAYER_TIMEZONE);
@@ -296,6 +309,12 @@ export type PrayerAlertEvent={
   localTime:string;fireAt:number;locationName:string;
   leadMinutes:number;kind:'before'|'atTime';
 };
+/** The zone a set of published days lives in: Türkiye's, or (abroad) the
+ * offset the first published day carries. One place, one calendar. */
+export function scheduleTimezone(days:readonly PrayerSchedule[]):string{
+  const day=days.find(entry=>!entry.isDemo&&isPrayerTimezone(entry.timezone));
+  return day?.timezone??PRAYER_TIMEZONE;
+}
 /** The verified, consecutive days from today a plan may use: a missing
  * day ends the run, so nothing is ever scheduled on a guessed date. */
 function plannableDays(days:readonly PrayerSchedule[],nowMs:number,
@@ -305,11 +324,11 @@ function plannableDays(days:readonly PrayerSchedule[],nowMs:number,
      maxDays>ANDROID_ALERT_MAX_DAYS)
     throw new RangeError('Invalid notification planning bounds');
   if(!days.length)return [];
-  const currentDate=zonedClock(new Date(nowMs),PRAYER_TIMEZONE).dateISO;
+  const currentDate=zonedClock(new Date(nowMs),scheduleTimezone(days)).dateISO;
   const latest=plusDays(currentDate,maxDays-1);
   const byDate=new Map<string,PrayerSchedule>();
   for(const day of days){
-    if(day.isDemo||day.timezone!==PRAYER_TIMEZONE||day.dateISO<currentDate||
+    if(day.isDemo||!isPrayerTimezone(day.timezone)||day.dateISO<currentDate||
        day.dateISO>latest)continue;
     assertISODate(day.dateISO);
     if(byDate.has(day.dateISO))throw new Error('Duplicate prayer schedule');
@@ -345,7 +364,7 @@ export function createPrayerAlertPlan(
     for(const item of day.times){
       const rule=prefs.rules[item.key];
       if(!rule.enabled)continue;
-      const base=prayerInstant(day.dateISO,item.time);
+      const base=prayerInstant(day.dateISO,item.time,day.timezone);
       const offsets=[...(rule.minutesBefore>0?[rule.minutesBefore]:[]),...(rule.atTime?[0]:[])];
       for(const leadMinutes of offsets){
         const at=base-leadMinutes*60_000;
@@ -383,7 +402,7 @@ export function createVerseAlertPlan(
     for(const item of day.times){
       const rule=prefs.verses.rules[item.key];
       if(!rule.enabled)continue;
-      const base=prayerInstant(day.dateISO,item.time);
+      const base=prayerInstant(day.dateISO,item.time,day.timezone);
       const offsets:[VerseAlertEvent['kind'],number][]=[
         ...(rule.before?[['before',rule.beforeMinutes] as ['before',number]]:[]),
         ...(rule.after?[['after',rule.afterMinutes] as ['after',number]]:[])];
@@ -405,6 +424,8 @@ export function createVerseAlertPlan(
 export type PrayerWidgetSnapshot={
   status:'ready'|'no-data';
   city:string;dateISO:string;
+  /** The place's zone (Notlar-3 §1): 'Europe/Istanbul' or "UTC±hh:mm". */
+  zone:string;
   nextName:string;nextTime:string;nextAt:number;
   remainingMinutes:number;updatedAt:number;
   times:{key:PrayerKey;label:string;time:string}[];
@@ -430,24 +451,32 @@ type WidgetPlan={
   /** Every published prayer instant, ascending (stable for equal instants). */
   upcoming:readonly {instant:number;name:string;time:string}[];
   kerahat?:KerahatSettings;
+  zone:string;
 };
 function widgetPlan(days:readonly PrayerSchedule[],kerahat?:KerahatSettings):WidgetPlan{
   const current=new Map<string,PrayerSchedule>();
   const upcoming:{instant:number;name:string;time:string}[]=[];
   // Only non-demo published days, never a local astronomical approximation.
   for(const day of days){
-    if(day.isDemo||day.timezone!==PRAYER_TIMEZONE)continue;
+    if(day.isDemo||!isPrayerTimezone(day.timezone))continue;
     if(day.times.length===6&&!current.has(day.dateISO))current.set(day.dateISO,day);
     for(const item of day.times)
-      upcoming.push({instant:prayerInstant(day.dateISO,item.time),name:item.label,time:item.time});
+      upcoming.push({instant:prayerInstant(day.dateISO,item.time,day.timezone),name:item.label,time:item.time});
   }
   upcoming.sort((a,b)=>a.instant-b.instant);
-  return {days,current,upcoming,kerahat};
+  return {days,current,upcoming,kerahat,zone:scheduleTimezone(days)};
 }
 function widgetSnapshot(plan:WidgetPlan,nowMs:number):PrayerWidgetSnapshot{
-  const clock=zonedClock(new Date(nowMs),PRAYER_TIMEZONE);
+  let clock=zonedClock(new Date(nowMs),plan.zone);
+  let zone=plan.zone;
+  // A clock change abroad: the day itself says which offset it keeps.
+  const own=plan.current.get(clock.dateISO)?.timezone;
+  if(own&&own!==zone){
+    const shifted=zonedClock(new Date(nowMs),own);
+    if(plan.current.get(shifted.dateISO)?.timezone===own){clock=shifted;zone=own;}
+  }
   const fallback:PrayerWidgetSnapshot={
-    status:'no-data',city:'Konum seçilmedi',dateISO:clock.dateISO,
+    status:'no-data',city:'Konum seçilmedi',dateISO:clock.dateISO,zone,
     nextName:'Takvimi aç',nextTime:'',nextAt:0,remainingMinutes:0,
     updatedAt:nowMs,times:[],kerahat:false,kerahatWindows:[],hijriDate:'',kerahetLine:null,
   };
@@ -464,7 +493,7 @@ function widgetSnapshot(plan:WidgetPlan,nowMs:number):PrayerWidgetSnapshot{
   const kerahat=plan.kerahat===undefined?null
     :getKerahatView(current,clock.dateISO,clock.secondsOfDay,plan.kerahat);
   return {
-    status:'ready',city:current.locationName,dateISO:clock.dateISO,
+    status:'ready',city:current.locationName,dateISO:clock.dateISO,zone,
     nextName:next.name,nextTime:next.time,nextAt:next.instant,
     remainingMinutes:Math.ceil((next.instant-nowMs)/60_000),
     updatedAt:nowMs,
@@ -473,18 +502,19 @@ function widgetSnapshot(plan:WidgetPlan,nowMs:number):PrayerWidgetSnapshot{
     // The dial's marks follow the ring switch (owner, 06.12.2026).
     kerahatWindows:kerahat&&plan.kerahat?.ring!==false?kerahat.windows.map(w=>[w.startSeconds,w.endSeconds]):[],
     hijriDate:typeof current.hijriDate==='string'?current.hijriDate.trim():'',
-    kerahetLine:kerahat?widgetKerahetLine(kerahat.windows,clock.dateISO,clock.secondsOfDay,plan.kerahat):null,
+    kerahetLine:kerahat?widgetKerahetLine(kerahat.windows,clock.dateISO,clock.secondsOfDay,plan.kerahat,zone):null,
   };
 }
 /** The home dial's kerahet line, with the instant its countdown runs to. */
 function widgetKerahetLine(windows:ReturnType<typeof getKerahatView>['windows'],dateISO:string,
-  secondsOfDay:number,settings:KerahatSettings|undefined):PrayerWidgetSnapshot['kerahetLine']{
+  secondsOfDay:number,settings:KerahatSettings|undefined,
+  zone:string):PrayerWidgetSnapshot['kerahetLine']{
   const line=kerahatCountdown(windows,secondsOfDay,settings?.countdown??DEFAULT_KERAHAT_COUNTDOWN);
   if(!line)return null;
   const window=windows.find(entry=>entry.kind===line.kind);
   if(!line.clock||!window)return {label:line.label,until:null};
   const seconds=line.state==='active'?window.endSeconds:window.startSeconds;
-  return {label:line.label,until:prayerInstant(dateISO,'00:00')+seconds*1000};
+  return {label:line.label,until:prayerInstant(dateISO,'00:00',zone)+seconds*1000};
 }
 export function buildPrayerWidgetSnapshot(
   days:readonly PrayerSchedule[], nowMs:number,
@@ -505,11 +535,11 @@ export function buildPrayerWidgetTimeline(
 ):{date:number;snapshot:PrayerWidgetSnapshot}[]{
   const events=new Set<number>([nowMs]);
   for(const day of days){
-    if(day.isDemo||day.timezone!==PRAYER_TIMEZONE)continue;
-    const nextDay=prayerInstant(plusDays(day.dateISO,1),'00:00');
+    if(day.isDemo||!isPrayerTimezone(day.timezone))continue;
+    const nextDay=prayerInstant(plusDays(day.dateISO,1),'00:00',day.timezone);
     if(nextDay>nowMs)events.add(nextDay);
     for(const item of day.times){
-      const point=prayerInstant(day.dateISO,item.time);
+      const point=prayerInstant(day.dateISO,item.time,day.timezone);
       if(point>nowMs)events.add(point);
     }
     if(kerahat===undefined)continue;
@@ -520,7 +550,7 @@ export function buildPrayerWidgetTimeline(
         :window.kind==='sunset'&&countdown.sunset?countdown.sunsetLead*60:0;
       const starts=lead?[window.startSeconds-lead]:[];
       for(const seconds of [...starts,window.startSeconds,window.endSeconds]){
-        const point=prayerInstant(day.dateISO,'00:00')+seconds*1000;
+        const point=prayerInstant(day.dateISO,'00:00',day.timezone)+seconds*1000;
         if(point>nowMs)events.add(point);
       }
     }

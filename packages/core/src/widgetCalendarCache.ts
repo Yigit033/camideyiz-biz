@@ -1,5 +1,6 @@
 import {assertISODate} from './diyanet.ts';
 import {PRAYER_KEYS,timeToMinutes,type PrayerSchedule,type PrayerTime} from './prayer.ts';
+import {isPrayerTimezone} from './worldPlaces.ts';
 
 /** Background widgets never calculate astronomical times. They can only
  * reuse a previously validated published calendar from the selected district.
@@ -57,7 +58,8 @@ export function parseWidgetCalendarCache(
       if(!item||typeof item!=='object'||Array.isArray(item))return null;
       const d=item as Record<string,unknown>;
       const dateISO=assertISODate(d.dateISO as string);
-      if(d.isDemo!==false||d.timezone!=='Europe/Istanbul'||
+      // Türkiye's zone, or (Notlar-3 §1) the offset a place abroad published.
+      if(d.isDemo!==false||!isPrayerTimezone(d.timezone)||
         d.locationName!==obj.cityName||
         !Array.isArray(d.times)||d.times.length!==6)return null;
       const times:PrayerTime[]=[];
@@ -78,7 +80,7 @@ export function parseWidgetCalendarCache(
         if(Date.parse(dateISO+'T12:00:00Z')!==prior+86400_000)return null;
       }
       days.push({dateISO,locationName:d.locationName as string,
-        timezone:'Europe/Istanbul',isDemo:false,times,
+        timezone:d.timezone as string,isDemo:false,times,
         ...(validHijri(d.hijriDate)?{hijriDate:d.hijriDate}:{})});
     }
     return {version:1,cityId:expectedCityId,cityName:obj.cityName as string,

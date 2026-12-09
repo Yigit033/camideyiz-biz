@@ -1,10 +1,11 @@
 import {memo,useMemo} from 'react';
 import {Pressable,Text,View} from 'react-native';
 import {router} from 'expo-router';
-import {formatTemperature,weatherCondition,weatherPointForPlace,weatherView} from '@camideyiz/core';
+import {formatTemperature,weatherCondition,weatherView} from '@camideyiz/core';
 import type {PrayerPlaceSelection} from '@/features/prayer/prayerApi';
 import {WeatherGlyph} from './WeatherGlyph';
 import {useWeather} from './weatherStore';
+import {usePlaceWeatherPoint} from './usePlaceWeatherPoint';
 
 /** While nothing is known yet: a quiet cloud, never a made-up figure. */
 const QUIET=weatherCondition('cloudy');
@@ -21,7 +22,7 @@ export const HomeWeatherTile=memo(function HomeWeatherTile({
   place:PrayerPlaceSelection|null;width:number;height:number;radius:number;
   dark:boolean;small:boolean;now:Date;timezone:string;
 }){
-  const point=useMemo(()=>weatherPointForPlace(place),[place?.id,place?.stateId]);
+  const point=usePlaceWeatherPoint(place);
   const {series}=useWeather(point);
   const minute=Math.floor(now.getTime()/60000);
   const view=useMemo(()=>series?weatherView(series,now.getTime(),timezone,1):null,

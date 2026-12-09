@@ -483,7 +483,7 @@ public final class WidgetBoundaryScheduler {
           if(crossing>now+BOUNDARY_LEAD_MS&&crossing<nextBoundary)nextBoundary=crossing;
       }
       selection.put("updatedAt",now);
-      selection.put("updatedClock",clock(now));
+      selection.put("updatedClock",clock(now,placeZone(selection)));
       selection.put("nativeAppliedAt",now);
       WidgetInventory inventory=inspectWidgetInventory(app,selection);
       installed=inventory.count;
@@ -728,20 +728,32 @@ public final class WidgetBoundaryScheduler {
     props.put("nextAt",0);
     props.put("updatedAt",now);
     props.put("remainingMinutes",0);
-    props.put("updatedClock",clock(now));
+    props.put("updatedClock",clock(now,placeZone(props)));
     props.put("times",new JSONArray());
     return props;
   }
 
-  private static String isoDate(long timeMs) {
+  private static final java.util.regex.Pattern FIXED_ZONE=
+      java.util.regex.Pattern.compile("UTC([+-])([01]\\d):([0-5]\\d)");
+  /** Notlar-3 §1: the place's own zone as JS publishes it in "zone":
+   * Türkiye's, or a place abroad's published offset ("UTC+01:00"). */
+  static TimeZone placeZone(JSONObject props){
+    String zone=props==null?"":props.optString("zone","");
+    java.util.regex.Matcher fixed=FIXED_ZONE.matcher(zone);
+    if(fixed.matches())
+      return TimeZone.getTimeZone("GMT"+fixed.group(1)+fixed.group(2)+":"+fixed.group(3));
+    return TimeZone.getTimeZone("Europe/Istanbul");
+  }
+
+  private static String isoDate(long timeMs,TimeZone zone) {
     SimpleDateFormat fmt=new SimpleDateFormat("yyyy-MM-dd",Locale.US);
-    fmt.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));
+    fmt.setTimeZone(zone);
     return fmt.format(new Date(timeMs));
   }
 
-  private static String clock(long now) {
+  private static String clock(long now,TimeZone zone) {
     SimpleDateFormat fmt=new SimpleDateFormat("HH:mm",Locale.forLanguageTag("tr-TR"));
-    fmt.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));
+    fmt.setTimeZone(zone);
     return fmt.format(new Date(now));
   }
 
@@ -789,7 +801,7 @@ public final class WidgetBoundaryScheduler {
     // After Yatsı, the next İmsak belongs to TOMORROW. Never highlight
     // today's already-passed İmsak in the six-row/daily strip layouts.
     boolean nextInCurrentDay=ready&&
-        props.optString("dateISO","").equals(isoDate(nextAt));
+        props.optString("dateISO","").equals(isoDate(nextAt,placeZone(props)));
     long now=System.currentTimeMillis();
     Look look=look(context);
     WidgetPalette tints=palette(context);
@@ -1375,7 +1387,7 @@ public final class WidgetBoundaryScheduler {
     String city=props.optString("city","Konum seçilmedi");
     String next=props.optString("nextName","");
     long nextAt=ready?props.optLong("nextAt",0):0;
-    boolean nextInCurrentDay=ready&&props.optString("dateISO","").equals(isoDate(nextAt));
+    boolean nextInCurrentDay=ready&&props.optString("dateISO","").equals(isoDate(nextAt,placeZone(props)));
     boolean kerahat=ready&&props.optBoolean("kerahat",false);
     JSONArray times=ready?props.getJSONArray("times"):new JSONArray();
     long now=System.currentTimeMillis();

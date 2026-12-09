@@ -1,4 +1,6 @@
-/** Pure prayer schedule helpers. Times are local to the named IANA timezone. */
+/** Pure prayer schedule helpers. Times are local to the named IANA timezone
+ * or to a published fixed offset ("UTC+01:00"). */
+import {fixedOffsetMinutes} from './worldPlaces.ts';
 export const PRAYER_KEYS = ['imsak', 'gunes', 'ogle', 'ikindi', 'aksam', 'yatsi'] as const;
 export type PrayerKey = (typeof PRAYER_KEYS)[number];
 export type PrayerTime = { key: PrayerKey; label: string; time: string };
@@ -46,6 +48,13 @@ function zonedFormatter(timezone: string): Intl.DateTimeFormat {
   return formatter;
 }
 export function zonedClock(date: Date, timezone: string): {dateISO: string; secondsOfDay: number} {
+  // A published fixed offset ("UTC+01:00", Notlar-3 §1) needs no ICU at all.
+  const offset = fixedOffsetMinutes(timezone);
+  if (offset !== null) {
+    const shifted = new Date(date.getTime() + offset*60_000);
+    return {dateISO: shifted.toISOString().slice(0,10),
+      secondsOfDay: shifted.getUTCHours()*3600 + shifted.getUTCMinutes()*60 + shifted.getUTCSeconds()};
+  }
   const parts = zonedFormatter(timezone).formatToParts(date);
   const value = (part: string) => Number(parts.find(p => p.type === part)?.value ?? 0);
   const dateISO = [value('year'), String(value('month')).padStart(2,'0'), String(value('day')).padStart(2,'0')].join('-');

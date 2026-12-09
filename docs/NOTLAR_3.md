@@ -2,6 +2,25 @@
 
 Sahibin Notlar-3'teki maddeleri ve her birinin uygulamadaki karşılığı. Notlar-2'de yapılmış olanlar burada tekrar edilmez.
 
+## 1. Konum tüm dünyada
+
+Namaz vakitleri artık Diyanet'in yayımladığı 202 ülkenin hepsinde çalışır. Vakitler hesaplanmaz; Diyanet'in yayımladığı saatler aynen kullanılır.
+
+- **Konum Seç:** Listenin üstünde ülke satırı vardır (ilk açılışta Türkiye). "Ülkeyi değiştir"e dokununca tüm ülkeler aranabilir bir listede açılır.
+  - Türkiye'de adımlar aynıdır: il, sonra ilçe.
+  - Yurt dışında adımlar bölge, sonra şehirdir (ör. Almanya › Bayern › München).
+- **Otomatik konum:** Türkiye dışında da çalışır. Telefonun bildirdiği ülke, bölge ve şehir, Diyanet listesindeki Türkçe ya da İngilizce adla birebir eşleştirilir ("München" = "MUNCHEN"). Eşleşme kesin değilse tahmin yapılmaz; "listeden seç" denir.
+- **Saat:** Yurt dışında her gün, o gün için yayımlanan UTC farkıyla gelir (Berlin +01:00, Adelaide +10:30, Calgary −07:00). Bu fark yaz/kış saati geçişlerini de taşır. Aşağıdakilerin hepsi o yerin saatine göre çalışır:
+  - geri sayım,
+  - kerahet,
+  - bildirimler ve ezan,
+  - widgetlar,
+  - 30 günlük takvim,
+  - üst banttaki SAAT.
+- **Kaynak:** Yurt dışında yalnızca her günün UTC farkını yayımlayan eMushaf kullanılır. Diğer aynalar o farkı vermediği için yurt dışında kullanılmaz.
+- **Hava durumu:** Yurt dışında şehrin koordinatı, telefonun kendi adres çözümleyicisiyle bir kez bulunur ve saklanır.
+- **Türkiye:** Kaydedilmiş Türkiye seçimleri, kaynakları ve saat hesabı birebir aynı kalır.
+
 ## 2. Bildirimdeki logo
 
 Android, durum çubuğundaki küçük ikonu her zaman tek renkli bir siluet olarak çizer; bu ikonun orijinal renkte olması mümkün değil. Bu yüzden:

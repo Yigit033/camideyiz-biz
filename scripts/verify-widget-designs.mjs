@@ -195,10 +195,11 @@ assert.match(scheduler,/nextInCurrentDay\?label\.equals\(next\):i==5/,
   'After Yatsı do not highlight today’s expired İmsak');
 assert.match(scheduler,/BRAND_VERSION=6;/);
 assert.match(pipe,/dirty\[8\]&&installed\[8\]\.length>0/);
-assert.match(pipe,/PrayerRingBitmapRenderer\.render\(times,now,PrayerRingBitmapRenderer\.SMALL,\s*WidgetBoundaryScheduler\.palette\(app\)\)/);
+// Notlar-3 §1: both bitmaps read "now" on the place's own zone.
+assert.match(pipe,/PrayerRingBitmapRenderer\.render\(times,now,\s*WidgetBoundaryScheduler\.placeZone\(snapshot\),PrayerRingBitmapRenderer\.SMALL,\s*WidgetBoundaryScheduler\.palette\(app\)\)/);
 assert.match(pipe,/\(dirty\[6\]&&installed\[6\]\.length>0\)\|\|\(dirty\[12\]&&installed\[12\]\.length>0\)/,
   'the 4×4 and the listed dial share one dial bitmap');
-assert.match(pipe,/PrayerRingBitmapRenderer\.renderDial\(app,times,\s*snapshot\.optJSONArray\("kerahatWindows"\),now,PrayerRingBitmapRenderer\.LARGE,\s*WidgetBoundaryScheduler\.darkDial\(app\),WidgetBoundaryScheduler\.palette\(app\),\s*WidgetBoundaryScheduler\.dialDateLine\(snapshot\)\)/,
+assert.match(pipe,/PrayerRingBitmapRenderer\.renderDial\(app,times,\s*snapshot\.optJSONArray\("kerahatWindows"\),now,\s*WidgetBoundaryScheduler\.placeZone\(snapshot\),PrayerRingBitmapRenderer\.LARGE,\s*WidgetBoundaryScheduler\.darkDial\(app\),WidgetBoundaryScheduler\.palette\(app\),\s*WidgetBoundaryScheduler\.dialDateLine\(snapshot\)\)/,
   'the dial is drawn with the day\'s kerahet windows and dates in the card\'s theme');
 const ring=read(p+'PrayerRingBitmapRenderer.java');
 // Widget Design 12 — owner (29.11.2026): the 4×4 is the home dial. Its art

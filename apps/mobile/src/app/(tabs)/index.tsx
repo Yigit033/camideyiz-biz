@@ -7,7 +7,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import Animated,{Easing,interpolateColor,useAnimatedProps,useAnimatedStyle,useReducedMotion,
   useSharedValue,withTiming} from 'react-native-reanimated';
-import {formatCountdown,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,PRAYER_CARD,prayerCardLayout,prayerDialHeight,type PrayerTime} from '@camideyiz/core';
+import {formatCountdown,wallClockFormat,zonedClock,calculateTimeAwareness,calculateVerifiedPhase,minutesToNextEvent,PRAYER_KEYS,MIRROR_SOURCE,MIRROR_CACHE_MS,MIRROR_OFFLINE_CACHE_MS,calculateMirrorPhase,getKerahatView,PRAYER_CARD,prayerCardLayout,prayerDialHeight,type PrayerTime} from '@camideyiz/core';
 import Svg,{Text as SvgText} from 'react-native-svg';
 import {useAppTheme} from '@/theme/ThemeProvider';
 import {PrayerWheel} from '@/features/prayer/PrayerWheel';
@@ -55,14 +55,16 @@ function formatHijri(now:Date){
 }
 const gregorianFormats=new Map<string,Intl.DateTimeFormat>();
 function formatGregorian(now:Date,timezone:string){
-  let format=gregorianFormats.get(timezone);
+  // A place abroad: its own published offset (Notlar-3 §1).
+  const wall=wallClockFormat(now,timezone);
+  let format=gregorianFormats.get(wall.timeZone);
   if(!format){
     format=new Intl.DateTimeFormat('tr-TR',{
-      weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:timezone,
+      weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:wall.timeZone,
     });
-    gregorianFormats.set(timezone,format);
+    gregorianFormats.set(wall.timeZone,format);
   }
-  return format.format(now);
+  return format.format(wall.date);
 }
 /** The day's two dates in their row above the dial (owner, 05.12.2026:
  * the arc inside the medallion is the dial widgets' alone). */

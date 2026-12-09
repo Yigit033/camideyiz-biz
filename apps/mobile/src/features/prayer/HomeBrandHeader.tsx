@@ -5,8 +5,8 @@ import * as Haptics from 'expo-haptics';
 import {CamideyizBrandLogo} from '@/components/CamideyizBrandLogo';
 import {HomeWeatherTile} from '@/features/weather/HomeWeatherTile';
 import {useAppTheme} from '@/theme/ThemeProvider';
-import {DIAL_MODES} from '@camideyiz/core';
-import type {PrayerPlaceSelection} from './prayerApi';
+import {DIAL_MODES,wallClockFormat} from '@camideyiz/core';
+import {abroad,type PrayerPlaceSelection} from './prayerApi';
 import type {PrayerPlaceMode} from './usePrayerSource';
 import type {DevicePlaceStatus} from './useDevicePrayerLocation';
 import {useDialMode} from './dialStyleStore';
@@ -62,21 +62,28 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
   const dark=colors.isDark;
   const minute=Math.floor(now.getTime()/60000);
   const localClock=useMemo(()=>{
-    const format=(zone:string)=>clockFormat(zone).format(now);
+    // A place abroad prints its own published offset (Notlar-3 §1).
+    const format=(zone:string)=>{
+      const wall=wallClockFormat(now,zone);
+      return clockFormat(wall.timeZone).format(wall.date);
+    };
     try{return format(timezone);}
     catch{return format('Europe/Istanbul');}
   },[minute,timezone]);
 
+  // Abroad (Notlar-3 §1): the city, then its country.
+  const away=abroad(place);
   const district=place
-    ?place.name.toLocaleLowerCase('tr-TR')===place.stateName.toLocaleLowerCase('tr-TR')
+    ?!away&&place.name.toLocaleLowerCase('tr-TR')===place.stateName.toLocaleLowerCase('tr-TR')
       ?'İl merkezi':place.name
     :'İl / ilçe seç';
+  const placeRegion=place?(away?place.countryName??place.stateName:place.stateName):null;
   // Short, whole messages: the line never ends in "…" on any phone.
   const autoIssue=locationMode==='auto'&&autoLocationStatus!=='active'&&
     autoLocationStatus!=='locating';
   const region=locationMode==='auto'
     ?autoLocationStatus==='active'
-      ?'Otomatik · '+(place?.stateName??'Konum')
+      ?'Otomatik · '+(placeRegion??'Konum')
       :autoLocationStatus==='locating'
         ?'Konum bulunuyor…'
         :autoLocationStatus==='permission-denied'
@@ -88,7 +95,7 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
               :autoLocationStatus==='precise-needed'
                 ?'Hassas konum gerekli'
                 :'Konum alınamadı'
-    :place?.stateName??'Konum';
+    :placeRegion??'Konum';
 
   // One tile for the whole row: location, weather and local time share the
   // same height, corner and border, and sit on one baseline.
@@ -182,7 +189,8 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
         </Pressable>
         <Pressable accessibilityRole="button"
           accessibilityLabel={place
-            ?place.stateName+' ilinin '+place.name+
+            ?away?place.name+', '+(placeRegion??'')+' namaz vakitleri. Konumu değiştirmek için dokun.'
+            :place.stateName+' ilinin '+place.name+
               ' namaz vakitleri. İl veya ilçeyi değiştirmek için dokun.'
             :'Namaz vakitleri için il veya ilçe seç'}
           onPress={onOpenLocation}

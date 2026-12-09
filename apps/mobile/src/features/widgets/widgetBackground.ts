@@ -7,7 +7,7 @@ import {
 } from '@camideyiz/core';
 import {getMirrorPrayerTriplet,getPrayerTriplet,
   type PrayerPlaceSelection} from '../prayer/prayerApi';
-import {configuredPrayerApi} from '../prayer/prayerApi';
+import {abroad,configuredPrayerApi,placeTimezone} from '../prayer/prayerApi';
 import {hasAndroidNativeWidgetBridge} from '../native/nativeRuntime';
 import {getAndroidWidgetStatus} from './widgetNativeDiagnostics.android';
 import {prepareWidgetDistrict,recordWidgetTransferIssue,
@@ -226,8 +226,9 @@ export async function fetchAndPublishVerifiedWidgetCalendar(
   try{
     await prepareWidgetDistrict(place.id);
     await setWidgetActivePlace(place,source);
-    const today=zonedClock(new Date(),'Europe/Istanbul').dateISO;
-    const result=source==='idamedya-diyanet-republished'
+    const today=zonedClock(new Date(),placeTimezone(place,null)).dateISO;
+    // Abroad only the published calendar with each day's offset is read.
+    const result=source==='idamedya-diyanet-republished'||abroad(place)
       ?await getMirrorPrayerTriplet(place,today)
       :await getPrayerTriplet(place.id,today);
     const entries=result.source==='idamedya-diyanet-republished'
@@ -290,8 +291,9 @@ export async function runWidgetBackgroundRefresh():Promise<boolean>{
   let fetchError='';
   if(needsNetwork){
     try{
-      const today=zonedClock(new Date(now),'Europe/Istanbul').dateISO;
-      const result=place.source==='idamedya-diyanet-republished'
+      const today=zonedClock(new Date(now),placeTimezone(place,
+        cached?{city:{id:cached.cityId},today:cached.days[0]!}:null)).dateISO;
+      const result=place.source==='idamedya-diyanet-republished'||abroad(place)
         ?await getMirrorPrayerTriplet(place,today)
         :await getPrayerTriplet(place.id,today);
       const entries=result.source==='idamedya-diyanet-republished'
