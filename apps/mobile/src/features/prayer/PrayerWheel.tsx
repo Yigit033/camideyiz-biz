@@ -1,9 +1,9 @@
 import {memo, useEffect, useMemo, useRef, type ComponentProps} from 'react';
-import {Image,Platform,StyleSheet,Text,View} from 'react-native';
+import {Platform,StyleSheet,Text,View} from 'react-native';
 import Svg, {Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Stop} from 'react-native-svg';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import Animated, {
-  cancelAnimation, Easing, FadeIn, FadeOut, LayoutAnimationConfig, useAnimatedStyle,
+  cancelAnimation, Easing, FadeIn, LayoutAnimationConfig, useAnimatedStyle,
   useReducedMotion, useSharedValue, withSpring, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -28,8 +28,6 @@ import {
   centerMedallionLayout,centerOvalLayout,CENTER_ROWS,MEDALLION_RINGS,MEDALLION_VIEWBOX,MINARET_VIEWBOX,
 } from './centerMedallionLayout';
 
-/** The camideyiz logo crowns the medallion while a kerahet window lasts. */
-const HOME_LOGO=require('../../../assets/home-logo.png') as number;
 import {
   MINARET_DETAIL,MINARET_FILLS,MINARET_PALETTE,MINARET_SHAPES,MINARET_STOPS,MINARET_STROKE,
 } from './ottomanMinaret';
@@ -400,9 +398,6 @@ export function PrayerWheel({
   const layout=oval&&ring?centerOvalLayout(size,kerahet!==null,ring)
     :centerMedallionLayout(size,kerahet?kerahet.clock?2:1:0,'above');
   const unit=layout.unit;
-  // Owner (04.12.2026): while a kerahet window lasts the logo crowns the
-  // medallion in the minaret's place.
-  const crownLogo=!preview&&ringWindows.some(window=>window.state==='active');
   // Owner (06.12.2026): the countdown and the kerahet lines, each a colour
   // and a font of one's own.
   const kerahetInk=kerahet?style.colors.kerahet??KERAHET_LABEL_COLOR[kerahet.state][colors.isDark?'dark':'light']:'';
@@ -586,19 +581,13 @@ export function PrayerWheel({
           and countdown fixed on the centre line, then an ornament or the
           kerahet lines, then the location. Every size scales with the dial;
           texts do not font-scale, so all of it stays inside the ring. */}
-      <LayoutAnimationConfig skipEntering>
-        {crownLogo
-          ?<Animated.View key="crown-logo" entering={FadeIn.duration(450)} exiting={FadeOut.duration(300)}
-            style={[styles.crown,{left:layout.logo.left,top:layout.logo.top}]}>
-            <Image source={HOME_LOGO} resizeMode="contain" accessibilityIgnoresInvertColors
-              style={{width:layout.logo.width,height:layout.logo.height}}/>
-          </Animated.View>
-          :<Animated.View key="crown-minaret" entering={FadeIn.duration(450)} exiting={FadeOut.duration(300)}
-            style={[styles.crown,{left:layout.minaret.left,top:layout.minaret.top}]}>
-            <OttomanMinaret width={layout.minaret.width} height={layout.minaret.height}
-              dark={colors.isDark} cutout={colors.isDark?'#08253C':'#FEF7EA'} own={ownMinaret}/>
-          </Animated.View>}
-      </LayoutAnimationConfig>
+      {/* Notlar-3 §6 (owner, 09.12.2026): the minaret, always; a kerahet
+          window no longer swaps it for the logo (the rim and the marks
+          carry the warning). */}
+      <View key="crown-minaret" style={[styles.crown,{left:layout.minaret.left,top:layout.minaret.top}]}>
+        <OttomanMinaret width={layout.minaret.width} height={layout.minaret.height}
+          dark={colors.isDark} cutout={colors.isDark?'#08253C':'#FEF7EA'} own={ownMinaret}/>
+      </View>
       <View style={[styles.row,{left:layout.stack.left,width:layout.stack.width,
         top:layout.title.top,height:layout.title.height}]}>
         <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit

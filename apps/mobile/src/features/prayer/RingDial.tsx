@@ -3,7 +3,7 @@ import {StyleSheet,View} from 'react-native';
 import Svg,{Circle,Defs,Ellipse,Line,Path,RadialGradient,Stop} from 'react-native-svg';
 import Animated,{useAnimatedProps,useAnimatedStyle,useDerivedValue,type SharedValue} from 'react-native-reanimated';
 import {
-  DIAL_PLAIN,dialRingArc,dialRingBadges,dialRingEvenPoints,dialRingRimEdge,
+  DIAL_PLAIN,DIAL_RING_HALO,dialRingArc,dialRingBadges,dialRingEvenPoints,dialRingRimEdge,
   type DialRing,type KerahatRingWindow,type KerahetRingColors,type PrayerKey,type PrayerTime,type ResolvedDialBadge,
 } from '@camideyiz/core';
 import {DialBadgeText} from './DialBadgeText';
@@ -107,6 +107,7 @@ export const RingDial=memo(function RingDial({
           <Stop offset="100%" stopColor={dark?'#0A3452':'#DDD6C7'}/>
         </RadialGradient>
       </Defs>
+      <Ellipse {...oval(DIAL_RING_HALO)} fill={dark?'rgba(32,182,235,.08)':'rgba(203,168,100,.12)'}/>
       <Ellipse {...oval(0)} stroke={warningTint??rim}
         strokeWidth={warningTint?kerahatActive?3.4:2.6:ring.rim}
         strokeOpacity={warningTint?1:.7} fill="url(#ringInner)"/>

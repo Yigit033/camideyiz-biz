@@ -12,14 +12,16 @@ import type {DevicePlaceStatus} from './useDevicePrayerLocation';
 import {useDialMode} from './dialStyleStore';
 import {DialModeGlyph} from './DialModeGlyph';
 
-/** The local clock tile never gets narrower than "YEREL SAAT" needs. */
-const HEADER_MIN_CLOCK=64;
+/** The clock tile never gets narrower than "23:59" needs. */
+const HEADER_MIN_CLOCK=56;
 /** Owner (04.12.2026, his sketch): the right half holds the weather and
- * the clock, the weather a little wider. */
-const HEADER_CLOCK_SHARE=.43;
+ * the clock, the weather wider; (Notlar-3 §3, 09.12.2026) with its first word
+ * gone the clock narrows and the dial switch takes the room. */
+const HEADER_CLOCK_SHARE=.38;
 /** Owner (06.12.2026): the dial switch at the row's right end; each tap
- * brings the next dial (core nextDialMode), round the four (Notlar-2). */
-const HEADER_DIAL_SWITCH={width:30,small:26} as const;
+ * brings the next dial (core nextDialMode), round the four (Notlar-2);
+ * wider (Notlar-3 §3). */
+const HEADER_DIAL_SWITCH={width:38,small:32} as const;
 
 /** One HH:MM formatter per zone; building one each minute costs a JS frame on Hermes. */
 const clockFormats=new Map<string,Intl.DateTimeFormat>();
@@ -106,7 +108,7 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
   const timeWidth=Math.max(HEADER_MIN_CLOCK,Math.round(rest*HEADER_CLOCK_SHARE));
   const weatherWidth=rest-timeWidth;
   const shownDial=DIAL_MODES.find(item=>item.id===dial.mode)!;
-  const switchOn=dark?'#ECD19B':'#88652C',switchOff=dark?'rgba(219,203,165,.5)':'rgba(136,101,44,.45)';
+  const switchOn=dark?'#F2D79E':'#7A5620',switchOff=dark?'rgba(219,203,165,.38)':'rgba(136,101,44,.34)';
   // Location texts in grey (owner): the place reads quietly beside the clock.
   const placeInk=dark?'#C3D0DA':'#55635D';
   return <View style={{gap:compact?6:7,paddingTop:compact?0:2,marginBottom:2}}>
@@ -203,22 +205,24 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
       <HomeWeatherTile place={place} width={weatherWidth} height={tile.height}
         radius={tile.borderRadius} dark={dark} small={small} now={now} timezone={timezone}/>
 
-      <View accessible accessibilityLabel={'Yerel saat '+localClock}
+      <View accessible accessibilityLabel={'Saat '+localClock}
         style={{
           ...tile,width:timeWidth,
           borderColor:dark?'rgba(212,185,126,.46)':'#D6B97E',
           backgroundColor:dark?'rgba(16,48,71,.94)':'#FBF2DE',
           alignItems:'center',justifyContent:'center',gap:4,
-          paddingHorizontal:4,
+          paddingHorizontal:3,
         }}>
-        <View style={{flexDirection:'row',alignItems:'center',gap:3}}>
-          <Feather name="clock" size={10} color={dark?'#D8BE85':'#88652C'}/>
+        {/* Notlar-3 §3 (owner, 09.12.2026): "SAAT" alone, the icon close to
+            it, the pair centred in the tile. */}
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:2}}>
+          <Feather name="clock" size={small?9.5:10} color={dark?'#D8BE85':'#88652C'}/>
           <Text numberOfLines={1} style={{
-            color:dark?'#DBCBA5':'#88652C',fontSize:small?7:7.7,
-            fontWeight:'800',letterSpacing:.35,
-          }}>YEREL SAAT</Text>
+            color:dark?'#DBCBA5':'#88652C',fontSize:small?7.5:8.2,
+            fontWeight:'800',letterSpacing:.4,
+          }}>SAAT</Text>
         </View>
-        <Text numberOfLines={1} style={{
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.85} style={{
           fontVariant:['tabular-nums'],fontSize:small?14:16,
           lineHeight:small?19:21,fontWeight:'900',letterSpacing:.45,
           color:dark?'#FFF0CC':'#64461F',
@@ -241,14 +245,14 @@ export const HomeBrandHeader=memo(function HomeBrandHeader({
           alignItems:'center',justifyContent:'center',gap:1,
           opacity:pressed?.78:1,
         })}>
+        {/* Notlar-3 §3: no plate behind the dial shown; only its colour. */}
         {DIAL_MODES.map(item=>{
           const on=item.id===dial.mode;
           return <View key={item.id} style={{
-            width:switchWidth-6,height:(tile.height-8)/4,borderRadius:6,
+            width:switchWidth-6,height:(tile.height-8)/4,
             alignItems:'center',justifyContent:'center',
-            backgroundColor:on?(dark?'rgba(236,209,155,.16)':'rgba(136,101,44,.12)'):'transparent',
           }}>
-            <DialModeGlyph mode={item.id} size={small?11:12} color={on?switchOn:switchOff}/>
+            <DialModeGlyph mode={item.id} size={small?12:13} color={on?switchOn:switchOff}/>
           </View>;
         })}
       </Pressable>

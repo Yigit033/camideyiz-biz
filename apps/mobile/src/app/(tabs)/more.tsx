@@ -1,5 +1,5 @@
-import {Linking,Pressable,Share,StyleSheet,Text,View} from 'react-native';
-import {METNO_LICENSE_URL,PRAYER_KEYS,TANZIL_URL} from '@camideyiz/core';
+import {Pressable,Share,StyleSheet,Text,View} from 'react-native';
+import {PRAYER_KEYS} from '@camideyiz/core';
 import {usePrayerPalette} from '@/features/prayer/prayerPaletteStore';
 import {Feather} from '@expo/vector-icons';
 import {router} from 'expo-router';
@@ -15,7 +15,8 @@ const modes:{value:ThemeMode;title:string;icon:'sun'|'moon'}[]=[
 export default function MoreScreen(){
   const {colors,mode,setMode}=useAppTheme();
   const prayerPalette=usePrayerPalette();
-  return <Page title="Menü ve Ayarlar" subtitle="Görünüm, namaz vakitleri ve bildirimler.">
+  // Notlar-3 §9 (owner, 09.12.2026): "Ayarlar ve Açıklamalar".
+  return <Page title="Ayarlar ve Açıklamalar" subtitle="Görünüm ve bildirim ayarları, widgetlar">
     <Panel>
       <View style={styles.heading}>
         <Feather name="sun" size={19} color={colors.gold}/>
@@ -94,35 +95,16 @@ export default function MoreScreen(){
         <Text style={[styles.headingText,{color:colors.text}]}>Uygulama hakkında</Text>
       </View>
       <Text style={{fontSize:12,lineHeight:20,color:colors.muted}}>
-        Camideyiz Biz · Namaz vakitleri, kıble, camiler ve günlük içerikler.
+        Camideyiz Biz · Namaz vakitleri, günlük ayet ve hadis, zikir ve dualar, kerahet açıklamaları, kıble, galeri.
       </Text>
       <Pressable accessibilityRole="button" style={[styles.share,{backgroundColor:colors.soft}]}
         onPress={()=>Share.share({message:'Camideyiz Biz — namaz vakitleri ve içerik deneyimi.'}).catch(()=>undefined)}>
         <Feather name="share-2" color={colors.emerald} size={16}/>
         <Text style={{color:colors.text,fontWeight:'700',fontSize:13}}>Uygulamayı paylaş</Text>
       </Pressable>
-      {/* CC BY 4.0 credit MET Norway's terms ask for, on a page of its own
-          that is easy to reach (its FAQ), never on the weather screen. */}
-      <Pressable accessibilityRole="link"
-        accessibilityLabel="Hava durumu verileri MET Norway'den, CC BY 4.0 lisansı. Lisansı açmak için dokun."
-        onPress={()=>{void Linking.openURL(METNO_LICENSE_URL).catch(()=>undefined);}}
-        style={styles.credit}>
-        <Feather name="cloud" color={colors.muted} size={14}/>
-        <Text style={{flex:1,fontSize:11.5,lineHeight:17,color:colors.muted}}>
-          Hava durumu verileri MET Norway'den alınır (CC BY 4.0) ve uygulamada düzenlenerek gösterilir.
-        </Text>
-      </Pressable>
-      {/* Tanzil's terms: its Quran text is used verbatim, with its source
-          named and linked (the in-app Qur'an, Âyetü'l-Kürsî in the tesbihat). */}
-      <Pressable accessibilityRole="link"
-        accessibilityLabel="Kur'an-ı Kerim'in Arapça metni Tanzil Projesi'nden, meali Diyanet İşleri meali. Siteyi açmak için dokun."
-        onPress={()=>{void Linking.openURL(TANZIL_URL).catch(()=>undefined);}}
-        style={styles.credit}>
-        <Feather name="book-open" color={colors.muted} size={14}/>
-        <Text style={{flex:1,fontSize:11.5,lineHeight:17,color:colors.muted}}>
-          Kur’an-ı Kerim'in Arapça metni Tanzil Projesi'nden (tanzil.net) değiştirilmeden alınmıştır; meali Diyanet İşleri mealidir.
-        </Text>
-      </Pressable>
+      {/* Notlar-3 §9 (owner, 09.12.2026): no data-source lines in Ayarlar.
+          The credits the licences ask for sit at the foot of the page that
+          shows the data: the weather screen and the Qur'an's sura list. */}
     </Panel>
   </Page>;
 }
@@ -134,6 +116,5 @@ const styles=StyleSheet.create({
   colors:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderRadius:14,padding:12},
   colorDots:{flexDirection:'row'},
   colorDot:{width:18,height:18,borderRadius:9,borderWidth:2,marginLeft:-5},
-  credit:{flexDirection:'row',alignItems:'flex-start',gap:8,paddingTop:2},
   share:{minHeight:47,borderRadius:13,flexDirection:'row',justifyContent:'center',alignItems:'center',gap:8},
 });

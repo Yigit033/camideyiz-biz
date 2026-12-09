@@ -268,3 +268,20 @@ test('Halka · Elips (Notlar-2): the band on an oval wears the full dial’s car
   assert.deepEqual(DIAL_LOOKS.map(item=>item.name),['Halka','Çember']);
   assert.deepEqual(DIAL_SHAPES.map(item=>item.name),['Daire','Elips']);
 });
+
+// Notlar-3 §4 and §8 (owner, 09.12.2026): on Çember, round or oval, Yatsı's
+// card is like every other: one card, one ink, one outline, one size.
+test('Çember: the six cards are one and the same, Yatsı included',async()=>{
+  const {DIAL_PLAIN_RING,DIAL_OVAL}=await import('./prayerWheelPresentation.ts');
+  for(const mode of ['plain','oval'] as const){
+    const style=setDialMode(DEFAULT_DIAL_STYLE,mode);
+    // Çember draws no icons: everything a card shows.
+    const shown=(key:'imsak'|'gunes'|'ogle'|'ikindi'|'aksam'|'yatsi')=>{
+      const {icon:_,...rest}=resolveDialBadge(key,palette,inks,style);return rest;
+    };
+    for(const key of ['imsak','gunes','ogle','ikindi','aksam'] as const)
+      assert.deepEqual(shown(key),shown('yatsi'),mode+': '+key+' like Yatsı');
+  }
+  // One card size for all six on both shapes (no per-prayer width).
+  assert.deepEqual(DIAL_PLAIN_RING.badge,DIAL_OVAL.badge);
+});

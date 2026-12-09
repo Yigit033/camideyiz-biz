@@ -4,7 +4,7 @@ import {
   filterQiblaHeading,headingFreshness,isUsableQiblaFix,
   shortestHeadingDelta,QIBLA_HEADING_EXPIRED_MS,
   QIBLA_POSITION_MAX_AGE_MS,normalizeReportedHeading,qiblaTiltState,
-  magneticInterference,kaabaDistanceKm,
+  magneticInterference,kaabaDistanceKm,anchorGyroHeading,type GyroAnchor,
 } from './qiblaTracking.ts';
 
 test('negative true north near north (negative declination) is wrapped, -1 stays unknown',()=>{
@@ -106,4 +106,37 @@ test('only valid, recent, sufficiently accurate non-mock position can be used',(
  assert.equal(isUsableQiblaFix({...good,timestamp:30_000},20_000),false);
  assert.equal(isUsableQiblaFix({...good,coords:{...good.coords,accuracy:null}},20_000),false);
  assert.equal(isUsableQiblaFix(null,20_000),false);
+});
+
+test('Notlar-3 §7: a still phone does not swing with the magnetic re-anchoring',()=>{
+ // The rotation vector swings ±18° around 200° every 3 s; the gyro is still.
+ let anchor:GyroAnchor|null=null,worst=0,rawWorst=0;
+ for(let t=0;t<30_000;t+=33){
+  const magnetic=(200+18*Math.sin(2*Math.PI*t/3000)+360)%360;
+  const result=anchorGyroHeading(anchor,100,magnetic,t);
+  anchor=result.anchor;
+  if(t>8000){
+   worst=Math.max(worst,Math.abs(shortestHeadingDelta(200,result.heading)));
+   rawWorst=Math.max(rawWorst,Math.abs(shortestHeadingDelta(200,magnetic)));
+  }
+ }
+ assert.ok(rawWorst>17,'the input really swings');
+ assert.ok(worst<3.5,`the needle stays within ±3.5°, got ${worst.toFixed(2)}`);
+});
+
+test('Notlar-3 §7: real turns follow the gyro at once, a recalibration within seconds',()=>{
+ let r=anchorGyroHeading(null,10,350,0);
+ assert.equal(r.heading,350,'a fresh start anchors on the magnetic heading');
+ for(let t=33;t<3000;t+=33)r=anchorGyroHeading(r.anchor,10,350,t);
+ // A quick 90° turn: the gyro moves first, the magnetic heading lags behind.
+ r=anchorGyroHeading(r.anchor,100,20,3033);
+ assert.ok(Math.abs(shortestHeadingDelta(80,r.heading))<.5,'the turn is followed exactly, across north');
+ // The magnetometer recalibrates and the true reference is 30° further.
+ let t=3066;
+ for(;t<13_000;t+=33)r=anchorGyroHeading(r.anchor,100,110,t);
+ assert.ok(Math.abs(shortestHeadingDelta(110,r.heading))<1.5,'a lasting correction is adopted');
+ // After a gap (sensor paused) the anchor restarts instead of creeping.
+ r=anchorGyroHeading(r.anchor,5,250,t+5000);
+ assert.equal(r.heading,250);
+ assert.throws(()=>anchorGyroHeading(null,NaN,10,0),RangeError);
 });

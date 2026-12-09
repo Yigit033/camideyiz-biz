@@ -154,3 +154,44 @@ export function isUsableQiblaFix(
     accuracy!==null&&Number.isFinite(accuracy)&&accuracy>=0&&
     accuracy<=maxAccuracyMeters;
 }
+
+/** Notlar-3 §7 (owner, 09.12.2026): "sometimes, with nothing around, the
+ * needle sits 15-20° right, then just short of the Qibla slides 15-20° left,
+ * back and forth". The rotation vector re-anchors its yaw to the magnetometer
+ * continuously, and on many phones that pull swings the heading by tens of
+ * degrees while the phone is still. The gyroscope-only game rotation vector
+ * never swings, it only drifts slowly. So motion comes from the gyroscope, and
+ * the magnetic reference only sets a slowly moving offset: the MEDIAN of the
+ * last few seconds of (magnetic − gyro) disagreement, approached with a
+ * multi-second time constant. A swing around a centre cancels out in the
+ * median; a genuine recalibration moves the median and is followed within
+ * seconds; a gap or a fresh start anchors at once. */
+export type GyroAnchor={
+  offset:number;at:number;samples:readonly {t:number;d:number}[];
+};
+export const QIBLA_ANCHOR_WINDOW_MS=5000;
+export const QIBLA_ANCHOR_TAU_MS=2400;
+export const QIBLA_ANCHOR_SAMPLE_MS=100;
+export const QIBLA_ANCHOR_RESET_MS=1500;
+export function anchorGyroHeading(
+  previous:GyroAnchor|null,gyroYaw:number,magneticHeading:number,now:number,
+):{anchor:GyroAnchor;heading:number}{
+  if(!Number.isFinite(gyroYaw)||!Number.isFinite(magneticHeading)||!Number.isFinite(now))
+    throw new RangeError('Invalid gyro anchor sample');
+  const d=shortestHeadingDelta(gyroYaw,magneticHeading);
+  if(!previous||now<previous.at||now-previous.at>QIBLA_ANCHOR_RESET_MS){
+    const anchor={offset:d,at:now,samples:[{t:now,d}]};
+    return {anchor,heading:normalizeBearing(gyroYaw+d)};
+  }
+  const last=previous.samples[previous.samples.length-1];
+  const samples=(!last||now-last.t>=QIBLA_ANCHOR_SAMPLE_MS
+    ?[...previous.samples,{t:now,d}]:[...previous.samples])
+    .filter(s=>now-s.t<=QIBLA_ANCHOR_WINDOW_MS);
+  // Circular median around the current offset: sorted signed differences.
+  const spread=samples.map(s=>shortestHeadingDelta(previous.offset,s.d)).sort((a,b)=>a-b);
+  const mid=spread.length>>1;
+  const median=spread.length%2?spread[mid]!:(spread[mid-1]!+spread[mid]!)/2;
+  const alpha=1-Math.exp(-(now-previous.at)/QIBLA_ANCHOR_TAU_MS);
+  const offset=shortestHeadingDelta(0,previous.offset+median*alpha);
+  return {anchor:{offset,at:now,samples},heading:normalizeBearing(gyroYaw+offset)};
+}

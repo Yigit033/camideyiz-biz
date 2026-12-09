@@ -29,6 +29,16 @@ assert.match(module_,/event\.values\[4\]/,'sensor heading-error estimate');
 assert.match(module_,/getFieldStrength\(\)\/1000\.0/,'expected field (nT → µT) for interference');
 assert.match(module_,/\(magnetic\+declination\+360f\)%360f/,'true north never negative');
 assert.match(module_,/hasActiveReactInstance\(\)/);
+// Notlar-3 §7: gyro-only yaw beside the fused heading, anchored in JS by a
+// slow magnetic median so the rotation vector's 15-20° swings never show.
+assert.match(module_,/game=sensors\.getDefaultSensor\(Sensor\.TYPE_GAME_ROTATION_VECTOR\)/);
+assert.match(module_,/registerListener\(this,game,SensorManager\.SENSOR_DELAY_GAME,handler\)/);
+assert.match(module_,/double gEast=gameMatrix\[1\],gNorth=gameMatrix\[4\];/,'gyro yaw = the same top-edge projection');
+assert.match(module_,/map\.putDouble\("gyroYaw",/);
+assert.match(bridge,/gyroYaw\?:number;/);
+assert.match(engine,/const anchored=anchorGyroHeading\(gyroAnchor,gyroYaw,fused,now\);/);
+assert.match(engine,/accept\(anchored\.heading,reading\.quality,'fused',now\);/);
+assert.match(engine,/gyroAnchor=null; \/\/ a re-registered gyro sensor/,'a new subscription re-anchors');
 assert.match(module_,/public synchronized void stop\(\)[\s\S]*?unregisterListener\(this\)[\s\S]*?quitSafely\(\)/);
 assert.match(plugin,/add\(CamideyizCompassPackage\(\)\)/);
 assert.ok(app.plugins.includes('./plugins/withNativeCompass'),'CNG plugin registered');
@@ -66,4 +76,4 @@ assert.match(art,/withRepeat\(withTiming\(1,\{duration:2600/);
 assert.match(screen,/activateKeepAwakeAsync\(KEEP_AWAKE_TAG\)/);
 assert.match(screen,/deactivateKeepAwake\(KEEP_AWAKE_TAG\)/);
 assert.ok(pkg.dependencies['expo-keep-awake'],'keep-awake declared explicitly');
-console.log('Kıble 3.0: fused tilt-aware compass off the UI thread, ±° error, interference and tilt gating, negative-declination fix, UI-thread needle and keep-awake verified');
+console.log('Kıble 3.0: fused tilt-aware compass off the UI thread, ±° error, interference and tilt gating, negative-declination fix, gyro-anchored needle without magnetic swings, UI-thread needle and keep-awake verified');

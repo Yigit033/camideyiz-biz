@@ -48,7 +48,7 @@ assert.match(header,/return <View style=\{\{gap:compact\?6:7,paddingTop:compact\
 assert.match(header,/const tile=\{height:small\?54:58,borderRadius:16,borderWidth:1\} as const;/);
 assert.equal((header.match(/\.\.\.tile,/g)??[]).length,3,'location, clock and dial switch tiles share one size');
 assert.match(header,/<HomeWeatherTile place=\{place\} width=\{weatherWidth\} height=\{tile\.height\}\n\s*radius=\{tile\.borderRadius\}/);
-assert.ok(header.indexOf('<HomeWeatherTile')<header.indexOf("accessibilityLabel={'Yerel saat '"),'weather before the clock');
+assert.ok(header.indexOf('<HomeWeatherTile')<header.indexOf("accessibilityLabel={'Saat '"),'weather before the clock');
 assert.doesNotMatch(header,/setMode|Koyu temaya geç|name="bell"|router\.push\('\/companion'\)/,'no theme or alerts button in the header');
 {
   const more=read('apps/mobile/src/app/(tabs)/more.tsx');
@@ -69,7 +69,11 @@ assert.doesNotMatch(header,/minHeight:6\d|actionSize|height:actionSize/,'no tile
 // little wider than the clock.
 assert.match(header,/const half=\(row-gap\)\/2;/);
 assert.match(header,/\.\.\.tile,width:half,minWidth:0,/);
-assert.match(header,/const HEADER_CLOCK_SHARE=\.43;/);
+assert.match(header,/const HEADER_CLOCK_SHARE=\.38;/);
+assert.match(header,/const HEADER_MIN_CLOCK=56;/);
+// Notlar-3 §3 (owner, 09.12.2026): "SAAT" alone, beside its icon, centred.
+assert.doesNotMatch(header,/YEREL|Yerel saat/);
+assert.match(header,/<View style=\{\{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:2\}\}>\n\s*<Feather name="clock"[^\n]*\/>\n\s*<Text[^>]*\n[^\n]*\n[^\n]*\n\s*\}\}>SAAT<\/Text>/);
 assert.match(header,/const rest=half-2\*gap-switchWidth;\n\s*const timeWidth=Math\.max\(HEADER_MIN_CLOCK,Math\.round\(rest\*HEADER_CLOCK_SHARE\)\);\n\s*const weatherWidth=rest-timeWidth;/);
 // Owner (06.12.2026: "Şuraya bastığında dolu daire bir daha bastığında
 // sade hali"; 07.12.2026: and Elips): the switch is the row's last tile,
@@ -78,17 +82,20 @@ assert.match(header,/const rest=half-2\*gap-switchWidth;\n\s*const timeWidth=Mat
 {
   const at=header.indexOf("accessibilityLabel={'Çember: '+shownDial.name}");
   const sw=header.slice(at);
-  assert.ok(header.indexOf("accessibilityLabel={'Yerel saat '")<at&&at>0,'switch right of the clock');
+  assert.ok(header.indexOf("accessibilityLabel={'Saat '")<at&&at>0,'switch right of the clock');
   assert.match(sw,/Haptics\.selectionAsync\(\)\.catch\(\(\)=>undefined\);\n\s*dial\.next\(\);/);
   assert.match(sw,/\{DIAL_MODES\.map\(item=>\{\n\s*const on=item\.id===dial\.mode;/,'all four dials in the tile, the one shown lit');
   assert.match(sw,/height:\(tile\.height-8\)\/4,/);
   assert.match(sw,/\.\.\.tile,width:switchWidth,/);
-  assert.match(header,/const HEADER_DIAL_SWITCH=\{width:30,small:26\} as const;/);
+  assert.match(header,/const HEADER_DIAL_SWITCH=\{width:38,small:32\} as const;/);
+  // Notlar-3 §3: no plate behind the dial shown, only its colour changes.
+  assert.doesNotMatch(sw,/backgroundColor:on\?/);
+  assert.match(sw,/color=\{on\?switchOn:switchOff\}/);
   // Even on the narrowest phone the weather keeps room for its two halves
   // ("-12°" shrinks to fit its half, HomeWeatherTile).
   for(const [screen,small] of [[320,true],[360,false],[412,false]]){
-    const gap=small?5:7,row=screen-22,half=(row-gap)/2,rest=half-2*gap-(small?26:30);
-    const time=Math.max(64,Math.round(rest*.43));
+    const gap=small?5:7,row=screen-22,half=(row-gap)/2,rest=half-2*gap-(small?32:38);
+    const time=Math.max(56,Math.round(rest*.38));
     assert.ok(rest-time>=(screen<340?46:56),screen+'dp: weather '+(rest-time).toFixed(1));
   }
   const store=read('apps/mobile/src/features/prayer/dialStyleStore.ts');
@@ -141,20 +148,21 @@ assert.doesNotMatch(home,/onGestureStart|onGestureEnd|Çevirerek/,'no "turn to e
 // district alone, no location icon).
 const gestureClosed=wheel.indexOf('</Animated.View>\n    </View>');
 assert.doesNotMatch(wheel,/map-marker/,'no location icon in the dial');
-const order=['<LayoutAnimationConfig skipEntering>','key="crown-logo"',
-  'key="crown-minaret"','PRAYER_COUNTDOWN_LABELS[nextKey]',':countdown}','<CenterOrnament unit','{kerahet.label}',
+const order=['key="crown-minaret"','PRAYER_COUNTDOWN_LABELS[nextKey]',':countdown}','<CenterOrnament unit','{kerahet.label}',
   '{kerahet.clock}',"locationName??'İlçe seçilmedi'"].reduce((positions,token)=>
     [...positions,wheel.indexOf(token,positions.length?positions.at(-1)+1:gestureClosed)],[]);
 assert.ok(gestureClosed>=0&&order.every(i=>i>gestureClosed),'centre order: crown, title, countdown, ornament or kerahet, location');
-assert.match(wheel,/const crownLogo=!preview&&ringWindows\.some\(window=>window\.state==='active'\);/,'the logo crowns the medallion while a kerahet window lasts');
+// Notlar-3 §6 (owner, 09.12.2026): the minaret in the dial, always.
+assert.doesNotMatch(wheel,/crownLogo|crown-logo|HOME_LOGO/,'never the logo in the minaret\'s place');
+assert.match(wheel,/<View key="crown-minaret" style=\{\[styles\.crown,\{left:layout\.minaret\.left,top:layout\.minaret\.top\}\]\}>\n\s*<OttomanMinaret /);
+// Notlar-3 §5: Çember's soft disc is the rim's oval grown, never a pill.
+assert.match(read('apps/mobile/src/features/prayer/RingDial.tsx'),/<Ellipse \{\.\.\.oval\(DIAL_RING_HALO\)\} fill=\{dark\?'rgba\(32,182,235,\.08\)':'rgba\(203,168,100,\.12\)'\}\/>\n\s*<Ellipse \{\.\.\.oval\(0\)\}/);
+assert.match(home,/\{dialMode==='full'\?<View style=\{\[styles\.halo,/);
+assert.doesNotMatch(home,/borderRadius:wheelHeight\*\.31/,'no pill behind the oval');
 // Owner (06.12.2026): the ring on its own switch; off, no marks and no rim.
 assert.match(wheel,/const kerahatArcs=\(kerahatRing\?ringWindows:\[\]\)\.flatMap\(/);
 assert.match(wheel,/const kerahatActive=kerahatRing&&ringWindows\.some/);
 assert.match(home,/kerahatRing=\{kerahatSettings\.ring\}/);
-assert.match(wheel,/\{crownLogo\n\s*\?<Animated\.View key="crown-logo" entering=\{FadeIn\.duration\(450\)\} exiting=\{FadeOut\.duration\(300\)\}/,
-  'minaret and logo cross-fade');
-assert.match(wheel,/<Image source=\{HOME_LOGO\} resizeMode="contain"/);
-assert.match(wheel,/const HOME_LOGO=require\('\.\.\/\.\.\/\.\.\/assets\/home-logo\.png'\) as number;/);
 assert.equal((wheel.match(/<OttomanMinaret /g)??[]).length,1);
 assert.match(wheel,/const layout=oval&&ring\?centerOvalLayout\(size,kerahet!==null,ring\)\n\s*:centerMedallionLayout\(size,kerahet\?kerahet\.clock\?2:1:0,'above'\);\n\s*const unit=layout\.unit;/);
 for(const row of ['title','countdown'])
@@ -737,7 +745,14 @@ assert.doesNotMatch(home,/<AdhanExperience/,'the ezan player lives in the Seçki
   for(const source of ['Diyanet İşleri Başkanlığı Yayınları 22 / Cep Kitapları 96',
     'Din İşleri Yüksek Kurulu, "Namazlardan sonra tesbîhât nasıl','Tanzil Quran Text (Simple Plain'])
     assert.ok(content.includes(source),'content source: '+source);
-  assert.match(more,/Linking\.openURL\(TANZIL_URL\)/);
+  // Notlar-3 §9 (09.12.2026): no source lines in Ayarlar; Tanzil's credit
+  // at the foot of the Qur'an's sura list, linked.
+  assert.doesNotMatch(more,/TANZIL_URL|Tanzil|METNO_LICENSE_URL|MET Norway/);
+  const quran=read('apps/mobile/src/app/kuran.tsx');
+  assert.match(quran,/ListFooterComponent=\{<Pressable accessibilityRole="link"/);
+  assert.match(quran,/void Linking\.openURL\(TANZIL_URL\)/);
+  assert.match(more,/<Page title="Ayarlar ve Açıklamalar" subtitle="Görünüm ve bildirim ayarları, widgetlar">/);
+  assert.match(more,/Camideyiz Biz · Namaz vakitleri, günlük ayet ve hadis, zikir ve dualar, kerahet açıklamaları, kıble, galeri\./);
 }
 
 // Hava durumu (owner, 04.12.2026): MET Norway, free for any use, asked only
@@ -774,11 +789,11 @@ assert.doesNotMatch(home,/<AdhanExperience/,'the ezan player lives in the Seçki
     'label="Rüzgâr"','label="En yüksek UV"','label="Yağış"','label="Basınç"','title="Gün ışığı"',
     '<RefreshControl refreshing={refreshing} onRefresh={refresh}'])
     assert.ok(screen.includes(part),'weather screen: '+part);
-  // No source line on the weather screen (UI copy policy); the CC BY credit
-  // MET asks for sits in "Diğer", on a page of its own.
-  assert.doesNotMatch(screen,/MET Norway|met\.no|CC BY/);
-  assert.match(more,/Hava durumu verileri MET Norway'den alınır \(CC BY 4\.0\) ve uygulamada düzenlenerek gösterilir\./);
-  assert.match(more,/Linking\.openURL\(METNO_LICENSE_URL\)/);
+  // Notlar-3 §9 (owner, 09.12.2026): the CC BY credit MET asks for at the
+  // very bottom of the weather screen, linked; nothing of it in Ayarlar.
+  assert.match(screen,/<Text style=\{\[styles\.creditText,\{color:colors\.muted\}\]\}>Veriler: MET Norway · CC BY 4\.0<\/Text>\n\s*<\/Pressable>\n\s*<\/ScrollView>\}/);
+  assert.match(screen,/void Linking\.openURL\(METNO_LICENSE_URL\)/);
+  assert.doesNotMatch(more,/MET Norway|METNO/);
 }
 
 // The four dials (owner, 06.12.2026, 07.12.2026; Notlar-2, 08.12.2026):
@@ -891,4 +906,4 @@ assert.doesNotMatch(home,/<AdhanExperience/,'the ezan player lives in the Seçki
   }
 }
 
-console.log('Home visual QA: the owner logo kept small, dial fitted above the fold, the dates in their centred row above it (arched only in the dial widgets), the minaret (the logo in kerahet) one breath under the gold dots, the countdown fixed on the centre line with one or two kerahet lines under it on every dial size, uncropped aligned gallery, removed redundant rows, strong kerahet cues and reminders titles that fit beside their switches OK');
+console.log('Home visual QA: the owner logo kept small, dial fitted above the fold, the dates in their centred row above it (arched only in the dial widgets), the minaret, always, one breath under the gold dots, the countdown fixed on the centre line with one or two kerahet lines under it on every dial size, uncropped aligned gallery, removed redundant rows, strong kerahet cues and reminders titles that fit beside their switches OK');

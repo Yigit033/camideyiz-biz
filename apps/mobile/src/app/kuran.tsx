@@ -1,11 +1,11 @@
 import {memo,useCallback,useEffect,useMemo,useRef,useState,type ComponentRef} from 'react';
-import {FlatList,Pressable,Share,StyleSheet,Text,TextInput,View} from 'react-native';
+import {FlatList,Linking,Pressable,Share,StyleSheet,Text,TextInput,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather} from '@expo/vector-icons';
 import {router,useLocalSearchParams} from 'expo-router';
 import Svg,{Defs,LinearGradient,Rect,Stop} from 'react-native-svg';
 import {
-  mealGroups,quranPlace,quranPlaceFromQuery,quranSura,searchSuras,splitBesmele,
+  TANZIL_URL,mealGroups,quranPlace,quranPlaceFromQuery,quranSura,searchSuras,splitBesmele,
   type MealGroup,type QuranPlace,type QuranSura,
 } from '@camideyiz/core';
 import {ArabesqueCorner} from '@/components/LuxuryArtwork';
@@ -100,7 +100,15 @@ function SuraList({onBack,onOpen}:{onBack:()=>void;onOpen:(place:QuranPlace)=>vo
         </Text>
         <Feather name="chevron-right" size={18} color={colors.gold}/>
       </Pressable>:undefined}
-      renderItem={({item})=><SuraRow sura={item} onPress={()=>onOpen({sura:item.n,ayah:0,ayahTo:0})}/>}/>
+      renderItem={({item})=><SuraRow sura={item} onPress={()=>onOpen({sura:item.n,ayah:0,ayahTo:0})}/>}
+      ListFooterComponent={<Pressable accessibilityRole="link"
+        accessibilityLabel="Arapça metin Tanzil Projesi'nden. Siteyi açmak için dokun."
+        onPress={()=>{void Linking.openURL(TANZIL_URL).catch(()=>undefined);}}
+        style={styles.credit}>
+        {/* Tanzil's terms (Notlar-3 §9: not in Ayarlar): the source named
+            and linked, at the foot of the list. */}
+        <Text style={[styles.creditText,{color:colors.muted}]}>Arapça metin: Tanzil Projesi (tanzil.net)</Text>
+      </Pressable>}/>
   </SafeAreaView>;
 }
 
@@ -239,6 +247,8 @@ const VerseCard=memo(function VerseCard({group,arabic,opening,marked,onShare}:{
 
 const styles=StyleSheet.create({
   screen:{flex:1},
+  credit:{alignSelf:'center',paddingVertical:14,paddingHorizontal:14},
+  creditText:{fontSize:11,letterSpacing:.2,textAlign:'center',opacity:.8},
   top:{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:16,paddingTop:8,paddingBottom:8},
   square:{width:42,height:42,borderRadius:14,borderWidth:1,alignItems:'center',justifyContent:'center'},
   title:{fontSize:21,fontWeight:'700',fontFamily:'serif'},

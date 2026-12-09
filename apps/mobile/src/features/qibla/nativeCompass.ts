@@ -4,6 +4,7 @@ import {NativeEventEmitter,NativeModules,Platform} from 'react-native';
 export type NativeCompassReading={
   trueHeading:number;   // -1 until a GPS fix provides declination
   magHeading:number;    // -1 when the phone is held vertically (no top-edge projection)
+  gyroYaw?:number;      // gyro-only top-edge yaw, arbitrary zero; -1/absent without a gyroscope
   quality:number;       // Android SENSOR_STATUS 0..3 (magnetometer calibration)
   accuracyDeg:number;   // sensor's own heading-error estimate, -1 if unknown
   tiltDeg:number;       // 0 = flat, 90 = upright

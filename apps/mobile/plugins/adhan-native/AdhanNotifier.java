@@ -6,6 +6,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.os.Build;
 import android.util.Log;
@@ -25,7 +27,8 @@ final class AdhanNotifier {
   static final String CHANNEL_AUDIBLE="namaz-hatirlatma-v2";
   static final String CHANNEL_QUIET="sessiz-namaz-hatirlatma-v2";
   private static final String TAG="CamideyizAdhan";
-  private static final int BRAND_COLOR=Color.parseColor("#0C76B4");
+  // Notlar-3 §2: the logo's own blue (app.json expo-notifications "color").
+  private static final int BRAND_COLOR=Color.parseColor("#0091D7");
 
   /** `detail` is shown in the collapsed notification itself, so the user
    * always sees WHY the ezan was not voiced and what to change. */
@@ -49,6 +52,14 @@ final class AdhanNotifier {
     int id=context.getResources().getIdentifier("notification_icon","drawable",
         context.getPackageName());
     return id!=0?id:android.R.drawable.ic_lock_idle_alarm;
+  }
+
+  /** Notlar-3 §2: the original-colour logo beside the text, exactly as the
+   * expo-notifications reminders show it (app.json "largeIcon"). */
+  static Bitmap largeIcon(Context context){
+    int id=context.getResources().getIdentifier("notification_large_icon","drawable",
+        context.getPackageName());
+    return id!=0?BitmapFactory.decodeResource(context.getResources(),id):null;
   }
 
   static void ensureChannels(Context context){
@@ -107,6 +118,7 @@ final class AdhanNotifier {
           ?new Notification.Builder(context,reason.audible()?CHANNEL_AUDIBLE:CHANNEL_QUIET)
           :new Notification.Builder(context);
       builder.setSmallIcon(smallIcon(context))
+          .setLargeIcon(largeIcon(context))
           .setColor(BRAND_COLOR)
           .setContentTitle(prayer+" vakti girdi")
           // A fallback leads with its reason; a quiet record with place · time.
@@ -142,6 +154,7 @@ final class AdhanNotifier {
           ?new Notification.Builder(context,CHANNEL_AUDIBLE)
           :new Notification.Builder(context);
       builder.setSmallIcon(smallIcon(context))
+          .setLargeIcon(largeIcon(context))
           .setColor(BRAND_COLOR)
           .setContentTitle("Ezan testi · ezan okunmadı")
           .setContentText(reason.detail)

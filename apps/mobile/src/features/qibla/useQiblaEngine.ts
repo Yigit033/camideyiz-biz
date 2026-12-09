@@ -4,11 +4,11 @@ import {useFocusEffect} from 'expo-router';
 import * as Location from 'expo-location';
 import {useSharedValue,withTiming,Easing,type SharedValue} from 'react-native-reanimated';
 import {
-  filterQiblaHeading,headingFreshness,isUsableQiblaFix,qiblaBearing,
+  anchorGyroHeading,filterQiblaHeading,headingFreshness,isUsableQiblaFix,qiblaBearing,
   normalizeReportedHeading,qiblaTiltState,magneticInterference,kaabaDistanceKm,
   shortestHeadingDelta,
   QIBLA_POSITION_MAX_ACCURACY_METERS,QIBLA_POSITION_MAX_AGE_MS,
-  type HeadingFilter,type HeadingFreshness,type HeadingProfile,
+  type GyroAnchor,type HeadingFilter,type HeadingFreshness,type HeadingProfile,
   type MagneticInterference,type QiblaTilt,
 } from '@camideyiz/core';
 import {nativeCompassAvailable,setNativeCompassLocation,watchNativeCompass,
@@ -244,6 +244,7 @@ export function useQiblaEngine(){
     let lastValidAt=0;
     let invalidRun=0;
     let generation=0;
+    let gyroAnchor:GyroAnchor|null=null;
     // Preserve last-known display angle for brief interruptions; no guidance
     // is enabled until a fresh heading is accepted in the new focus session.
     setFreshness('recovering');
@@ -296,8 +297,18 @@ export function useQiblaEngine(){
       // Held upright the top edge has no horizontal direction: not an error,
       // just no heading — keep the session alive without an invalid streak.
       if(tiltState==='upright'||reading.magHeading<0){lastValidAt=now;return;}
-      accept(normalizeReportedHeading(reading.trueHeading,reading.magHeading),
-        reading.quality,'fused',now);
+      const fused=normalizeReportedHeading(reading.trueHeading,reading.magHeading);
+      // Notlar-3 §7: the gyro moves the needle, the magnetic heading only
+      // anchors it through a slow median, so its 15-20° swings never show.
+      const gyroYaw=reading.gyroYaw??-1;
+      if(fused>=0&&fused<360&&gyroYaw>=0&&gyroYaw<360){
+        const anchored=anchorGyroHeading(gyroAnchor,gyroYaw,fused,now);
+        gyroAnchor=anchored.anchor;
+        accept(anchored.heading,reading.quality,'fused',now);
+        return;
+      }
+      gyroAnchor=null;
+      accept(fused,reading.quality,'fused',now);
     };
 
     const remove=()=>{
@@ -306,6 +317,7 @@ export function useQiblaEngine(){
       stopWatch=null;
       observing=false;
       lastValidAt=0;
+      gyroAnchor=null; // a re-registered gyro sensor restarts from a new zero
     };
     const subscribe=()=>{
       if(!active||!foreground||observing)return;

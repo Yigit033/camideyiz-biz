@@ -64,6 +64,9 @@ for(const sura of QURAN_SURAS){
     duas++;
   }
   if(sura.n===2)assert.equal(ar[254],TESBIHAT.find(step=>step.id==='ayetel-kursi').arabic,'Âyetü\'l-Kürsî as in the tesbihat');
+  // Notlar-3 §9 (09.12.2026): its meaning in the tesbihat is the Diyanet
+  // İşleri meal, word for word, with no source line of its own.
+  if(sura.n===2)assert.equal(TESBIHAT.find(step=>step.id==='ayetel-kursi').meaning,tr[254],'Âyetü\'l-Kürsî: the Diyanet meal');
 }
 assert.equal(duas,QURAN_DUAS.length,'every dua found in its sura');
 assert.equal(new Set(QURAN_DUAS.map(dua=>dua.id)).size,40,'forty duas');
@@ -85,9 +88,13 @@ for(const part of ['const text=useMemo(()=>loadSura(sura.n),[sura.n]);','mealGro
   'quranPlaceFromQuery(query)','{range(group)}. </Text>{group.text}'])
   assert.ok(reader.includes(part),'Kur\'an reader: '+part);
 assert.match(read('apps/mobile/src/app/_layout.tsx'),/<Stack\.Screen name="kuran" options=\{\{presentation:'card'\}\}\/>/);
-// The source is named where the app is described.
+// The source is named at the foot of the Kur'an list (Notlar-3 §9: no
+// source notes in Ayarlar), linked to tanzil.net as its terms ask.
 const more=read('apps/mobile/src/app/(tabs)/more.tsx');
-assert.match(more,/Kur’an-ı Kerim'in Arapça metni Tanzil Projesi'nden \(tanzil\.net\) değiştirilmeden alınmıştır; meali Diyanet İşleri mealidir\./);
+assert.doesNotMatch(more,/Tanzil/,'Ayarlar carries no source note');
+assert.match(reader,/ListFooterComponent=/);
+assert.match(reader,/Arapça metin: Tanzil Projesi \(tanzil\.net\)/);
+assert.match(reader,/Linking\.openURL\(TANZIL_URL\)/);
 // Ayet-i Kerime reminders (Notlar-2 §11): a curated pool of verses that
 // stand on their own. Each range is real, never cuts one Diyanet rendering
 // in half, fits a notification, ends a sentence, and appears once.

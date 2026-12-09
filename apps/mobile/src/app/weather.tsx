@@ -1,11 +1,11 @@
 import {useEffect,useMemo,useState,type ReactNode} from 'react';
-import {Pressable,RefreshControl,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {Linking,Pressable,RefreshControl,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Feather,MaterialCommunityIcons} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import Svg,{Circle,Defs,LinearGradient,Path,RadialGradient,Rect,Stop} from 'react-native-svg';
 import {
-  formatPrecipitation,formatTemperature,uvLevel,weatherCondition,weatherPointForPlace,
+  METNO_LICENSE_URL,formatPrecipitation,formatTemperature,uvLevel,weatherCondition,weatherPointForPlace,
   weatherPrayerMarks,weatherView,windFromPhrase,zonedInstant,
   type PrayerKey,type WeatherCondition,type WeatherDay,type WeatherHour,type WeatherPrayerMark,
 } from '@camideyiz/core';
@@ -333,6 +333,14 @@ export default function WeatherScreen(){
         {light?<Card title="Gün ışığı" icon="sunrise" dark={dark}>
           <DayLight {...light} now={now} dark={dark}/>
         </Card>:null}
+        {/* Notlar-3 §9 (owner, 09.12.2026): the CC BY 4.0 credit MET Norway
+            asks for, at the very bottom of the weather screen. */}
+        <Pressable accessibilityRole="link"
+          accessibilityLabel="Hava durumu verileri MET Norway'den, CC BY 4.0. Lisansı açmak için dokun."
+          onPress={()=>{void Linking.openURL(METNO_LICENSE_URL).catch(()=>undefined);}}
+          style={styles.credit}>
+          <Text style={[styles.creditText,{color:colors.muted}]}>Veriler: MET Norway · CC BY 4.0</Text>
+        </Pressable>
       </ScrollView>}
     </SafeAreaView>
   </View>;
@@ -365,6 +373,8 @@ function Empty({dark,icon,text,action,onAction}:{dark:boolean;icon:keyof typeof 
 }
 
 const styles=StyleSheet.create({
+  credit:{alignSelf:'center',paddingVertical:10,paddingHorizontal:14},
+  creditText:{fontSize:11,letterSpacing:.2,textAlign:'center',opacity:.8},
   top:{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:16,paddingTop:8,paddingBottom:6},
   back:{width:42,height:42,borderRadius:14,borderWidth:1,alignItems:'center',justifyContent:'center'},
   title:{fontSize:21,fontWeight:'700',fontFamily:'serif'},

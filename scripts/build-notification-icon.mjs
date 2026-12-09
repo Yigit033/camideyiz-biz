@@ -5,17 +5,26 @@
  * is itself a pixel derivation of the owner-approved icon. Nothing redrawn.
  * expo-notifications resizes it to every density as @drawable/notification_icon.
  *
+ * Notlar-3 §2 (owner, 09.12.2026): "the logo in the notification could be
+ * 1.5× larger, in its original colours if possible". Android keeps the
+ * status-bar icon a one-colour silhouette, so the original logo comes as the
+ * notification's LARGE icon (64dp, ~2.7× the 24dp small icon): the owner's
+ * home-logo.png in its own colours, contained in a transparent square.
+ * The small icon's tint is the logo's own blue (app.json "color").
+ *
  *   node scripts/build-notification-icon.mjs          # writes the PNG
  *   node scripts/build-notification-icon.mjs --check  # committed PNG must match
  */
 import sharp from 'sharp';
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {basename,resolve} from 'node:path';
 
 const assets=resolve(import.meta.dirname,'..','apps/mobile/assets');
 const OUT=resolve(assets,'notification-icon.png');
 const SIZE=96; // 24dp at xxxhdpi
-const PAD=6;   // keeps the silhouette inside Android's 22dp live area
+const PAD=4;   // Android's 22dp live area of the 24dp icon (1dp = 4px)
+const LARGE=256; // ≥ 64dp at xxxhdpi (256px)
+const LARGE_OUT=resolve(assets,'notification-large-icon.png');
 
 const {data,info}=await sharp(readFileSync(resolve(assets,'splash-mark.png'))).raw()
   .toBuffer({resolveWithObject:true});
@@ -48,14 +57,22 @@ const png=await sharp(mark)
   .extend({top:PAD,bottom:PAD,left:PAD,right:PAD,background:{r:0,g:0,b:0,alpha:0}})
   .png({compressionLevel:9}).toBuffer();
 
+const large=await sharp(readFileSync(resolve(assets,'home-logo.png')))
+  .resize({width:LARGE,height:LARGE,fit:'contain',kernel:'lanczos3',
+    background:{r:0,g:0,b:0,alpha:0}})
+  .png({compressionLevel:9,adaptiveFiltering:true}).toBuffer();
+
 if(process.argv.includes('--check')){
-  const a=existsSync(OUT)?await sharp(readFileSync(OUT)).raw().toBuffer():Buffer.alloc(0);
-  if(!a.equals(await sharp(png).raw().toBuffer())){
-    console.error('notification-icon.png is stale: run node scripts/build-notification-icon.mjs');
-    process.exit(1);
+  for(const [file,built] of [[OUT,png],[LARGE_OUT,large]]){
+    const a=existsSync(file)?await sharp(readFileSync(file)).raw().toBuffer():Buffer.alloc(0);
+    if(!a.equals(await sharp(built).raw().toBuffer())){
+      console.error(file.split(/[\/]/).pop()+' is stale: run node scripts/build-notification-icon.mjs');
+      process.exit(1);
+    }
   }
-  console.log('Notification icon matches its splash-mark derivation');
+  console.log('Notification icons match their sources (silhouette + original-colour logo)');
 }else{
   writeFileSync(OUT,png);
-  console.log('notification-icon.png '+SIZE+'x'+SIZE+' (mark rows 0-'+bestStart+')');
+  writeFileSync(LARGE_OUT,large);
+  console.log('notification-icon.png '+SIZE+'x'+SIZE+' (mark rows 0-'+bestStart+'), notification-large-icon.png '+LARGE+'x'+LARGE);
 }

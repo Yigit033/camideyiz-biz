@@ -31,6 +31,11 @@ import com.facebook.react.modules.core.DeviceEventManagerModule;
  *  - measured magnetic field strength vs. the WGS84/WMM expected strength at
  *    the user's GPS fix → magnet / metal interference detection;
  *  - declination from the SAME fresh GPS fix the Qibla bearing uses.
+ * Notlar-3 §7: the rotation vector keeps pulling its yaw toward the
+ * magnetometer, and on many phones that pull swings a still needle by 15-20°.
+ * Where a gyroscope exists, the gyro-only TYPE_GAME_ROTATION_VECTOR yaw is sent
+ * alongside ("gyroYaw", arbitrary zero): JS moves the needle with the gyro and
+ * anchors it to the magnetic heading through a slow median (anchorGyroHeading).
  * Sensors are delivered on a dedicated HandlerThread (never the UI thread),
  * events are throttled to ~30 Hz and only sent on a meaningful change.
  * No location or sensor data is stored or uploaded.
@@ -47,11 +52,17 @@ public final class CamideyizCompassModule extends ReactContextBaseJavaModule
   private Handler handler;
   private Sensor rotation;
   private Sensor magnetometer;
+  private Sensor game;
   private String source="none";
   private boolean running=false;
 
   private final float[] matrix=new float[9];
   private final float[] vector4=new float[4];
+  private final float[] gameMatrix=new float[9];
+  private float gyroYaw=Float.NaN;
+  private long gyroAt=0;
+  private float lastGyro=Float.NaN;
+  private static final long GYRO_FRESH_MS=250;
   private volatile GeomagneticField field;
   private float fieldUT=-1f;
   private int magAccuracy=-1;
@@ -72,6 +83,9 @@ public final class CamideyizCompassModule extends ReactContextBaseJavaModule
         source=rotation==null?"none":"geomagnetic-rotation-vector";
       }
       magnetometer=sensors.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+      // Gyro-only orientation, only meaningful next to the gyro-fused vector.
+      if(source.equals("rotation-vector"))
+        game=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
     }
   }
 
@@ -82,6 +96,7 @@ public final class CamideyizCompassModule extends ReactContextBaseJavaModule
     map.putBoolean("supported",rotation!=null);
     map.putString("source",source);
     map.putBoolean("magnetometer",magnetometer!=null);
+    map.putBoolean("gyro",game!=null);
     promise.resolve(map);
   }
 
@@ -104,9 +119,12 @@ public final class CamideyizCompassModule extends ReactContextBaseJavaModule
       thread.start();
       handler=new Handler(thread.getLooper());
       lastEmit=0;lastHeading=Float.NaN;lastQuality=-2;
+      gyroYaw=Float.NaN;gyroAt=0;lastGyro=Float.NaN;
       sensors.registerListener(this,rotation,SensorManager.SENSOR_DELAY_GAME,handler);
       if(magnetometer!=null)
         sensors.registerListener(this,magnetometer,SensorManager.SENSOR_DELAY_UI,handler);
+      if(game!=null)
+        sensors.registerListener(this,game,SensorManager.SENSOR_DELAY_GAME,handler);
       running=true;
     }
     promise.resolve(source);
@@ -118,6 +136,7 @@ public final class CamideyizCompassModule extends ReactContextBaseJavaModule
     if(sensors!=null)sensors.unregisterListener(this);
     if(thread!=null){thread.quitSafely();thread=null;handler=null;}
     fieldUT=-1f;magAccuracy=-1;rotationAccuracy=-1;
+    gyroYaw=Float.NaN;gyroAt=0;
   }
 
   // Required by NativeEventEmitter on the JS side.
@@ -142,6 +161,20 @@ public final class CamideyizCompassModule extends ReactContextBaseJavaModule
       // Light smoothing: interference is a sustained condition, not a spike.
       fieldUT=fieldUT<0?strength:fieldUT+(strength-fieldUT)*0.2f;
       magAccuracy=event.accuracy;
+      return;
+    }
+    if(event.sensor==game){
+      try{
+        SensorManager.getRotationMatrixFromVector(gameMatrix,event.values);
+      }catch(IllegalArgumentException samsungQuirk){
+        System.arraycopy(event.values,0,vector4,0,4);
+        SensorManager.getRotationMatrixFromVector(gameMatrix,vector4);
+      }
+      // Same top-edge (+Y) projection as the fused heading below.
+      double gEast=gameMatrix[1],gNorth=gameMatrix[4];
+      gyroYaw=Math.hypot(gEast,gNorth)<1e-3?Float.NaN
+          :(float)((Math.toDegrees(Math.atan2(gEast,gNorth))+360)%360);
+      gyroAt=SystemClock.elapsedRealtime();
       return;
     }
     if(event.sensor!=rotation)return;
@@ -172,16 +205,20 @@ public final class CamideyizCompassModule extends ReactContextBaseJavaModule
     long now=SystemClock.elapsedRealtime();
     if(now-lastEmit<MIN_EMIT_MS)return;
     float reference=Float.isNaN(heading)?magnetic:heading;
+    float gyro=now-gyroAt<=GYRO_FRESH_MS?gyroYaw:Float.NaN;
     boolean moved=Float.isNaN(lastHeading)!=Float.isNaN(reference)||
-        (!Float.isNaN(reference)&&Math.abs(((reference-lastHeading+540f)%360f)-180f)>=MIN_DELTA_DEG);
+        (!Float.isNaN(reference)&&Math.abs(((reference-lastHeading+540f)%360f)-180f)>=MIN_DELTA_DEG)||
+        Float.isNaN(lastGyro)!=Float.isNaN(gyro)||
+        (!Float.isNaN(gyro)&&Math.abs(((gyro-lastGyro+540f)%360f)-180f)>=MIN_DELTA_DEG);
     if(!moved&&quality==lastQuality&&now-lastEmit<HEARTBEAT_MS)return;
-    lastEmit=now;lastHeading=reference;lastQuality=quality;
+    lastEmit=now;lastHeading=reference;lastQuality=quality;lastGyro=gyro;
 
     ReactApplicationContext context=getReactApplicationContext();
     if(!context.hasActiveReactInstance())return;
     WritableMap map=Arguments.createMap();
     map.putDouble("trueHeading",Float.isNaN(heading)?-1:heading);
     map.putDouble("magHeading",Float.isNaN(magnetic)?-1:magnetic);
+    map.putDouble("gyroYaw",Float.isNaN(gyro)?-1:gyro);
     map.putInt("quality",quality);
     map.putDouble("accuracyDeg",accuracyDeg);
     map.putDouble("tiltDeg",tilt);

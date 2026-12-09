@@ -10,17 +10,18 @@ const engine=read(p+'WidgetRenderPipeline.java');
 const asyncReceiver=read(p+'WidgetBoundaryAsyncRefresh.java');
 const bridge=read(p+'CamideyizWidgetBridge.java');
 const plugin=read('apps/mobile/plugins/withWidgetBoundaryBridge.js');
-// Theme marks are pixel derivations of the approved icon (build-widget-marks.mjs).
+// Notlar-3 §9: both theme marks are the owner's original logo (home-logo.png)
+// in its own colours, resampled only (build-widget-marks.mjs).
 const MARK_SHA={
-  dark:'5157cd96e2211b333728e800d95c1f8fe0f103102d4cffffb0cbbadef0dd0892',
-  light:'5a8387ae25419bb04c134f50c0e752423105f18e62c440de36a72335babf1c90',
+  dark:'3e79a3cc20f0041a4b94c8a49c1771bdc1b1c3c1cb746842b4e6993873a8c095',
+  light:'3e79a3cc20f0041a4b94c8a49c1771bdc1b1c3c1cb746842b4e6993873a8c095',
 };
 for(const theme of ['dark','light']){
   const logo=readFileSync(resolve(root,'apps/mobile/assets/widget-mark-'+theme+'.png'));
   // 384px: sharp at the larger ~96dp logo boxes on xxxhdpi launchers.
   assert.equal(logo.readUInt32BE(16),384,'widget mark width');
   assert.equal(createHash('sha256').update(logo).digest('hex'),MARK_SHA[theme],
-    'widget-mark-'+theme+'.png must be the build-widget-marks.mjs derivation');
+    'widget-mark-'+theme+'.png must be the original logo (build-widget-marks.mjs)');
 }
 assert.match(plugin,/'WidgetRenderPipeline.java'/);
 assert.match(plugin,/'widget-mark-'\+theme\+'\.png'/);

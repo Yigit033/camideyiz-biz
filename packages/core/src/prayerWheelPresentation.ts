@@ -209,6 +209,11 @@ export type DialRing={
   /** Elips's centre: the countdown's top this far above the centre line. */
   countdownTop:number;
 };
+/** The soft disc round a still dial's rim (Notlar-3 §5, owner, 09.12.2026):
+ * the rim's own oval grown by this much, so on Elips it is an even oval
+ * band too (it was a fixed-size pill behind the dial, which showed at the
+ * oval's four slants). */
+export const DIAL_RING_HALO=14;
 const RING_RIM=2.2,RING_EDGE=2.25,RING_MEDALLION={outer:-2.6,inner:-6.4,dots:-9.3} as const;
 const LINE_BADGE=dialBadgeOfHeight(0,DIAL_LINE_CARD_HEIGHT);
 const LINE_GAP=11;

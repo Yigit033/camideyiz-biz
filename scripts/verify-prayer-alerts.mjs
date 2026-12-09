@@ -110,10 +110,16 @@ assert.match(notifier,new RegExp('CHANNEL_QUIET="'+silent+'"'));
 assert.match(notifier,/getIdentifier\("notification_icon","drawable"/);
 assert.match(plugin,/'AdhanNotifier\.java'/);
 
-// 4. Branded monochrome notification icon.
+// 4. Branded monochrome notification icon, and (Notlar-3 §2) the original
+// logo in its own colours as the large icon, on every notification we post.
 const expoNotifications=app.plugins.find(p=>Array.isArray(p)&&p[0]==='expo-notifications');
 assert.equal(expoNotifications?.[1]?.icon,'./assets/notification-icon.png');
-assert.equal(expoNotifications?.[1]?.color,'#0C76B4');
+assert.equal(expoNotifications?.[1]?.largeIcon,'./assets/notification-large-icon.png');
+assert.equal(expoNotifications?.[1]?.color,'#0091D7','the logo blue');
+assert.match(notifier,/BRAND_COLOR=Color\.parseColor\("#0091D7"\)/);
+assert.match(notifier,/getIdentifier\("notification_large_icon","drawable"/);
+assert.equal((notifier.match(/\.setLargeIcon\(largeIcon\(context\)\)/g)??[]).length,2,
+  'both native notifications carry the original logo');
 assert.match(panel,/Ezan okunacak vakitler/);
 
 // 5. "Ezan seçtim ama hiçbir şey olmadı" (4.2): choosing the ezan always

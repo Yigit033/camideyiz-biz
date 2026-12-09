@@ -37,7 +37,8 @@ const DRAWABLES=[
   [/@drawable\/widget_box_dark"/g,'@drawable/widget_box_light"'],
   [/@drawable\/widget_cell_dark"/g,'@drawable/widget_cell_light"'],
   [/@drawable\/widget_rule_dark"/g,'@drawable/widget_rule_light"'],
-  // Glowing cyan mark on navy → deep-azure mark on ivory (build-widget-marks.mjs).
+  // Both resources hold the original logo (build-widget-marks.mjs); the
+  // theme pair stays so a theme can be re-tuned without touching layouts.
   [/@drawable\/widget_brand_mark_dark"/g,'@drawable/widget_brand_mark_light"'],
   // The home dial's centre art (build-widget-medallion.mjs).
   [/@drawable\/widget_minaret_dark"/g,'@drawable/widget_minaret_light"'],
